@@ -1,5 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Download, Ellipsis, Eye, EyeOff, Pin, RefreshCw, Trash2 } from "lucide-react";
+import {
+    BrushCleaning,
+    Download,
+    Ellipsis,
+    Eye,
+    EyeOff,
+    Pin,
+    RefreshCw,
+    Trash2,
+} from "lucide-react";
 import { Dialog } from "radix-ui";
 import * as React from "react";
 import { useCallback, useState } from "react";
@@ -23,7 +32,7 @@ type Props = {
     load: (withCatalog: boolean, failure?: string) => Promise<void>;
     catalog: boolean;
 };
-type Action = "pin" | "unpin" | "reinstall" | "uninstall";
+type Action = "pin" | "unpin" | "reinstall" | "uninstall" | "purge";
 
 export function PackageActions({
     item,
@@ -37,7 +46,8 @@ export function PackageActions({
     load,
     catalog,
 }: Props) {
-    const [plan, setPlan] = useState<string | null>(null);
+    const [plan, setPlan] = useState<{ action: Action; text: string } | null>(null);
+    const purge = plan?.action === "purge";
     const [preparing, setPreparing] = useState(false);
     const [confirmReinstall, setConfirmReinstall] = useState(false);
     const t = (key: keyof typeof labels) => labels[key][lang];
@@ -54,7 +64,7 @@ export function PackageActions({
             if (busy) {
                 return;
             }
-            const preview = action === "uninstall" && confirmed === null;
+            const preview = (action === "uninstall" || action === "purge") && confirmed === null;
             setPreparing(preview);
             setBusy("updating");
             let failure = "";
@@ -66,7 +76,7 @@ export function PackageActions({
                     confirmed,
                 });
                 if (preview && result !== null) {
-                    setPlan(result);
+                    setPlan({ action, text: result });
                     setPreparing(false);
                     setBusy(null);
                     return;
@@ -82,7 +92,8 @@ export function PackageActions({
     );
     const togglePin = useCallback(() => act(pinned ? "unpin" : "pin", null), [act, pinned]);
     const previewRemoval = useCallback(() => act("uninstall", null), [act]);
-    const remove = useCallback(() => act("uninstall", plan), [act, plan]);
+    const previewPurge = useCallback(() => act("purge", null), [act]);
+    const remove = useCallback(() => plan && act(plan.action, plan.text), [act, plan]);
     const askReinstall = useCallback(() => setConfirmReinstall(true), []);
     const reinstall = useCallback(() => act("reinstall", null), [act]);
     const change = useCallback(() => execute(item), [execute, item]);
@@ -131,6 +142,14 @@ export function PackageActions({
                                     <Trash2 />
                                     {t(preparing ? "checking" : "remove")}
                                 </Entry>
+                                <Entry
+                                    className="danger"
+                                    onSelect={previewPurge}
+                                    disabled={busy || !!dependents.length}
+                                >
+                                    <BrushCleaning />
+                                    {t(cask ? "purgeCask" : "purgeFormula")}
+                                </Entry>
                                 {!!dependents.length && <small>{t("required")}</small>}
                             </>
                         )}
@@ -151,9 +170,12 @@ export function PackageActions({
                             <p>{t("reinstallNote")}</p>
                         ) : (
                             <>
+                                {purge && (
+                                    <p className="danger">{t(cask ? "zapNote" : "forceNote")}</p>
+                                )}
                                 <p>{t("removeNote")}</p>
                                 <pre>
-                                    {plan ||
+                                    {plan?.text ||
                                         "brew uninstall " + (cask ? "--cask " : "--formula ") + id}
                                 </pre>
                             </>
@@ -163,7 +185,15 @@ export function PackageActions({
                             variant={confirmReinstall ? "default" : "destructive"}
                             onClick={confirmReinstall ? reinstall : remove}
                         >
-                            {t(confirmReinstall ? "reinstall" : "remove")}
+                            {t(
+                                confirmReinstall
+                                    ? "reinstall"
+                                    : purge
+                                      ? cask
+                                          ? "purgeCask"
+                                          : "purgeFormula"
+                                      : "remove",
+                            )}
                         </Button>
                         <Button disabled={busy} variant="outline" onClick={cancel}>
                             {t("cancel")}

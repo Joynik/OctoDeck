@@ -295,6 +295,23 @@ export const labels = {
         "Homebrew спочатку видалить поточну копію. Версія може змінитися.",
     ],
     remove: ["Uninstall", "Удалить", "Видалити"],
+    purgeCask: ["Uninstall with data", "Удалить с данными", "Видалити з даними"],
+    purgeFormula: ["Uninstall all versions", "Удалить все версии", "Видалити всі версії"],
+    noZap: [
+        "No cleanup rules for this Cask. Use standard uninstall.",
+        "У этого Cask нет правил очистки. Используйте обычное удаление.",
+        "Цей Cask не має правил очищення. Скористайтеся звичайним видаленням.",
+    ],
+    zapNote: [
+        "Homebrew may remove settings and shared files. The listed Cask rules may not cover all data.",
+        "Homebrew может удалить настройки и общие файлы других приложений. Правила Cask могут охватывать не все данные.",
+        "Homebrew може видалити налаштування та спільні файли інших програм. Правила Cask можуть охоплювати не всі дані.",
+    ],
+    forceNote: [
+        "Homebrew removes every installed version. Settings and databases may remain.",
+        "Homebrew удалит все установленные версии. Настройки и базы данных могут остаться.",
+        "Homebrew видалить усі встановлені версії. Налаштування й бази даних можуть залишитися.",
+    ],
     removeQuestion: ["Uninstall package?", "Удалить пакет?", "Видалити пакунок?"],
     removeNote: [
         "Automatic dependency removal is off.",
@@ -375,6 +392,7 @@ export const labels = {
 
 export function message(text: string, lang: number) {
     if (
+        text === "noZap" ||
         text === "stale" ||
         text === "mismatch" ||
         text === "busy" ||

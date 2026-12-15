@@ -28,6 +28,8 @@ pub(crate) struct Package {
     tap: String,
     dependency: bool,
     path: Option<String>,
+    #[serde(skip)]
+    cleanup: Vec<Value>,
     dependencies: Vec<(String, bool)>,
 }
 
@@ -115,6 +117,14 @@ impl Package {
             path.is_dir().then(|| path.to_string_lossy().into_owned())
         });
         Ok(Self {
+            cleanup: item["artifacts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|a| a.get("zap"))
+                .filter(|a| !a.is_null())
+                .cloned()
+                .collect(),
             host,
             repository,
             location,
@@ -287,6 +297,7 @@ pub(crate) async fn load(
                             latest: String::new(),
                             outdated: false,
                             pinned: false,
+                            cleanup: Vec::new(),
                             dependencies: Vec::new(),
                         };
                         catalog::enrich(&mut package, &index);
@@ -432,6 +443,7 @@ pub(crate) enum Action {
     Unpin,
     Reinstall,
     Uninstall,
+    Purge,
 }
 
 impl Action {
@@ -443,16 +455,35 @@ impl Action {
             (Self::Pin, false) => Ok("pin"),
             (Self::Unpin, true) => Ok("unpin"),
             (Self::Reinstall, false) => Ok("reinstall"),
-            (Self::Uninstall, false) => Ok("uninstall"),
+            (Self::Uninstall | Self::Purge, false) => Ok("uninstall"),
             _ => Err("stale".into()),
         }
     }
 }
 
-fn removal_plan(p: &Package) -> Result<String, String> {
+fn removal_args(p: &Package, action: Action) -> Vec<&str> {
+    let mut args = vec!["uninstall", p.flag()];
+    if action == Action::Purge {
+        args.push(if p.cask { "--zap" } else { "--force" });
+    }
+    args.push(&p.id);
+    args
+}
+
+fn removal_plan(p: &Package, action: Action) -> Result<String, String> {
     let mut warnings = String::new();
-    let preview = run(&["uninstall", "--dry-run", p.flag(), &p.id], &mut warnings)?;
-    Ok(format!("{warnings}{preview}").trim().to_owned())
+    let mut args = removal_args(p, action);
+    let mut plan = format!("brew {}\n", args.join(" "));
+    if action == Action::Purge && p.cask {
+        if p.cleanup.is_empty() {
+            return Err("noZap".into());
+        }
+        plan.push_str(&serde_json::to_string_pretty(&p.cleanup).map_err(|e| e.to_string())?);
+        plan.push('\n');
+    }
+    args.insert(1, "--dry-run");
+    let preview = run(&args, &mut warnings)?;
+    Ok(format!("{plan}{warnings}{preview}").trim().to_owned())
 }
 
 fn manage_checked(
@@ -472,15 +503,17 @@ fn manage_checked(
     {
         return Err("stale".into());
     }
-    if action == Action::Uninstall {
-        let plan = preview(p)?;
+    if matches!(action, Action::Uninstall | Action::Purge) {
+        let plan = preview(actual)?;
         match confirmed {
             None => return Ok(Some(plan)),
             Some(expected) if expected != plan => return Err("stale".into()),
             _ => {}
         }
+        execute(&removal_args(actual, action))?;
+    } else {
+        execute(&[verb, p.flag(), &p.id])?;
     }
-    execute(&[verb, p.flag(), &p.id])?;
     Ok(None)
 }
 
@@ -502,7 +535,7 @@ pub(crate) async fn manage(
             &actual,
             action,
             confirmed.as_deref(),
-            removal_plan,
+            |p| removal_plan(p, action),
             |args| {
                 cache.clear();
                 run(args, &mut String::new())
@@ -664,6 +697,33 @@ mod tests {
         )
         .unwrap();
         assert_eq!(formula.dependencies, vec![("foo".into(), false)]);
+    }
+    #[test]
+    fn purge_is_type_specific_and_requires_confirmation() {
+        let mut p = example();
+        assert_eq!(removal_plan(&p, Action::Purge), Err("noZap".into()));
+        for cask in [true, false] {
+            p.cask = cask;
+            let expected = if cask {
+                ["uninstall", "--cask", "--zap", "demo"]
+            } else {
+                ["uninstall", "--formula", "--force", "demo"]
+            };
+            let preview = |_: &Package| Ok("purge".to_owned());
+            let never = |_: &[&str]| panic!("unexpected execution");
+            assert_eq!(
+                manage_checked(&p, &p, Action::Purge, None, preview, never),
+                Ok(Some("purge".into()))
+            );
+            assert!(
+                manage_checked(&p, &p, Action::Purge, Some("ordinary"), preview, never).is_err()
+            );
+            manage_checked(&p, &p, Action::Purge, Some("purge"), preview, |args| {
+                assert_eq!(args, expected);
+                Ok(String::new())
+            })
+            .unwrap();
+        }
     }
     #[test]
     fn removal_needs_a_matching_preview() {
