@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Accept npm version responses wrapped in a single-item array. Route errors to the notification
+  bell.
 - Show update availability in installed global package lists and discover skills across agent
   directories.
 - Keep navigation icons matched to their sections when the menu order changes.

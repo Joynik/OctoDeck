@@ -158,6 +158,8 @@ test("settings, exclusions, batch failure, tools and explicit cleanup confirmati
     await click("Select filtered");
     await click("Update selected");
     await click("Select failed updates");
+    expect(document.querySelector("section [role=alert]")).toBeNull();
+    await waitFor(() => document.querySelector('header [aria-label="Notifications"] .danger'));
     expect(button("Update selected")).toBeTruthy();
     await click("Taps");
     await waitFor(() => document.querySelector(".operations").textContent.includes("user/repo"));

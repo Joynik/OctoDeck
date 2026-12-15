@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
+import { useIssue } from "@/issues";
 import type { Package } from "@/main";
 
 import { RowIcon } from "./media";
@@ -52,6 +53,7 @@ export function ReleaseNotes({
     const match = list?.find((r) => r.tag.replace(/^v/u, "") === version.split(",")[0]);
     const release = match ?? list?.[0];
     const { lang } = props;
+    useIssue("GitHub · " + repository, list === null ? labels.offlineFeed[lang] : "");
     return (
         <>
             <h3>{repository}</h3>
@@ -64,18 +66,8 @@ export function ReleaseNotes({
                     </h3>
                     <p className="notes">{release.body}</p>
                 </>
-            ) : (
-                <p>
-                    {
-                        labels[
-                            list === undefined
-                                ? "loading"
-                                : list === null
-                                  ? "offlineFeed"
-                                  : "noNotes"
-                        ][lang]
-                    }
-                </p>
+            ) : list === null ? null : (
+                <p>{labels[list === undefined ? "loading" : "noNotes"][lang]}</p>
             )}
         </>
     );
@@ -114,6 +106,7 @@ export function News({
         };
     }, [current, epoch]);
     const data = result?.repo === current && result.epoch === epoch ? result.data : undefined;
+    useIssue("GitHub · " + current, data === null ? labels.offlineFeed[lang] : "");
     const source = (repo: string) =>
         packages.find((p) => p.repository === repo || p.homepage === "https://github.com/" + repo);
     return (
@@ -187,17 +180,9 @@ export function News({
                                             <p className="notes">{r.body}</p>
                                         </details>
                                     ))
-                                ) : (
+                                ) : data === null ? null : (
                                     <p>
-                                        {
-                                            labels[
-                                                data === undefined
-                                                    ? "loading"
-                                                    : data === null
-                                                      ? "offlineFeed"
-                                                      : "noNotes"
-                                            ][lang]
-                                        }
+                                        {labels[data === undefined ? "loading" : "noNotes"][lang]}
                                     </p>
                                 )}
                             </>

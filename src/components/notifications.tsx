@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { labels, message } from "@/i18n";
+import { publishIssue, useIssues } from "@/issues";
 import { notifications, trustTarget } from "@/notifications";
 
 const icons = { warning: TriangleAlert, failure: CircleX, info: Info };
@@ -21,7 +22,7 @@ type Props = {
     error: string;
     lang: number;
     busy: boolean;
-    updates: number;
+    updates: number | undefined;
     goUpdates: () => void;
 };
 
@@ -124,6 +125,20 @@ function NoticeRow({
     );
 }
 
+function HideIssue({ source, lang }: { source: string; lang: number }) {
+    const dismiss = React.useCallback(
+        (event: Event) => {
+            event.preventDefault();
+            publishIssue(source, "");
+        },
+        [source],
+    );
+    return (
+        <DropdownMenuGroup>
+            <DropdownMenuItem onSelect={dismiss}>{labels.hide[lang]}</DropdownMenuItem>
+        </DropdownMenuGroup>
+    );
+}
 const dismissed = new Set<string>();
 
 export function Notifications({
@@ -145,29 +160,36 @@ export function Notifications({
         () => notifications(warning, message(error, lang)).filter((r) => !hidden.includes(r.text)),
         [warning, error, lang, hidden],
     );
+    const issues = useIssues();
+    const extra = Object.entries(issues).map(([source, text]) => ({
+        source,
+        severity: "failure" as const,
+        text: source + " · " + text,
+    }));
+    const all = [...extra, ...rows];
     const seen = new Map<string, number>();
-    const tone = rows.some((r) => r.severity === "failure")
+    const tone = all.some((r) => r.severity === "failure")
         ? "danger"
-        : rows.some((r) => r.severity === "warning")
+        : all.some((r) => r.severity === "warning")
           ? "caution"
-          : rows.length
+          : all.length
             ? "upgrade"
             : undefined;
     return (
         <DropdownMenu label={labels.notifications[lang]} icon={Bell} tone={tone}>
             <DropdownMenuLabel className="notice-heading">
                 {labels.notifications[lang]}
-                {rows.length > 0 && <span>{rows.length}</span>}
+                {all.length > 0 && <span>{all.length}</span>}
             </DropdownMenuLabel>
-            {rows.length > 0 && (
+            {all.length > 0 && (
                 <div className="notice-list">
                     <Table aria-label={labels.notifications[lang]}>
                         <TableBody>
-                            {rows.map(({ severity, text }) => {
+                            {all.map(({ severity, text }, index) => {
                                 const id = severity + ":" + text;
                                 const occurrence = (seen.get(id) ?? 0) + 1;
                                 seen.set(id, occurrence);
-                                const tap = trustTarget(text);
+                                const tap = index < extra.length ? null : trustTarget(text);
                                 const Icon = icons[severity],
                                     title = labels[severity][lang];
                                 return (
@@ -178,6 +200,12 @@ export function Notifications({
                                         </TableCell>
                                         <TableCell>
                                             {text || title}
+                                            {index < extra.length && (
+                                                <HideIssue
+                                                    source={extra[index].source}
+                                                    lang={lang}
+                                                />
+                                            )}
                                             {tap && (
                                                 <NoticeRow
                                                     id={text}
@@ -197,12 +225,17 @@ export function Notifications({
                     </Table>
                 </div>
             )}
-            <DropdownMenuGroup>
-                <DropdownMenuItem disabled={busy} onSelect={goUpdates}>
-                    <CircleArrowUp />
-                    {labels.updates[lang]} · {updates}
-                </DropdownMenuItem>
-            </DropdownMenuGroup>
+            {!all.length && updates === undefined && (
+                <DropdownMenuLabel>{labels.noNotices[lang]}</DropdownMenuLabel>
+            )}
+            {updates !== undefined && (
+                <DropdownMenuGroup>
+                    <DropdownMenuItem disabled={busy} onSelect={goUpdates}>
+                        <CircleArrowUp />
+                        {labels.updates[lang]} · {updates}
+                    </DropdownMenuItem>
+                </DropdownMenuGroup>
+            )}
         </DropdownMenu>
     );
 }

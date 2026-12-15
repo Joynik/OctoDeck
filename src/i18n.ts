@@ -1,5 +1,11 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    noNotices: ["No notifications", "Нет уведомлений", "Немає сповіщень"],
+    uncheckedPackages: [
+        "Could not check versions",
+        "Не удалось проверить версии",
+        "Не вдалося перевірити версії",
+    ],
     npxCache: ["npx cache", "Кэш npx", "Кеш npx"],
     evict: ["Remove from cache", "Удалить из кэша", "Вилучити з кешу"],
     cacheAdd: ["Add to cache", "Добавить в кэш", "Додати до кешу"],

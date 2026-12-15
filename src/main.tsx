@@ -90,6 +90,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import type { Selection } from "@/components/versions";
+import { useIssue } from "@/issues";
 import { trustTarget } from "@/notifications";
 import { initialize, inventory, type OptionName, save, saved } from "@/preferences";
 import { otherName } from "@/source-options";
@@ -977,6 +978,15 @@ function App({
     );
     const goUpdates = useCallback(() => navigate(1), [navigate]);
     const title = pages[tab];
+    useIssue("ToolAtlas", problem ? t("configError") + " · ~/.config/toolatlas/settings.json" : "");
+    useIssue("Homebrew · " + t("catalog"), feedState === "error" ? t("offlineFeed") : "");
+    useIssue(
+        "Homebrew · " + t("updates"),
+        outcomes
+            .filter((o) => o[2] !== null)
+            .map(([id, , reason]) => id + " · " + message(reason ?? "", lang))
+            .join("\n"),
+    );
     const repository =
         item?.repository ??
         item?.homepage?.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/?$/i)?.[1];
@@ -1170,11 +1180,6 @@ function App({
                         <PanelLeft />
                     </Button>
                     <div className="grow" />
-                    {problem && (
-                        <span className="danger config-error" role="alert" title={problem}>
-                            {t("configError")} · ~/.config/toolatlas/settings.json
-                        </span>
-                    )}
                     {!settings && !operational && (
                         <Button
                             size="icon"
@@ -1205,18 +1210,16 @@ function App({
                             >
                                 {layout ? <List /> : <LayoutGrid />}
                             </Button>
-                            {!globalPage && (
-                                <Notifications
-                                    lang={lang}
-                                    warning={warning}
-                                    error={error}
-                                    busy={!!busy}
-                                    updates={updates.length}
-                                    goUpdates={goUpdates}
-                                    setBusy={setBusy}
-                                    refresh={applyTrust}
-                                />
-                            )}
+                            <Notifications
+                                lang={lang}
+                                warning={warning}
+                                error={error}
+                                busy={!!busy}
+                                updates={globalPage ? undefined : updates.length}
+                                goUpdates={goUpdates}
+                                setBusy={setBusy}
+                                refresh={applyTrust}
+                            />
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -1600,19 +1603,20 @@ function App({
                                                 ))}
                                             </details>
                                         )}
-                                        {!!outcomes.length && (
-                                            <details open={outcomes.some((o) => o[2] !== null)}>
+                                        {outcomes.some((o) => o[2] === null) && (
+                                            <details>
                                                 <summary>
-                                                    {t("results")} · {outcomes.length}
+                                                    {t("success")} ·{" "}
+                                                    {outcomes.filter((o) => o[2] === null).length}
                                                 </summary>
-                                                {outcomes.map(([id, cask, reason]) => (
-                                                    <div key={String(cask) + id}>
-                                                        {id} · {t(cask ? "cask" : "formula")} ·{" "}
-                                                        {reason === null
-                                                            ? t("success")
-                                                            : message(reason, lang) || t("error")}
-                                                    </div>
-                                                ))}
+                                                {outcomes
+                                                    .filter((o) => o[2] === null)
+                                                    .map(([id, cask]) => (
+                                                        <div key={String(cask) + id}>
+                                                            {id} · {t(cask ? "cask" : "formula")} ·{" "}
+                                                            {t("success")}
+                                                        </div>
+                                                    ))}
                                             </details>
                                         )}
                                     </>
@@ -1630,20 +1634,12 @@ function App({
                                 {(busy || feedState === "loading") && (
                                     <output className="pending">{t(busy || "loading")}</output>
                                 )}
-                                {feedState === "error" && <p role="alert">{t("offlineFeed")}</p>}
-                                {error === "missing" ? (
+                                {error === "missing" && (
                                     <div>
                                         <h2>{t("missing")}</h2>
                                         <p>{t("terminal")}</p>
                                         <Button onClick={bootstrap}>{t("setup")}</Button>
                                     </div>
-                                ) : (
-                                    error && (
-                                        <div role="alert">
-                                            {t("error")} · {t("retry")}
-                                            <pre>{message(error, lang)}</pre>
-                                        </div>
-                                    )
                                 )}
                                 {!busy && !feedState && !error && !rows.length && (
                                     <p>{t(tab === 1 && !updates.length ? "fresh" : "empty")}</p>

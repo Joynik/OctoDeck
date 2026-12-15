@@ -14,6 +14,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { labels } from "@/i18n";
+import { useIssue } from "@/issues";
 
 type Entry = { modified: number; name: string; cask: boolean; version: string };
 type Report = { rows: Entry[]; incomplete: boolean };
@@ -82,6 +83,10 @@ export function ChangeLog({
     now.setDate(now.getDate() - period + 1);
     const first = period ? day(now) : from;
     const invalid = !first || !last || first > last;
+    useIssue(
+        t("changes"),
+        invalid ? t("invalidRange") : report?.incomplete ? t("partialChanges") : "",
+    );
     const rows = (report?.rows ?? []).filter((r) => {
         const date = day(new Date(r.modified));
         return !invalid && date >= first && date <= last && (!kind || kind === (r.cask ? 2 : 1));
@@ -136,12 +141,10 @@ export function ChangeLog({
             </div>
             <p className="text-muted-foreground text-sm mb-3">{t("changesHint")}</p>
             {children}
-            {report?.incomplete && <p role="alert">{t("partialChanges")}</p>}
+
             {!report ? (
                 <output>{t("loading")}</output>
-            ) : invalid ? (
-                <p role="alert">{t("invalidRange")}</p>
-            ) : !rows.length ? (
+            ) : invalid ? null : !rows.length ? (
                 <p>{t("empty")}</p>
             ) : (
                 <div className="scroll">

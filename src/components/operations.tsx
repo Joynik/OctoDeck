@@ -39,6 +39,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { labels, message } from "@/i18n";
+import { useIssue } from "@/issues";
 import type { Package } from "@/main";
 import { tapPackages } from "@/tap-packages";
 
@@ -432,6 +433,7 @@ export function Operations({
     const [running, setRunning] = useState(false);
     const [output, setOutput] = useState("");
     const [error, setError] = useState("");
+    useIssue("Homebrew · " + labels[page][lang], message(error, lang));
     const [plan, setPlan] = useState<Plan>();
     const [checking, setChecking] = useState(false);
     const sequence = React.useRef(0);
@@ -691,12 +693,6 @@ export function Operations({
             {" "}
             {trace && (!plan || page !== "clean") && (
                 <ToolConsole key={trace} trace={trace} running={running} label={t("console")} />
-            )}
-            {error && (
-                <div role="alert">
-                    <b>{t("error")}</b>
-                    <pre>{message(error, lang)}</pre>
-                </div>
             )}
             {checking && <output>{t("checking")}</output>}
             {output && <pre className="result">{output}</pre>}

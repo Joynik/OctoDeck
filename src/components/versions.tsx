@@ -4,6 +4,7 @@ import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
 import { labels, message } from "@/i18n";
+import { useIssue } from "@/issues";
 import type { Package } from "@/main";
 import { otherName, sourceOptions } from "@/source-options";
 
@@ -52,6 +53,10 @@ export function Versions({
     const [history, setHistory] = useState<Revision[]>();
     const [historyError, historyFailed] = useState(false);
     const [error, fail] = useState("");
+    useIssue(
+        "Homebrew · " + id,
+        error ? message(error, lang) : historyError ? t("historyOffline") : "",
+    );
     const [plan, preview] = useState("");
     const [working, work] = useState(false);
     const official = tap === (cask ? "homebrew/cask" : "homebrew/core");
@@ -265,7 +270,7 @@ export function Versions({
                             onChange={enter}
                         />
                     )}
-                    {historyError && <small>{t("historyOffline")}</small>}
+
                     {waiting && <small>{t("loading")}</small>}
                     {manual && !plan && (
                         <div className="match-target">
@@ -316,7 +321,7 @@ export function Versions({
                     )}
                     {mapping && item.linked === false && <small>{t("noCommands")}</small>}
                     {plan && <pre>{plan}</pre>}
-                    {error && <p role="alert">{message(error, lang)}</p>}
+
                     <div className="batch">
                         {source && !plan && !query && target !== preferred && (
                             <Button variant="outline" disabled={working || missing} onClick={save}>

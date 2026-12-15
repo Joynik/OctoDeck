@@ -13,6 +13,7 @@ import * as React from "react";
 import { LocalInfo } from "@/components/media";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
+import { useIssue } from "@/issues";
 import type { Package } from "@/main";
 
 export function Source({ item, lang }: { item: Package; lang: number }) {
@@ -43,6 +44,7 @@ export function Overview({
 }) {
     const t = (k: keyof typeof labels) => labels[k][lang];
     const [failed, fail] = React.useState(false);
+    useIssue(t("website"), failed ? item.name + " · " + t("retry") : "");
     const open = React.useCallback(() => {
         fail(false);
         void invoke("open_website", { address: item.homepage }).catch(() => fail(true));
@@ -95,7 +97,6 @@ export function Overview({
                             ) : (
                                 item.homepage
                             )}
-                            {failed && <small role="alert">{t("retry")}</small>}
                         </dd>
                     </>
                 )}

@@ -23,6 +23,7 @@ import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
 import { labels } from "@/i18n";
+import { useIssue } from "@/issues";
 import { save, saved } from "@/preferences";
 
 import { Side, type SideProps } from "./side";
@@ -145,18 +146,19 @@ type Info = {
 };
 function StoreInfo({ id, lang }: { id: string } & Locale) {
     const [info, set] = useState<Info>();
-    const [failed, fail] = useState(false);
+    const [failed, fail] = useState("");
+    useIssue("Mac App Store · " + id, failed);
     useEffect(() => {
         let active = true;
         void invoke<Info>("store_info", { id })
             .then((data) => active && set(data))
-            .catch(() => active && fail(true));
+            .catch((e: unknown) => active && fail(String(e)));
         return () => {
             active = false;
         };
     }, [id]);
     if (!info) {
-        return <p>{labels[failed ? "failed" : "checking"][lang]}</p>;
+        return failed ? null : <p>{labels.checking[lang]}</p>;
     }
     return (
         <>
@@ -450,6 +452,20 @@ export function GlobalPackages({
             setBusy(null);
         }
     }, [plan, setBusy, manager, load, shouldCheck, lang]);
+    const missed =
+        npx && error.startsWith("npm view: ") ? error.slice("npm view: ".length).split(", ") : [];
+    useIssue(
+        managers[manager][0],
+        missed.length
+            ? t("uncheckedPackages") + " · " + missed.length + "\n" + missed.join("\n")
+            : error === "skillLink"
+              ? t("skillLink")
+              : error === "invalid"
+                ? t("exactPackage")
+                : error === "stale"
+                  ? t("stale")
+                  : error,
+    );
     const disabled = pending || busy;
     const hint = manager === "uv" ? "exactPackage" : skills ? "skillLink" : "search";
     return (
@@ -552,17 +568,6 @@ export function GlobalPackages({
                 {skills && browse && <p>{t("skillHint")}</p>}
                 {skills && updates && !checked && <p>{t("skillCheck")}</p>}
                 {store && <p>{t("storeHint")}</p>}
-                {error && (
-                    <pre role="alert">
-                        {error === "skillLink"
-                            ? t("skillLink")
-                            : error === "invalid"
-                              ? t("exactPackage")
-                              : error === "stale"
-                                ? t("stale")
-                                : error}
-                    </pre>
-                )}
                 {(pending || checking) && <output>{t("checking")}</output>}
                 {!rows.length &&
                     !pending &&
