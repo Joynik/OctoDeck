@@ -2,29 +2,47 @@ name: Release ToolAtlas
 
 on:
     push:
-        tags: ["[0-9]*.[0-9]*.[0-9]*"]
+        tags: ["*.*.*"]
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: Existing release tag (MAJOR.MINOR.PATCH)
+                required: true
+                type: string
+
+env:
+    RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
     contents: read
 
 concurrency:
-    group: toolatlas-release-${{ github.ref }}
+    group: toolatlas-release-${{ inputs.tag || github.ref_name }}
     cancel-in-progress: false
 
 jobs:
     build:
-        if: github.repository == 'Joynik/ToolAtlas' && github.ref_type == 'tag'
+        if: >-
+            github.repository == 'Joynik/ToolAtlas' &&
+            (github.event_name == 'push' || github.ref == 'refs/heads/main')
         runs-on: macos-15
         timeout-minutes: 45
         steps:
+            - name: Validate release number
+              run: |
+                  [[ "$RELEASE_TAG" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: refs/tags/${{ env.RELEASE_TAG }}
                   persist-credentials: false
             - name: Validate tag and changelog
               run: |
-                  test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+                  if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+                      test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+                  fi
+                  test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
                   test "$(uname -m)" = arm64
-                  python3 .github/scripts/release-notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+                  python3 .github/scripts/release-notes.py "$RELEASE_TAG" > "$RUNNER_TEMP/notes.md"
             - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: "1.4.5"
@@ -56,7 +74,7 @@ jobs:
                   mise run check-unused
                   mise run app:build
                   git diff --exit-code -- bun.lock src-tauri/Cargo.lock
-                  bash .github/scripts/package-dmg.sh src-tauri/target/release/bundle/macos/ToolAtlas.app "$GITHUB_REF_NAME" artifacts
+                  bash .github/scripts/package-dmg.sh src-tauri/target/release/bundle/macos/ToolAtlas.app "$RELEASE_TAG" artifacts
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: toolatlas-arm64
@@ -73,6 +91,7 @@ jobs:
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  ref: refs/tags/${{ env.RELEASE_TAG }}
                   persist-credentials: false
             - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
@@ -82,7 +101,7 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
               run: |
-                  tag=$GITHUB_REF_NAME
+                  tag=$RELEASE_TAG
                   python3 .github/scripts/release-notes.py "$tag" > "$RUNNER_TEMP/notes.md"
                   image="artifacts/ToolAtlas-$tag-macos-arm64.dmg"
                   test -s "$image"
@@ -108,7 +127,7 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest.json"
-                  jq -e --arg tag "$GITHUB_REF_NAME" '.tag_name == $tag' "$RUNNER_TEMP/latest.json"
+                  jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag' "$RUNNER_TEMP/latest.json"
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   repository: Joynik/homebrew-tap
@@ -118,11 +137,11 @@ jobs:
             - name: Register or update the public cask
               working-directory: tap
               run: |
-                  python3 ../.github/scripts/update-tap.py "$GITHUB_REF_NAME" < "$RUNNER_TEMP/latest.json"
+                  python3 ../.github/scripts/update-tap.py "$RELEASE_TAG" < "$RUNNER_TEMP/latest.json"
                   ruby -c Casks/toolatlas.rb
                   bash -n update-packages/update.sh
                   git add Casks/toolatlas.rb README.md update-packages/update.sh
                   git diff --cached --check
                   if git diff --cached --quiet; then exit 0; fi
-                  git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore(toolatlas): update to $GITHUB_REF_NAME"
+                  git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore(toolatlas): update to $RELEASE_TAG"
                   git push origin HEAD:main
