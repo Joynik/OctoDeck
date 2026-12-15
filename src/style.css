@@ -1398,8 +1398,28 @@ nav [data-slot="button"] {
     margin-top: 5px;
     overflow-wrap: anywhere;
 }
-.utility input {
+.file-import .action {
+    align-self: flex-end;
+}
+.file-import input[hidden] {
+    display: none;
+}
+.file-import .file-picker {
+    display: flex;
+    justify-content: flex-start;
     margin-top: 6px;
+    width: 100%;
+    height: 34px;
+    min-width: 0;
+    overflow: hidden;
+}
+.file-picker small {
+    margin: 0;
+    font: inherit;
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .no-history {
     display: grid;

@@ -195,6 +195,9 @@ export const labels = {
         "Попередній перегляд запускає Homebrew без видалення. Перевірте всі шляхи перед підтвердженням.",
     ],
     clean: ["Cleanup", "Очистка", "Очищення"],
+    variants: ["Variants", "Варианты", "Варіанти"],
+    chooseFile: ["Choose file", "Выбрать файл", "Вибрати файл"],
+    noFile: ["No file selected", "Файл не выбран", "Файл не вибрано"],
     import: ["Import Brewfile", "Импорт Brewfile", "Імпорт Brewfile"],
     export: ["Export", "Экспортировать", "Експортувати"],
     bundleHint: [

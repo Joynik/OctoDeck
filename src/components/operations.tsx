@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { labels, message } from "@/i18n";
 import type { Package } from "@/main";
+import { tapPackages } from "@/tap-packages";
 
 import { RowIcon } from "./media";
 import { Side, type SideProps } from "./side";
@@ -282,28 +283,29 @@ function TapContents({
     only: boolean;
     locked: boolean;
 }) {
-    const members = packages.filter((p) => p.tap === tap.name);
-    const list = [false, true]
-        .flatMap((cask) => {
-            const byName = new Map(
-                members.filter((p) => p.cask === cask).map((p) => [p.id.split("/").at(-1), p]),
-            );
-            const names = (cask ? tap.caskNames : tap.formulaNames) ?? [];
-            const ids = new Set([
-                ...names.map((n) => n.split("/").at(-1) ?? n),
-                ...members
-                    .filter((p) => p.cask === cask && p.current)
-                    .map((p) => p.id.split("/").at(-1) ?? p.id),
-            ]);
-            return [...ids].map((name) => ({ name, cask, item: byName.get(name) }));
-        })
-        .filter((entry) => !only || entry.item?.current)
-        .toSorted((a, b) => a.name.localeCompare(b.name));
+    const list = React.useMemo(() => {
+        const members = packages.filter((p) => p.tap === tap.name);
+        return [false, true]
+            .flatMap((cask) =>
+                tapPackages(
+                    (cask ? tap.caskNames : tap.formulaNames) ?? [],
+                    members.filter((p) => p.cask === cask),
+                    only,
+                ).map(({ name, item, variants, installed }) => ({
+                    name,
+                    item,
+                    variants,
+                    installed,
+                    cask,
+                })),
+            )
+            .toSorted((a, b) => a.name.localeCompare(b.name));
+    }, [packages, tap, only]);
     const [limit, more] = useState(60);
     const next = useCallback(() => more((v) => v + 60), []);
     return (
         <div className="tap-details">
-            {list.slice(0, limit).map(({ name, cask, item }) => {
+            {list.slice(0, limit).map(({ name, cask, item, variants, installed }) => {
                 const id = String(cask) + ":" + (item?.id ?? tap.name + "/" + name);
                 return (
                     <Button
@@ -329,7 +331,15 @@ function TapContents({
                                     {cask ? "Cask" : "Formula"}
                                 </span>
                             </span>
-                            <small>{item?.description || item?.id || tap.name + "/" + name}</small>
+                            <small>
+                                {item?.description || item?.id || tap.name + "/" + name}
+                                {variants > 1 && " · " + labels.variants[lang] + " " + variants}
+                            </small>
+                            {installed.some((v) => v !== name) && (
+                                <small>
+                                    {labels.installed[lang]} · {installed.join(", ")}
+                                </small>
+                            )}
                         </span>
                         {item?.current && (
                             <>
@@ -367,6 +377,10 @@ export function Operations({
     const t = (k: Key) => labels[k][lang];
     const [text, setText] = useState("");
     const [file, setFile] = useState("");
+    const [fileName, setFileName] = useState("");
+    const fileInput = React.useRef<HTMLInputElement>(null);
+    const browseFile = useCallback(() => fileInput.current?.click(), []);
+    const fileRead = React.useRef(0);
     const [expanded, expand] = useState("");
     const [only, filter] = useState(false);
     const [focus, focusOn] = useState("");
@@ -429,22 +443,30 @@ export function Operations({
     const readFile = useCallback(
         async (e: React.ChangeEvent<HTMLInputElement>) => {
             const f = e.target.files?.[0];
+            if (!f) {
+                return;
+            }
+            e.target.value = "";
+            const seq = ++fileRead.current;
+            setFileName(f.name);
             setFile("");
             setTrace("");
             setOutput("");
             setError("");
             cancel();
-            if (!f) {
-                return;
-            }
             if (f.size > 1048576) {
                 setError("Brewfile > 1 MiB");
                 return;
             }
             try {
-                setFile(await f.text());
+                const contents = await f.text();
+                if (seq === fileRead.current) {
+                    setFile(contents);
+                }
             } catch (err) {
-                setError(String(err));
+                if (seq === fileRead.current) {
+                    setError(String(err));
+                }
             }
         },
         [cancel],
@@ -933,11 +955,23 @@ export function Operations({
                                 disabled={locked}
                             />
                         </div>
-                        <div className="utility">
+                        <div className="utility file-import">
                             <FolderOpen />
                             <span>
                                 <b>{t("import")}</b>
+                                <Button
+                                    className="file-picker"
+                                    variant="outline"
+                                    disabled={locked}
+                                    onClick={browseFile}
+                                    title={fileName || t("noFile")}
+                                >
+                                    <span>{t("chooseFile")}</span>
+                                    <small>{fileName || t("noFile")}</small>
+                                </Button>
                                 <Input
+                                    ref={fileInput}
+                                    hidden
                                     type="file"
                                     aria-label={t("import")}
                                     onChange={readFile}
