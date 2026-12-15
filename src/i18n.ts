@@ -1,5 +1,42 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    skillCheck: [
+        "Check tracked global skills with the skills CLI.",
+        "Для проверки глобальных скиллов запустите проверку через CLI skills.",
+        "Для перевірки глобальних навичок запустіть перевірку через CLI skills.",
+    ],
+    skillRemoval: [
+        "Removal applies to global copies for all agents.",
+        "Удаление затронет глобальные копии у всех агентов.",
+        "Видалення торкнеться глобальних копій в усіх агентів.",
+    ],
+    manager: ["Package manager", "Менеджер пакетов", "Менеджер пакунків"],
+    globalScope: ["Global packages", "Глобальные пакеты", "Глобальні пакунки"],
+    readOnly: ["View only", "Только просмотр", "Лише перегляд"],
+    agent: ["Agent", "Агент", "Агент"],
+    exactPackage: ["Exact package name", "Точное имя пакета", "Точна назва пакунка"],
+    skillLink: [
+        "https://skills.sh/owner/repo/skill",
+        "https://skills.sh/автор/репозиторий/скилл",
+        "https://skills.sh/автор/репозиторій/навичка",
+    ],
+    skillHint: [
+        "Search by name or paste a skills.sh link and select an agent. Only global installs are supported.",
+        "Найдите скилл по имени или вставьте ссылку с skills.sh. Выберите агента. Скилл установится глобально.",
+        "Знайдіть навичку за назвою або вставте посилання з skills.sh. Виберіть агента. Навичка встановиться глобально.",
+    ],
+    npxHint: [
+        "npx may download and run the skills CLI. Review the source and scope before confirming.",
+        "npx может загрузить и запустить CLI skills. Проверьте источник и область действия команды.",
+        "npx може завантажити й запустити CLI skills. Перевірте джерело та область дії команди.",
+    ],
+    checkGlobal: ["Check for updates", "Проверить обновления", "Перевірити оновлення"],
+    publisher: ["Developer", "Разработчик", "Розробник"],
+    storeHint: [
+        "Use the App Store for installation and updates. The mas update list is approximate.",
+        "Установка и обновление доступны в App Store. Список обновлений mas приблизительный.",
+        "Встановлення й оновлення доступні в App Store. Список оновлень mas приблизний.",
+    ],
     allFavorites: ["All favorites", "Все", "Усі"],
     byCategory: ["By category", "По категориям", "За категоріями"],
     changes: ["Brew changes", "Изменения Homebrew", "Зміни Homebrew"],

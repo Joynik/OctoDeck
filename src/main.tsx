@@ -3,7 +3,6 @@ import {
     ArrowLeft,
     ArrowRight,
     ArrowUpDown,
-    Beer,
     Box,
     Boxes,
     BrainCircuit,
@@ -62,6 +61,7 @@ import { createRoot } from "react-dom/client";
 
 import { CatalogContext, categories, membership, useCatalogMetadata } from "@/catalog";
 import { ChangeLog } from "@/components/changes";
+import { GlobalPackages, type Manager, Managers, type View } from "@/components/global";
 import { Artwork, RowIcon } from "@/components/media";
 import { News, ReleaseNotes } from "@/components/news";
 import { Notifications } from "@/components/notifications";
@@ -306,6 +306,13 @@ function App({
     const [page, setPage] = useState(0);
     const [selected, select] = useState("");
     const [query, setQuery] = useState("");
+    const [manager, chooseManager] = useState<Manager>("brew");
+    const [view, setView] = useState<View>("installed");
+    const globalPage = manager !== "brew";
+    const switchManager = useCallback((m: Manager) => {
+        chooseManager(m);
+        setView("installed");
+    }, []);
     const [tab, setTab] = useState(0);
     const [lastCheck, checkTime] = useState(snapshot.time);
     const [stale, markStale] = useState(true);
@@ -367,7 +374,7 @@ function App({
     );
     const taps = pages[tab] === "taps";
     const changes = pages[tab] === "changes";
-    const operational = changes || news || (tab >= 3 && tab < 10);
+    const operational = globalPage || changes || news || (tab >= 3 && tab < 10);
     const browsing = taps || (!changes && !news && (tab === 2 || tab >= 10));
     const [favorites, saveFavorites] = useState(() => saved("favorites"));
     const [left, setLeft] = usePreference("collapse", 2);
@@ -1082,7 +1089,7 @@ function App({
             {menu(p)}
         </div>
     );
-    const side = !changes && !hideRight && !overview;
+    const side = !hideRight && (globalPage || (!changes && !overview));
     const revealSide = useCallback(() => setRight(0), [setRight]);
     const inspectTap = useCallback(
         (id: string) => {
@@ -1198,16 +1205,18 @@ function App({
                             >
                                 {layout ? <List /> : <LayoutGrid />}
                             </Button>
-                            <Notifications
-                                lang={lang}
-                                warning={warning}
-                                error={error}
-                                busy={!!busy}
-                                updates={updates.length}
-                                goUpdates={goUpdates}
-                                setBusy={setBusy}
-                                refresh={applyTrust}
-                            />
+                            {!globalPage && (
+                                <Notifications
+                                    lang={lang}
+                                    warning={warning}
+                                    error={error}
+                                    busy={!!busy}
+                                    updates={updates.length}
+                                    goUpdates={goUpdates}
+                                    setBusy={setBusy}
+                                    refresh={applyTrust}
+                                />
+                            )}
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -1217,7 +1226,7 @@ function App({
                             >
                                 <Settings />
                             </Button>
-                            {!changes && !overview && (
+                            {(globalPage || (!changes && !overview)) && (
                                 <Button
                                     variant="ghost"
                                     size="icon"
@@ -1335,58 +1344,75 @@ function App({
                 <main hidden={settings} className={operational ? "tool-page" : undefined}>
                     <nav>
                         {!left && <div className="grip" data-side="0" onPointerDown={drag} />}
-                        <div className="manager" title="Homebrew">
-                            <Beer />
-                            <span>Homebrew</span>
-                        </div>
-                        {(
-                            [
-                                ["brewCatalog", [11, 12, 13, 2]],
-                                ["library", [0, 1, 10, 14]],
-                                ["manageGroup", [3, 4, 5]],
-                                ["toolGroup", [6, 7, 8, 15, 9]],
-                            ] as const
-                        ).map(([name, indices]) => (
-                            <div key={name} className="group-nav">
-                                <small>{t(name)}</small>
-                                {indices.map((i) => {
-                                    const Icon = navIcons[pages[i]];
-                                    return (
-                                        <Button
-                                            title={t(pages[i])}
-                                            aria-label={t(pages[i])}
-                                            key={i}
-                                            variant={tab === i ? "secondary" : "ghost"}
-                                            disabled={!!busy}
-                                            aria-current={tab === i ? "page" : undefined}
-                                            value={i}
-                                            onClick={switchTab}
-                                        >
-                                            <Icon />
-                                            <span>{t(pages[i])}</span>
-                                            <small
-                                                className={
-                                                    i === 1 && updates.length ? "counter" : ""
-                                                }
+                        <Managers
+                            lang={lang}
+                            manager={manager}
+                            choose={switchManager}
+                            go={setView}
+                            busy={!!busy}
+                            view={view}
+                        />
+                        {!globalPage &&
+                            (
+                                [
+                                    ["brewCatalog", [11, 12, 13, 2]],
+                                    ["library", [0, 1, 10, 14]],
+                                    ["manageGroup", [3, 4, 5]],
+                                    ["toolGroup", [6, 7, 8, 15, 9]],
+                                ] as const
+                            ).map(([name, indices]) => (
+                                <div key={name} className="group-nav">
+                                    <small>{t(name)}</small>
+                                    {indices.map((i) => {
+                                        const Icon = navIcons[pages[i]];
+                                        return (
+                                            <Button
+                                                title={t(pages[i])}
+                                                aria-label={t(pages[i])}
+                                                key={i}
+                                                variant={tab === i ? "secondary" : "ghost"}
+                                                disabled={!!busy}
+                                                aria-current={tab === i ? "page" : undefined}
+                                                value={i}
+                                                onClick={switchTab}
                                             >
-                                                {counts[i]}
-                                            </small>
-                                        </Button>
-                                    );
-                                })}
-                            </div>
-                        ))}
+                                                <Icon />
+                                                <span>{t(pages[i])}</span>
+                                                <small
+                                                    className={
+                                                        i === 1 && updates.length ? "counter" : ""
+                                                    }
+                                                >
+                                                    {counts[i]}
+                                                </small>
+                                            </Button>
+                                        );
+                                    })}
+                                </div>
+                            ))}
                         <footer>
                             <Laptop />
                             <span>{t("thisMac")} · arm64</span>
                         </footer>
                     </nav>
-                    {!hasConsole(title) && <Console busy={!!busy} lang={lang} />}
-                    {changes ? (
+                    {(globalPage || !hasConsole(title)) && <Console busy={!!busy} lang={lang} />}
+                    {globalPage && view !== "history" ? (
+                        <GlobalPackages
+                            key={manager + view}
+                            manager={manager}
+                            view={view}
+                            lang={lang}
+                            side={side}
+                            reveal={revealSide}
+                            drag={drag}
+                            busy={!!busy}
+                            setBusy={setBusy}
+                        />
+                    ) : !globalPage && changes ? (
                         <ChangeLog kind={kind} lang={lang} badge={badge}>
                             {kindTabs}
                         </ChangeLog>
-                    ) : news ? (
+                    ) : !globalPage && news ? (
                         <News
                             lang={lang}
                             following={following}
@@ -1398,14 +1424,14 @@ function App({
                         />
                     ) : operational ? (
                         <Operations
-                            key={title}
+                            key={globalPage ? "shared-history" : title}
 
-                            side={side && (!taps || !item)}
+                            side={side && (globalPage || !taps || !item)}
                             drag={drag}
                             reveal={revealSide}
                             inspect={inspectTap}
                             selected={selected}
-                            page={tools[tab - 3]}
+                            page={globalPage ? "history" : tools[tab - 3]}
                             lang={lang}
                             busy={!!busy}
                             setBusy={setBusy}
@@ -1753,7 +1779,7 @@ function App({
                             </section>
                         </>
                     )}
-                    {side && (!operational || (taps && item)) && (
+                    {!globalPage && side && (!operational || (taps && item)) && (
                         <Side drag={drag} label={t("details")}>
                             {item ? (
                                 <div className="inspector" key={key(item)}>

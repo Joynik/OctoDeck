@@ -37,6 +37,9 @@
 
 ### Added
 
+- Switch between Homebrew, Cargo, uv tool, Bun, npm, Mac App Store and skills.sh.
+- Browse global packages, check updates and preview changes. Manage tracked global skills, search
+  skills.sh or paste a skill URL. Use mas for App Store metadata and links.
 - Browse favorites together or by catalog category with counts for matching favorites.
 - Filter local Homebrew receipt changes by package type and calendar dates, including terminal
   operations.

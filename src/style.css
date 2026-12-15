@@ -1630,3 +1630,36 @@ nav [data-slot="button"] {
 .changes th:first-child {
     width: 40%;
 }
+nav .manager[data-slot="select-trigger"] {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    justify-content: flex-start;
+}
+nav .manager svg:last-child {
+    margin-left: auto;
+}
+.collapsed nav .manager svg:last-child {
+    display: none;
+}
+.global-packages .identity button {
+    height: auto;
+    padding: 0;
+    max-width: 100%;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.global-packages .identity small,
+.global-packages .version span {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.global-packages .bar input {
+    min-width: 140px;
+}
+.global-packages p {
+    margin: 4px 4px 12px;
+}
