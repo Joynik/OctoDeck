@@ -313,6 +313,9 @@ pub(crate) async fn tool(
 ) -> Result<String, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        if tool == Tool::Adopt && confirmed.is_none() {
+            return perform(tool, &input, None);
+        }
         let _guard = store.0.try_lock().map_err(|_| "busy")?;
         perform(tool, &input, confirmed.as_deref())
     })

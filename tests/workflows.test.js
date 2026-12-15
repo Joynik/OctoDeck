@@ -141,6 +141,11 @@ test("settings, exclusions, batch failure, tools and explicit cleanup confirmati
     await waitFor(() => button("Restart"));
     await click("Adopt apps");
     await waitFor(() => document.querySelector(".operations").textContent.includes("Beta.app"));
+    await click("Beta");
+    await waitFor(() => document.querySelector(".plan"));
+    expect(document.querySelector(".operations .data-row").disabled).toBe(false);
+    await click("Beta");
+    expect(calls.filter(([, a]) => a.tool === "adopt" && a.confirmed === null)).toHaveLength(2);
     await click("Brewfile");
     expect(button("Export")).toBeTruthy();
     await click("Cleanup");

@@ -344,6 +344,9 @@ export function Operations({
     const [output, setOutput] = useState("");
     const [error, setError] = useState("");
     const [plan, setPlan] = useState<Plan>();
+    const [checking, setChecking] = useState(false);
+    const sequence = React.useRef(0);
+    const queue = React.useRef(Promise.resolve());
     const [epoch, setEpoch] = useState(0);
     const reload = useCallback(() => setEpoch((v) => v + 1), []);
     const cancel = useCallback(() => setPlan(undefined), []);
@@ -468,11 +471,50 @@ export function Operations({
         }
     }, [perform, plan]);
     const adoptRow = useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => perform("adopt", e.currentTarget.value),
-        [perform],
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            const arg = e.currentTarget.value;
+            const token = ++sequence.current;
+            reveal();
+            dialog(false);
+            focusOn(arg);
+            cancel();
+            setError("");
+            setOutput("");
+            setChecking(true);
+            queue.current = queue.current.then(async () => {
+                if (token !== sequence.current) {
+                    return undefined;
+                }
+                try {
+                    const preview = await request("adopt", arg);
+                    if (token === sequence.current) {
+                        setPlan({ command: "adopt", input: arg, preview });
+                    }
+                } catch (err) {
+                    if (token === sequence.current) {
+                        setError(String(err));
+                    }
+                } finally {
+                    if (token === sequence.current) {
+                        setChecking(false);
+                    }
+                }
+                return undefined;
+            });
+        },
+        [cancel, reveal],
     );
+    const refreshRows = useCallback(() => {
+        sequence.current += 1;
+        setChecking(false);
+        cancel();
+        focusOn("");
+        setOutput("");
+        setError("");
+        reload();
+    }, [cancel, reload]);
     const matches = page === "adopt" ? candidates(packages, apps) : [];
-    const locked = busy || loading || !!plan;
+    const locked = busy || loading || (!!plan && page !== "adopt");
     const statuses: Record<string, Key> = {
         started: "started",
         stopped: "stopped",
@@ -497,6 +539,7 @@ export function Operations({
                     <pre>{message(error, lang)}</pre>
                 </div>
             )}
+            {checking && <output>{t("checking")}</output>}
             {output && <pre className="result">{output}</pre>}
             {plan && (
                 <div className="plan">
@@ -594,7 +637,7 @@ export function Operations({
                             title={t("refresh")}
                             aria-label={t("refresh")}
                             disabled={locked}
-                            onClick={reload}
+                            onClick={refreshRows}
                         >
                             <RefreshCw />
                         </Button>
