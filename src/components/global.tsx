@@ -355,7 +355,13 @@ export function GlobalPackages({
             ? (data?.items.find((p) => keyFor(manager, p) === keyFor(manager, raw)) ?? raw)
             : raw;
     const choose = useCallback(
-        (e: React.MouseEvent<HTMLElement>) => {
+        (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
+            if ("key" in e) {
+                if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) {
+                    return;
+                }
+                e.preventDefault();
+            }
             select(e.currentTarget.dataset.id ?? "");
             preview(undefined);
             report("");
@@ -596,6 +602,8 @@ export function GlobalPackages({
                                             key={p.id}
                                             data-id={p.id}
                                             data-state={raw?.id === p.id ? "selected" : undefined}
+                                            tabIndex={0}
+                                            onKeyDown={choose}
                                             onClick={choose}
                                         >
                                             <TableCell>
@@ -603,13 +611,7 @@ export function GlobalPackages({
                                                     <Icon />
                                                     <div className="identity">
                                                         <div>
-                                                            <Button
-                                                                variant="ghost"
-                                                                data-id={p.id}
-                                                                onClick={choose}
-                                                            >
-                                                                {p.name}
-                                                            </Button>
+                                                            <b title={p.name}>{p.name}</b>
                                                             {p.pinned && (
                                                                 <span className="tag pinned">
                                                                     <Pin />

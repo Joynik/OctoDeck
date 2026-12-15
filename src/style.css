@@ -1642,14 +1642,6 @@ nav .manager svg:last-child {
 .collapsed nav .manager svg:last-child {
     display: none;
 }
-.global-packages .identity button {
-    height: auto;
-    padding: 0;
-    max-width: 100%;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
 .global-packages .identity small,
 .global-packages .version span {
     display: block;
