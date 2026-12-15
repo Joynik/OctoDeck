@@ -238,29 +238,58 @@ export function GlobalPackages({
     const store = manager === "mas";
     const browse = view === "catalog";
     const updates = view === "updates";
+    const shouldCheck = !skills && (updates || view === "installed" || view === "favorites");
+    const generation = React.useRef(0);
     const Icon = managers[manager][1];
     const load = useCallback(
-        (check: boolean) =>
-            invoke<Inventory>("inventory_global", { manager, updates: check })
-                .then((reply) => {
-                    receive(reply);
-                    setChecked(check && !reply.notice);
-                    fail(reply.notice);
-                    return undefined;
-                })
-                .catch((err: unknown) => fail(String(err)))
-                .finally(() => wait(false)),
-        [manager],
+        async (check: boolean) => {
+            const ticket = ++generation.current;
+            try {
+                const first = await invoke<Inventory>("inventory_global", {
+                    manager,
+                    updates: check && updates,
+                });
+                if (ticket !== generation.current) {
+                    return;
+                }
+                receive(first);
+                fail(first.notice);
+                if (check && !updates && first.items.length) {
+                    const fresh = await invoke<Inventory>("inventory_global", {
+                        manager,
+                        updates: true,
+                    });
+                    if (ticket !== generation.current) {
+                        return;
+                    }
+                    receive(fresh);
+                    fail(fresh.notice);
+                }
+                setChecked(check && !first.notice);
+            } catch (err) {
+                if (ticket === generation.current) {
+                    fail(String(err));
+                }
+            } finally {
+                if (ticket === generation.current) {
+                    wait(false);
+                }
+            }
+        },
+        [manager, updates],
     );
     useEffect(() => {
-        void load(updates && !skills);
-    }, [load, updates, skills]);
+        const timer = window.setTimeout(() => void load(shouldCheck), 0);
+        return () => {
+            window.clearTimeout(timer);
+        };
+    }, [load, shouldCheck]);
     const refresh = useCallback(() => {
         wait(true);
         preview(undefined);
         report("");
-        void load(updates && !skills);
-    }, [load, updates, skills]);
+        void load(shouldCheck);
+    }, [load, shouldCheck]);
     const edit = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         search(e.target.value);
         preview(undefined);
@@ -339,6 +368,7 @@ export function GlobalPackages({
     const cancel = useCallback(() => preview(undefined), []);
     const begin = useCallback(
         async (e: React.MouseEvent<HTMLButtonElement>) => {
+            generation.current++;
             const op = e.currentTarget.value as Operation;
             const id =
                 op === "check"
@@ -397,14 +427,14 @@ export function GlobalPackages({
                 );
                 setChecked(true);
             } else {
-                await load(updates && !skills);
+                await load(shouldCheck);
             }
         } catch (err) {
             fail(String(err));
         } finally {
             setBusy(null);
         }
-    }, [plan, setBusy, manager, load, updates, skills, lang]);
+    }, [plan, setBusy, manager, load, shouldCheck, lang]);
     const disabled = pending || busy;
     const hint = manager === "uv" ? "exactPackage" : skills ? "skillLink" : "search";
     return (

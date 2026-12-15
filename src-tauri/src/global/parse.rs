@@ -169,25 +169,47 @@ fn skill_records(base: &Path, lock: &Path) -> Result<Vec<Item>, String> {
             &field(v, "commit").chars().take(10).collect::<String>(),
         );
         p.detail = field(v, "source").into();
-        let dir = base.join("skills").join(name);
-        if dir.join("SKILL.md").is_file() {
-            p.path = dir.display().to_string();
-        }
         if p.current.is_empty() {
             p.current = field(v, "updatedAt").chars().take(10).collect();
         }
         items.push(p);
     }
-    if let Ok(entries) = fs::read_dir(base.join("skills")) {
+    let home = base.parent().ok_or("HOME")?;
+    for (folder, agent) in [
+        (".agents/skills", "skills.sh"),
+        (".codex/skills", "Codex"),
+        (".claude/skills", "Claude Code"),
+        (".config/opencode/skills", "OpenCode"),
+        (".cursor/skills", "Cursor"),
+        (".gemini/skills", "Gemini"),
+        (".pi/agent/skills", "Pi"),
+    ] {
+        let Ok(entries) = fs::read_dir(home.join(folder)) else {
+            continue;
+        };
         for entry in entries.flatten() {
             let id = entry.file_name().to_string_lossy().into_owned();
-            if entry.path().join("SKILL.md").is_file() && !items.iter().any(|p| p.id == id) {
+            if id.starts_with('.') || !entry.path().join("SKILL.md").is_file() {
+                continue;
+            }
+            let index = items.iter().position(|p| p.id == id).unwrap_or_else(|| {
                 items.push(Item {
                     id: id.clone(),
-                    name: id,
-                    path: entry.path().display().to_string(),
+                    name: id.clone(),
                     ..Item::default()
                 });
+                items.len() - 1
+            });
+            let p = &mut items[index];
+            if !p.path.is_empty() {
+                p.path.push('\n');
+            }
+            p.path.push_str(&entry.path().display().to_string());
+            if !p.managed {
+                if !p.detail.is_empty() {
+                    p.detail.push_str(" · ");
+                }
+                p.detail.push_str(agent);
             }
         }
     }
@@ -322,7 +344,19 @@ mod tests {
         fs::create_dir_all(base.join("skills/local")).unwrap();
         fs::write(base.join("skills/local/SKILL.md"), "demo").unwrap();
         fs::write(base.join(".skill-lock.json"),r#"{"skills":{"reddit-automation":{"source":"flowkit-labs/skills","updatedAt":"2026-10-14T00:00:00Z"}}}"#).unwrap();
+        fs::create_dir_all(root.join(".codex/skills")).unwrap();
+        std::os::unix::fs::symlink(base.join("skills/local"), root.join(".codex/skills/local"))
+            .unwrap();
+        fs::create_dir_all(root.join(".codex/skills/only-codex")).unwrap();
+        fs::write(root.join(".codex/skills/only-codex/SKILL.md"), "demo").unwrap();
         let items = skill_records(&base, &base).unwrap();
+        assert_eq!(items.len(), 3);
+        assert!(
+            items.iter().any(|p| p.id == "local"
+                && p.path.lines().count() == 2
+                && p.detail.contains("Codex"))
+        );
+        assert!(items.iter().any(|p| p.id == "only-codex" && !p.managed));
         fs::remove_dir_all(root).unwrap();
         assert!(items.iter().any(|p| p.id == "reddit-automation"
             && p.managed
