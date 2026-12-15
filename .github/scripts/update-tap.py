@@ -36,7 +36,7 @@ cask.write_text(f'''cask "toolatlas" do
   end
 
   depends_on arch: :arm64
-  depends_on macos: ">= :sequoia"
+  depends_on macos: :sequoia
 
   app "ToolAtlas.app"
 
