@@ -36,6 +36,7 @@ import { Dialog } from "radix-ui";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import { parseServices, parseTaps } from "@/brew-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { labels, message } from "@/i18n";
@@ -57,11 +58,14 @@ export const tools = [
 ] as const;
 type Page = (typeof tools)[number];
 type Key = keyof typeof labels;
+function isLabel(value: string): value is Key {
+    return Object.hasOwn(labels, value);
+}
 export type Tap = {
-    formulaNames?: string[];
-    caskNames?: string[];
+    formulaNames?: string[] | null;
+    caskNames?: string[] | null;
     name: string;
-    trusted: boolean;
+    trusted?: boolean | null;
     official: boolean;
     formulae: number;
     casks: number;
@@ -491,7 +495,7 @@ export function Operations({
         let active = true;
         async function read() {
             if (page === "services") {
-                const rows: Service[] = JSON.parse(await request("services"));
+                const rows: Service[] = parseServices(await request("services"));
                 if (active) {
                     setServices(rows);
                 }
@@ -500,7 +504,7 @@ export function Operations({
                 const list = await request("taps");
                 if (active) {
                     setLoading(false);
-                    setTaps(JSON.parse(list));
+                    setTaps(parseTaps(list));
                 }
             }
             if (page === "adopt") {
@@ -700,7 +704,8 @@ export function Operations({
                 <div className="plan">
                     <h2>{t("preview")}</h2>
                     <code>
-                        {commands[plan.command] ?? t(plan.command as Key)}
+                        {commands[plan.command] ??
+                            (isLabel(plan.command) ? t(plan.command) : plan.command)}
                         {page === "clean" ? " --dry-run" : ""}
                     </code>
                     {plan.command === "trust" && <p>{t("trustHint")}</p>}

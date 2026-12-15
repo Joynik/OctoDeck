@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
+import { isPackage } from "./brew-data";
 import type { Package } from "./main";
 
 const defaults = {
@@ -32,7 +33,9 @@ export type OptionName = Exclude<
     | "globalFavorites"
     | "uvxPins"
 >;
-const names = Object.keys(defaults) as (keyof Settings)[];
+const names = Object.keys(defaults).filter((name): name is keyof Settings =>
+    Object.hasOwn(defaults, name),
+);
 let settings = defaults;
 let writable = false;
 let writes = Promise.resolve();
@@ -116,14 +119,7 @@ export async function inventory(): Promise<Inventory> {
         value &&
         Number.isFinite(value.time) &&
         Array.isArray(value.rows) &&
-        value.rows.every(
-            (p) =>
-                p &&
-                typeof p.id === "string" &&
-                typeof p.name === "string" &&
-                typeof p.description === "string" &&
-                Array.isArray(p.dependencies),
-        )
+        value.rows.every(isPackage)
     ) {
         return value;
     }

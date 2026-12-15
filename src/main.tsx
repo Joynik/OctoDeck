@@ -96,6 +96,7 @@ import { trustTarget } from "@/notifications";
 import { initialize, inventory, type OptionName, save, saved } from "@/preferences";
 import { otherName } from "@/source-options";
 
+import { parseTrust } from "./brew-data";
 import { labels, languages, message } from "./i18n";
 
 export type Package = {
@@ -605,7 +606,7 @@ function App({
         counts: Record<string, string>;
     }>();
     useEffect(() => {
-        if (tab !== 13) {
+        if (globalPage || tab !== 13) {
             return undefined;
         }
         let active = true;
@@ -618,8 +619,11 @@ function App({
         return () => {
             active = false;
         };
-    }, [tab, feedRevision, windowDays]);
-    const feedId = !changes && !news && tab >= 12 ? [tab, windowDays, feedRevision].join(":") : "";
+    }, [globalPage, tab, feedRevision, windowDays]);
+    const feedId =
+        !globalPage && !changes && !news && tab >= 12
+            ? [tab, windowDays, feedRevision].join(":")
+            : "";
     const [response, receive] = useState<{ id: string; data?: Record<string, string> }>();
     const feed = feedId === response?.id && response.data ? response.data : {};
     const feedState = !feedId
@@ -651,7 +655,7 @@ function App({
         };
     }, [feedId, days, windowDays]);
     const scope =
-        changes || news
+        globalPage || changes || news
             ? []
             : tab === 0
               ? installed
@@ -725,7 +729,8 @@ function App({
         ? packages.find((p) => key(p) === selected)
         : (rows.find((p) => key(p) === selected) ?? rows[0]);
     const [extra, setExtra] = useState<{ row: Package; details?: Package }>();
-    const needsInfo = !overview && !hideRight && !!row && !row.current && !row.latest;
+    const needsInfo =
+        !globalPage && !overview && !hideRight && !!row && !row.current && !row.latest;
     useEffect(() => {
         if (!needsInfo || busy) {
             return undefined;
@@ -871,9 +876,10 @@ function App({
     const chooseRow = useCallback(
         (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
             if (
-                !e.currentTarget.contains(e.target as Node) ||
+                !(e.target instanceof Element) ||
+                !e.currentTarget.contains(e.target) ||
                 (e.target !== e.currentTarget &&
-                    (e.target as HTMLElement).closest("button,[role=menu], [role=dialog]"))
+                    e.target.closest("button,[role=menu], [role=dialog]"))
             ) {
                 return;
             }
@@ -1112,11 +1118,7 @@ function App({
     );
     const applyTrust = useCallback(
         (result: string) => {
-            const {
-                tap,
-                added,
-                message: resultText,
-            } = JSON.parse(result) as { tap: Tap; added: Package[]; message: string };
+            const { tap, added, message: resultText } = parseTrust(result);
             setTapRows((entries) => entries?.map((r) => (r.name === tap.name ? tap : r)) ?? null);
             if (catalog) {
                 setPackages((entries) =>
@@ -1143,12 +1145,11 @@ function App({
         },
         [catalog],
     );
-    const variableWidths = useMemo(
-        () =>
-            ({
-                "--left": left ? "54px" : "min(" + widths[0] + "px,21vw)",
-                "--right": side ? "min(" + widths[1] + "px,32vw)" : "0px",
-            }) as React.CSSProperties,
+    const variableWidths = useMemo<React.CSSProperties & Record<"--left" | "--right", string>>(
+        () => ({
+            "--left": left ? "54px" : "min(" + widths[0] + "px,21vw)",
+            "--right": side ? "min(" + widths[1] + "px,32vw)" : "0px",
+        }),
         [side, left, widths],
     );
     const changePeriod = useCallback(
