@@ -210,14 +210,23 @@ pub(super) fn execute(
     {
         return command.output();
     }
+    tracked(command, format!("brew {}", args.join(" ")))
+}
+pub(crate) fn tracked(
+    command: &mut Command,
+    display: String,
+) -> std::io::Result<std::process::Output> {
     let time = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64;
     let id = time * 1000 + SERIAL.fetch_add(1, Ordering::Relaxed) % 1000;
-    let display = format!("brew {}", args.join(" "));
+
     {
         let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
+        if log.active.is_some() {
+            return Err(std::io::Error::other("busy"));
+        }
         log.active = Some(display.clone());
         log.live.clear();
         log.records.push_front(Entry {

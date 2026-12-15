@@ -327,7 +327,7 @@ pub(crate) async fn protection(
         .map_err(|e| e.to_string())
 }
 
-pub(super) fn fetch(url: &str) -> Result<Value, String> {
+pub(crate) fn fetch(url: &str) -> Result<Value, String> {
     let out = Command::new("/usr/bin/curl")
         .args([
             "-q",

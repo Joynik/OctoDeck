@@ -2,6 +2,7 @@
 compile_error!("ToolAtlas requires Apple Silicon.");
 
 mod brew;
+mod global;
 mod receipts;
 mod storage;
 
@@ -17,6 +18,10 @@ fn main() -> tauri::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             storage::preferences,
+            global::inventory_global,
+            global::global_action,
+            global::store_info,
+            global::search_global,
             storage::persist,
             storage::snapshot,
             receipts::receipt_changes,
