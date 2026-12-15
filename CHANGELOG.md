@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Match the manager menu width and font to the trigger and open the list below it.
+- Discard stale action previews, reject invalid Homebrew responses and skip hidden discovery
+  requests.
+- Ignore stale skill records and block installation over an existing skill directory.
 - Suppress unrelated registry updates for uv tools installed from direct URLs or pinned versions.
 - Match Homebrew row selection across managers without outlining package names on hover.
 - Accept npm version responses wrapped in a single-item array. Route errors to the notification
@@ -43,6 +47,8 @@
 
 ### Added
 
+- Browse uvx cache entries, select a cached version and check manager folder access.
+- Show skills.sh metadata and audit links. Install globally into the universal skills directory.
 - Access package actions from each global manager row and inspect uv installation sources.
 - Inspect and manage single-package npx cache entries, including exact version pins.
 - Switch between Homebrew, Cargo, uv tool, Bun, npm, Mac App Store and skills.sh.
