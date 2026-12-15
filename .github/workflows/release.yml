@@ -9,6 +9,10 @@ on:
                 description: Existing release tag (MAJOR.MINOR.PATCH)
                 required: true
                 type: string
+            tap_only:
+                description: Update the cask from an already published DMG
+                type: boolean
+                default: false
 
 env:
     RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -24,7 +28,7 @@ jobs:
     build:
         if: >-
             github.repository == 'Joynik/ToolAtlas' &&
-            (github.event_name == 'push' || github.ref == 'refs/heads/main')
+            (github.event_name == 'push' || (github.ref == 'refs/heads/main' && !inputs.tap_only))
         runs-on: macos-15
         timeout-minutes: 45
         steps:
@@ -113,6 +117,10 @@ jobs:
 
     homebrew:
         needs: publish
+        if: >-
+            always() && !cancelled() && github.repository == 'Joynik/ToolAtlas' &&
+            (needs.publish.result == 'success' ||
+            (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.tap_only))
         runs-on: ubuntu-24.04
         timeout-minutes: 10
         concurrency:
