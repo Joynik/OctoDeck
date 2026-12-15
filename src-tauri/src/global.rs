@@ -56,53 +56,11 @@ fn program(name: &str) -> Result<Command, String> {
     Ok(cmd)
 }
 fn read(name: &str, args: &[&str]) -> Result<String, String> {
-    use std::{
-        io::Read,
-        process::Stdio,
-        thread,
-        time::{Duration, Instant},
-    };
-    fn drain(
-        mut pipe: impl Read + Send + 'static,
-    ) -> std::sync::mpsc::Receiver<std::io::Result<String>> {
-        let (tx, rx) = std::sync::mpsc::channel();
-        thread::spawn(move || {
-            let mut bytes = vec![];
-            let result = pipe
-                .read_to_end(&mut bytes)
-                .map(|_| String::from_utf8_lossy(&bytes).into_owned());
-            let _ = tx.send(result);
-        });
-        rx
-    }
-    let mut child = program(name)?
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    let stdout = drain(child.stdout.take().ok_or("stdout")?);
-    let stderr = drain(child.stderr.take().ok_or("stderr")?);
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let status = loop {
-        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            break status;
-        }
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(format!("{name}: timeout (60s)"));
-        }
-        thread::sleep(Duration::from_millis(30));
-    };
-    let collect = |rx: std::sync::mpsc::Receiver<std::io::Result<String>>| {
-        rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())
-    };
-    let out = collect(stdout)?;
-    let err = collect(stderr)?;
+    let result =
+        journal::query(program(name)?.args(args), 60).map_err(|e| format!("{name}: {e}"))?;
+    let status = result.status;
+    let out = String::from_utf8_lossy(&result.stdout).into_owned();
+    let err = String::from_utf8_lossy(&result.stderr);
     let outdated = name == "npm"
         && status.code() == Some(1)
         && args.first() == Some(&"outdated")
@@ -364,6 +322,13 @@ pub(crate) async fn search_global(manager: Manager, query: String) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn missing_cli_returns_diagnostic_before_spawn() {
+        assert_eq!(
+            program("toolatlas-test-unavailable-cli").unwrap_err(),
+            "CLI: toolatlas-test-unavailable-cli"
+        );
+    }
     #[test]
     fn npm_nonzero_only_accepts_update_reports() {
         assert!(npm_updates(r#"{"x":{"latest":"1.2.3"}}"#));

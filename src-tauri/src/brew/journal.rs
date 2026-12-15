@@ -119,11 +119,11 @@ impl Drop for Recording {
 }
 fn append(line: String) {
     let mut log = TRANSCRIPT.lock().unwrap_or_else(|e| e.into_inner());
-    if log.bytes < 8 * 1024 * 1024 {
+    if log.bytes < 8 * 1024 * 1024 && log.lines.len() < 50000 {
         log.bytes += line.len() + 1;
         log.lines.push(line);
-        if log.bytes >= 8 * 1024 * 1024 {
-            log.lines.push("… [8 MiB]".into());
+        if log.bytes >= 8 * 1024 * 1024 || log.lines.len() == 50000 {
+            log.lines.push("… [output limit]".into());
         }
     }
 }
@@ -136,60 +136,118 @@ pub(crate) fn tool_output(id: String, offset: usize) -> Vec<String> {
     log.lines.get(offset..).unwrap_or_default().to_vec()
 }
 
-fn capture(stream: impl Read, recording: bool) -> std::io::Result<Vec<u8>> {
+const LOG_LIMIT: usize = 8 * 1024 * 1024;
+const DATA_LIMIT: usize = 64 * 1024 * 1024;
+fn capture(stream: impl Read, live: Option<bool>, limit: usize) -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     let mut reader = BufReader::new(stream);
-    loop {
+    while bytes.len() < limit {
         let offset = bytes.len();
-        if reader.read_until(b'\n', &mut bytes)? == 0 {
-            break;
+        let remaining = limit - offset;
+        if reader
+            .by_ref()
+            .take(remaining as u64)
+            .read_until(b'\n', &mut bytes)?
+            == 0
+        {
+            return Ok(bytes);
         }
-        if recording {
-            append(
-                String::from_utf8_lossy(&bytes[offset..])
-                    .trim_end_matches(['\n', '\r'])
-                    .to_owned(),
-            );
-        } else {
-            let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
-            log.live.push_back(
-                String::from_utf8_lossy(&bytes[offset..])
-                    .trim()
-                    .chars()
-                    .take(600)
-                    .collect(),
-            );
-            if log.live.len() > 100 {
-                log.live.pop_front();
+        if let Some(recording) = live {
+            let line = String::from_utf8_lossy(&bytes[offset..]);
+            if recording {
+                append(line.trim_end_matches(['\n', '\r']).to_owned());
+            } else {
+                let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
+                log.live.push_back(line.trim().chars().take(600).collect());
+                if log.live.len() > 100 {
+                    log.live.pop_front();
+                }
             }
         }
     }
+    // Keep draining both pipes so the child cannot block on a full pipe.
+    if std::io::copy(&mut reader, &mut std::io::sink())? > 0 {
+        if live.is_none() {
+            return Err(std::io::Error::other("Command response exceeds size limit"));
+        }
+        bytes.extend_from_slice(b"\n... [output limit]\n");
+    }
     Ok(bytes)
 }
-fn stream(command: &mut Command) -> std::io::Result<std::process::Output> {
+fn pipe(
+    input: impl Read + Send + 'static,
+    live: Option<bool>,
+    limit: usize,
+) -> std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(capture(input, live, limit));
+    });
+    receiver
+}
+fn collect(
+    command: &mut Command,
+    live: Option<bool>,
+    timeout: std::time::Duration,
+) -> std::io::Result<std::process::Output> {
+    use std::{
+        io::Error,
+        time::{Duration, Instant},
+    };
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| std::io::Error::other("stdout"))?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| std::io::Error::other("stderr"))?;
-    let recording = RECORDING.get();
-    let task = std::thread::spawn(move || capture(stderr, recording));
-    let out = capture(stdout, recording);
-    let status = child.wait()?;
-    let err = task.join().map_err(|_| std::io::Error::other("stderr"))??;
+    let stdout = pipe(
+        child.stdout.take().ok_or_else(|| Error::other("stdout"))?,
+        live,
+        if live.is_some() {
+            LOG_LIMIT
+        } else {
+            DATA_LIMIT
+        },
+    );
+    let stderr = pipe(
+        child.stderr.take().ok_or_else(|| Error::other("stderr"))?,
+        live,
+        LOG_LIMIT,
+    );
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(Error::new(
+                std::io::ErrorKind::TimedOut,
+                format!("Command timeout ({} s)", timeout.as_secs()),
+            ));
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    };
+    let drain_until = Instant::now() + Duration::from_secs(5);
+    let read = |rx: std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>>| {
+        rx.recv_timeout(drain_until.saturating_duration_since(Instant::now()))
+            .map_err(Error::other)?
+    };
     Ok(std::process::Output {
         status,
-        stdout: out?,
-        stderr: err,
+        stdout: read(stdout)?,
+        stderr: read(stderr)?,
     })
+}
+pub(crate) fn query(command: &mut Command, seconds: u64) -> std::io::Result<std::process::Output> {
+    collect(command, None, std::time::Duration::from_secs(seconds))
+}
+fn stream(command: &mut Command) -> std::io::Result<std::process::Output> {
+    collect(
+        command,
+        Some(RECORDING.get()),
+        std::time::Duration::from_secs(3600),
+    )
 }
 pub(super) fn execute(
     command: &mut Command,
@@ -208,7 +266,7 @@ pub(super) fn execute(
         || args == ["services", "list", "--json"]
         || args.contains(&"--dry-run")
     {
-        return command.output();
+        return query(command, 120);
     }
     tracked(command, format!("brew {}", args.join(" ")))
 }
@@ -261,10 +319,30 @@ pub(crate) fn active() -> bool {
 mod tests {
     use super::*;
     #[test]
+    fn bounded_output_drains_and_rejects_partial_data() {
+        let input = vec![b'x'; 65536];
+        let mut reader = &input[..];
+        let bytes = capture(&mut reader, Some(false), 128).unwrap();
+        assert!(reader.is_empty());
+        assert!(bytes.len() < 160 && bytes.ends_with(b"[output limit]\n"));
+        assert!(capture(&input[..], None, 128).is_err());
+        assert_eq!(capture(&input[..128], None, 128).unwrap().len(), 128);
+    }
+    #[test]
+    fn stalled_read_times_out() {
+        let err = collect(
+            Command::new("/bin/sleep").arg("5"),
+            None,
+            std::time::Duration::from_millis(50),
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+    }
+    #[test]
     fn console_keeps_lines_and_scopes_offsets_to_the_operation() {
         let _recording = Recording::start("demo".into());
         let bytes = b"first\n  second\nlast";
-        assert_eq!(capture(&bytes[..], true).unwrap(), bytes);
+        assert_eq!(capture(&bytes[..], Some(true), LOG_LIMIT).unwrap(), bytes);
         assert_eq!(tool_output("demo".into(), 1), ["  second", "last"]);
         assert!(tool_output("old".into(), 0).is_empty());
         assert!(tool_output("demo".into(), 9).is_empty());
