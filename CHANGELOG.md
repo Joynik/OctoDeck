@@ -37,6 +37,9 @@
 
 ### Added
 
+- Preview Formula version installs, link changes, Cask variants and verified Cask history.
+- Show pinned packages in lists and cards. Keep pinning manual.
+- Save preferred taps separately from installed sources and verify explicit source upgrades.
 - Browse and search tap contents, filter installed packages and identify Cask download hosts.
 - Follow GitHub projects from the Release tab and read their release notes in Library → News.
 - Browse categories, Homebrew install charts, recent Casks and persistent favorites.
