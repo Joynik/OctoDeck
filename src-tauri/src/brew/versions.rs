@@ -1,3 +1,4 @@
+mod mapping;
 use super::*;
 use std::{collections::BTreeSet, fs, io::Write, path::PathBuf};
 
@@ -49,14 +50,14 @@ fn targets(p: &Package, source: bool) -> Result<Vec<String>, String> {
         )?;
         for id in data.split_whitespace().filter(|s| !s.contains('/')) {
             let full = format!("{}/{}", official(p.cask), id);
-            if target_allowed(p, &full, source) {
+            if target_allowed(p, &full, source) || (source && mapping::allowed(p, &full)) {
                 names.insert(full);
             }
         }
     }
     if source || p.tap != official(p.cask) {
         for full in tap_packages(&tools::tap_list()?, p.cask) {
-            if target_allowed(p, &full, source) {
+            if target_allowed(p, &full, source) || (source && mapping::allowed(p, &full)) {
                 names.insert(full);
             }
         }
@@ -310,6 +311,7 @@ fn prepare(
     let mut verify = None;
     let mut activate = None;
     match choice.kind.as_str() {
+        "mapping" => return mapping::prepare(p, target, confirmed),
         "source" | "variant" => {
             let source = choice.kind == "source";
             if !target_allowed(p, target, source) || !targets(p, source)?.contains(target) {

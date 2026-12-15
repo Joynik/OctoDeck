@@ -26,6 +26,7 @@ pub(crate) struct Package {
     latest: String,
     outdated: bool,
     pinned: bool,
+    linked: bool,
     tap: String,
     dependency: bool,
     path: Option<String>,
@@ -145,6 +146,7 @@ impl Package {
             latest,
             outdated: item["outdated"] == true,
             pinned: item["pinned"] == true,
+            linked: !cask && item["linked_keg"].is_string(),
             dependency: !cask
                 && item["installed"]
                     .as_array()
@@ -176,6 +178,9 @@ fn run(args: &[&str], warnings: &mut String) -> Result<String, String> {
         return Err("missing".into());
     }
     let mut command = Command::new(BREW);
+    if args.contains(&"--skip-link") {
+        command.env("HOMEBREW_NO_INSTALL_CLEANUP", "1");
+    }
     if args.first() == Some(&"uninstall") {
         command.env("HOMEBREW_NO_AUTOREMOVE", "1");
     }
@@ -272,6 +277,7 @@ fn catalog_package(id: &str, cask: bool) -> Package {
         latest: String::new(),
         outdated: false,
         pinned: false,
+        linked: false,
         cleanup: Vec::new(),
         dependencies: Vec::new(),
     }
