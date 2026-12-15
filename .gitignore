@@ -66,4 +66,9 @@ src-tauri/gen/
 /src-tauri/build/
 CONCEPT.md
 ARCHITECTURE.md
+REVIEW.md
+# Keep development notes local. Publish only the user docs.
+*.[mM][dD]
+!/README.md
+!/CHANGELOG.md
 # </user>
