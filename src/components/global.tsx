@@ -5,8 +5,10 @@ import {
     Box,
     Boxes,
     CircleArrowUp,
+    Ellipsis,
     ExternalLink,
     History,
+    Info,
     Package,
     PackagePlus,
     Pin,
@@ -28,6 +30,7 @@ import { save, saved } from "@/preferences";
 
 import { Side, type SideProps } from "./side";
 import { Button } from "./ui/button";
+import { DropdownMenu, DropdownMenuItem, DropdownMenuLabel } from "./ui/dropdown-menu";
 import { Input } from "./ui/input";
 import {
     Select,
@@ -132,6 +135,7 @@ type Entry = {
     managed: boolean;
     upgradable: boolean;
     pinned?: boolean;
+    origin?: string;
 };
 type Inventory = { items: Entry[]; notice: string };
 type Operation = "pin" | "unpin" | "install" | "upgrade" | "remove" | "check";
@@ -214,6 +218,96 @@ function bookmarked(m: Manager, stars: string[], items: Entry[]): Entry[] {
                 }
             );
         });
+}
+type RunAction = (op: Operation | "open" | "details", id: string, focus: string) => void;
+function PackageControls({
+    entry,
+    focus,
+    manager,
+    installed,
+    disabled,
+    lang,
+    run,
+    menu = false,
+}: Locale & {
+    entry: Entry;
+    focus: string;
+    manager: Manager;
+    installed: boolean;
+    disabled: boolean;
+    run: RunAction;
+    menu?: boolean;
+}) {
+    const t = (key: keyof typeof labels) => labels[key][lang];
+    const { id, name, pinned, managed, upgradable } = entry;
+    const npx = manager === "npx";
+    const store = manager === "mas";
+    const act = useCallback(
+        (e: React.MouseEvent<HTMLElement>) => {
+            const op = e.currentTarget.dataset.op as Parameters<RunAction>[0];
+            run(op, id, focus);
+        },
+        [run, id, focus],
+    );
+    const actions: { op: Parameters<RunAction>[0]; label: string; icon: typeof Info }[] = [];
+    if (store) {
+        actions.push({ op: "open", label: "App Store", icon: ExternalLink });
+    } else if (managed && !installed) {
+        actions.push({ op: "install", label: t(npx ? "cacheAdd" : "install"), icon: PackagePlus });
+    } else if (managed) {
+        if (upgradable) {
+            actions.push({ op: "upgrade", label: t("upgrade"), icon: CircleArrowUp });
+        }
+        if (npx) {
+            actions.push({
+                op: pinned ? "unpin" : "pin",
+                label: t(pinned ? "unpin" : "pin"),
+                icon: pinned ? PinOff : Pin,
+            });
+        }
+        actions.push({ op: "remove", label: t(npx ? "evict" : "remove"), icon: Trash2 });
+    }
+    if (menu) {
+        return (
+            <DropdownMenu label={t("actions") + " · " + name} icon={Ellipsis}>
+                <DropdownMenuLabel>
+                    {name} · {entry.current || managers[manager][0]}
+                </DropdownMenuLabel>
+                <DropdownMenuItem disabled={disabled} data-op="details" onClick={act}>
+                    <Info />
+                    {t("details")}
+                </DropdownMenuItem>
+                {actions.map(({ op, label, icon: Icon }) => (
+                    <DropdownMenuItem key={op} disabled={disabled} data-op={op} onClick={act}>
+                        <Icon className={op === "remove" ? "danger" : undefined} />
+                        {label}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenu>
+        );
+    }
+    const buttons = actions.map(({ op, label, icon: Icon }) => (
+        <Button
+            key={op}
+            data-op={op}
+            value={op}
+            variant={op === "remove" || op === "pin" || op === "unpin" ? "outline" : "default"}
+            onClick={act}
+            disabled={disabled}
+        >
+            <Icon className={op === "remove" ? "danger" : undefined} />
+            {label}
+        </Button>
+    ));
+    return (
+        <>
+            <div className="primary-actions">
+                {!actions.length && <small>{t("readOnly")}</small>}
+                {buttons.filter((_, i) => !["pin", "unpin"].includes(actions[i].op))}
+            </div>
+            {buttons.filter((_, i) => ["pin", "unpin"].includes(actions[i].op))}
+        </>
+    );
 }
 const agents = ["codex", "claude-code", "cursor", "opencode"];
 export function GlobalPackages({
@@ -350,12 +444,17 @@ export function GlobalPackages({
                     .includes(query.trim().toLowerCase())),
     );
     const raw = rows.find((p) => p.id === focus) ?? rows[0];
-    const item =
-        browse && raw
-            ? (data?.items.find((p) => keyFor(manager, p) === keyFor(manager, raw)) ?? raw)
-            : raw;
+    const resolve = (p: Entry) =>
+        browse ? (data?.items.find((v) => keyFor(manager, v) === keyFor(manager, p)) ?? p) : p;
+    const item = raw && resolve(raw);
     const choose = useCallback(
         (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
+            if (
+                !e.currentTarget.contains(e.target as Node) ||
+                (e.target as Element).closest(".row-actions")
+            ) {
+                return;
+            }
             if ("key" in e) {
                 if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) {
                     return;
@@ -379,31 +478,26 @@ export function GlobalPackages({
         },
         [stars],
     );
-    const open = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-        const itemId = e.currentTarget.value;
-        if (itemId) {
-            void invoke("open_website", {
-                address: "https://apps.apple.com/app/id" + itemId,
-            }).catch((err) => fail(String(err)));
-        }
-    }, []);
     const cancel = useCallback(() => preview(undefined), []);
-    const begin = useCallback(
-        async (e: React.MouseEvent<HTMLButtonElement>) => {
+    const run = useCallback<RunAction>(
+        async (op, id, rowId) => {
+            if (op === "open") {
+                void invoke("open_website", {
+                    address: "https://apps.apple.com/app/id" + id,
+                }).catch((err) => fail(String(err)));
+                return;
+            }
+            select(rowId);
+            preview(undefined);
+            report("");
+            reveal();
+            if (op === "details") {
+                return;
+            }
             generation.current++;
             markChecking(false);
-            const op = e.currentTarget.value as Operation;
-            const id =
-                op === "check"
-                    ? ""
-                    : direct && op === "install"
-                      ? query.trim()
-                      : (e.currentTarget.dataset.id ?? "");
             fail("");
-            report("");
-            preview(undefined);
             wait(true);
-            reveal();
             try {
                 const command = await invoke<string>("global_action", {
                     manager,
@@ -419,7 +513,14 @@ export function GlobalPackages({
                 wait(false);
             }
         },
-        [manager, direct, query, agent, reveal],
+        [manager, agent, reveal],
+    );
+    const begin = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            const op = e.currentTarget.value as Operation;
+            run(op, op === "check" ? "" : query.trim(), "");
+        },
+        [run, query],
     );
     const confirm = useCallback(async () => {
         if (!plan) {
@@ -591,12 +692,13 @@ export function GlobalPackages({
                                     <TableHead>
                                         {t(skills && browse ? "installs" : "version")}
                                     </TableHead>
-                                    <TableHead aria-label={t("favorites")} />
+                                    <TableHead aria-label={t("actions")} />
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {rows.map((p) => {
                                     const favorite = stars.includes(keyFor(manager, p));
+                                    const entry = resolve(p);
                                     return (
                                         <TableRow
                                             key={p.id}
@@ -639,17 +741,29 @@ export function GlobalPackages({
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="star"
-                                                    aria-label={t("favorites") + " · " + p.name}
-                                                    aria-pressed={favorite}
-                                                    value={keyFor(manager, p)}
-                                                    onClick={star}
-                                                >
-                                                    <Star />
-                                                </Button>
+                                                <div className="row-actions">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="star"
+                                                        aria-label={t("favorites") + " · " + p.name}
+                                                        aria-pressed={favorite}
+                                                        value={keyFor(manager, p)}
+                                                        onClick={star}
+                                                    >
+                                                        <Star />
+                                                    </Button>
+                                                    <PackageControls
+                                                        menu
+                                                        entry={entry}
+                                                        focus={p.id}
+                                                        manager={manager}
+                                                        installed={!!data?.items.includes(entry)}
+                                                        disabled={disabled}
+                                                        lang={lang}
+                                                        run={run}
+                                                    />
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     );
@@ -689,66 +803,24 @@ export function GlobalPackages({
                                             <Icon />
                                             {item.name}
                                         </h2>
-                                        <div className="primary-actions">
-                                            {store ? (
-                                                <Button onClick={open} value={item.id}>
-                                                    <ExternalLink />
-                                                    App Store
-                                                </Button>
-                                            ) : !item.managed ? (
-                                                <small>{t("readOnly")}</small>
-                                            ) : !item.current &&
-                                              (browse || favorites) &&
-                                              !data?.items.includes(item) ? (
-                                                <Button
-                                                    value="install"
-                                                    data-id={item.id}
-                                                    onClick={begin}
-                                                    disabled={disabled}
-                                                >
-                                                    {t(npx ? "cacheAdd" : "install")}
-                                                </Button>
-                                            ) : (
-                                                <>
-                                                    {item.upgradable && (
-                                                        <Button
-                                                            value="upgrade"
-                                                            data-id={item.id}
-                                                            onClick={begin}
-                                                            disabled={disabled}
-                                                        >
-                                                            <CircleArrowUp />
-                                                            {t("upgrade")}
-                                                        </Button>
-                                                    )}
-                                                    <Button
-                                                        variant="outline"
-                                                        value="remove"
-                                                        data-id={item.id}
-                                                        onClick={begin}
-                                                        disabled={disabled}
-                                                    >
-                                                        <Trash2 className="danger" />
-                                                        {t(npx ? "evict" : "remove")}
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </div>
-                                        {npx && item.managed && item.current && (
-                                            <Button
-                                                variant="outline"
-                                                value={item.pinned ? "unpin" : "pin"}
-                                                data-id={item.id}
-                                                onClick={begin}
-                                                disabled={disabled}
-                                            >
-                                                {item.pinned ? <PinOff /> : <Pin />}
-                                                {t(item.pinned ? "unpin" : "pin")}
-                                            </Button>
-                                        )}
+                                        <PackageControls
+                                            entry={item}
+                                            focus={raw?.id ?? item.id}
+                                            manager={manager}
+                                            installed={!!data?.items.includes(item)}
+                                            disabled={disabled}
+                                            lang={lang}
+                                            run={run}
+                                        />
                                         <dl>
                                             <dt>ID</dt>
                                             <dd>{item.id}</dd>
+                                            {item.origin && (
+                                                <>
+                                                    <dt>{t("downloadSource")}</dt>
+                                                    <dd>{item.origin}</dd>
+                                                </>
+                                            )}
                                             {item.current && (
                                                 <>
                                                     <dt>{t("current")}</dt>

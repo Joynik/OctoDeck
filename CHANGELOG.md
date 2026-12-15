@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Suppress unrelated registry updates for uv tools installed from direct URLs or pinned versions.
 - Match Homebrew row selection across managers without outlining package names on hover.
 - Accept npm version responses wrapped in a single-item array. Route errors to the notification
   bell.
@@ -42,6 +43,7 @@
 
 ### Added
 
+- Access package actions from each global manager row and inspect uv installation sources.
 - Inspect and manage single-package npx cache entries, including exact version pins.
 - Switch between Homebrew, Cargo, uv tool, Bun, npm, Mac App Store and skills.sh.
 - Browse global packages, check updates and preview changes. Manage tracked global skills, search
