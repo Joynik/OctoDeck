@@ -86,7 +86,13 @@ export function Managers({ lang, manager, view, busy, choose, go }: Nav) {
                     <Icon />
                     <SelectValue>{managers[manager][0]}</SelectValue>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent
+                    position="popper"
+                    side="bottom"
+                    align="start"
+                    avoidCollisions={false}
+                    className="manager-options"
+                >
                     <SelectGroup>
                         {Object.entries(managers).map(([key, [name, SymbolIcon]]) => (
                             <SelectItem key={key} value={key}>

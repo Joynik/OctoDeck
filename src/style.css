@@ -1655,3 +1655,19 @@ nav .manager svg:last-child {
 .global-packages p {
     margin: 4px 4px 12px;
 }
+
+.manager-options[data-slot="select-content"] {
+    width: var(--radix-select-trigger-width);
+    min-width: 12rem;
+    max-height: calc(100dvh - 112px);
+}
+.manager-options [data-radix-select-viewport] {
+    height: auto;
+    max-height: inherit;
+}
+.manager-options [data-slot="select-item"] {
+    font-size: 1rem;
+    min-height: 32px;
+    font-weight: 500;
+    white-space: nowrap;
+}
