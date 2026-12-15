@@ -83,7 +83,19 @@ fn latest(name: &str) -> Result<String, String> {
             "--fetch-timeout=8000",
         ],
     )?;
-    serde_json::from_str::<String>(&value).map_err(|e| e.to_string())
+    parse_latest(&value)
+}
+fn parse_latest(text: &str) -> Result<String, String> {
+    let response: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let value = match response.as_array().map(Vec::as_slice) {
+        Some([v]) => v,
+        _ => &response,
+    };
+    value
+        .as_str()
+        .filter(|s| version(s))
+        .map(str::to_owned)
+        .ok_or_else(|| "invalid version".into())
 }
 fn numbers(v: &str) -> Option<[u64; 3]> {
     let mut parts = v.split(['.', '-', '+']);
@@ -233,6 +245,21 @@ pub(super) fn action(op: &str, id: &str, confirmed: Option<&str>) -> Result<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn npm_view_accepts_scalar_and_singleton_version() {
+        for text in [r#""0.10.46""#, r#"["0.10.46"]"#] {
+            assert_eq!(parse_latest(text).unwrap(), "0.10.46");
+        }
+        for text in [
+            "[]",
+            "null",
+            r#"["1.0.0","2.0.0"]"#,
+            r#"{"error":{"code":"EPERM"}}"#,
+            r#""latest""#,
+        ] {
+            assert!(parse_latest(text).is_err());
+        }
+    }
     #[test]
     fn scoped_cache_requests_keep_separate_keys() -> std::io::Result<()> {
         let root = std::env::temp_dir().join(format!("atlas-npx-test-{}", std::process::id()));
