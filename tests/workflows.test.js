@@ -217,6 +217,14 @@ test("favorites preserve the package and Formula has no Finder shortcut", async 
         "Actions · Alpha",
     );
     expect(document.querySelector("aside .primary-actions [value=finder]")).toBeNull();
+    await click("By category");
+    expect(document.querySelectorAll(".categories button")).toHaveLength(1);
+    document.querySelector(".categories button").click();
+    await waitFor(() => document.querySelector("tbody")?.textContent.includes("Alpha"));
+    await click("By category");
+    expect(document.querySelector(".categories")).toBeTruthy();
+    await click("All favorites");
+    expect(document.querySelector("tbody").textContent).toContain("Alpha");
 });
 
 test("sidebar icons match their sections", async () => {

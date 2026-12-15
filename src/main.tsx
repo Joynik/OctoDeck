@@ -350,6 +350,7 @@ function App({
     );
     const [excluded, setExcluded] = useState(() => saved("excluded"));
     const [source, setSource] = useState("");
+    const [groupFavorites, setGroupFavorites] = useState(false);
     const [group, setGroup] = useState(0);
     const [status, setStatus] = useState(0);
     const news = pages[tab] === "news";
@@ -678,7 +679,16 @@ function App({
     } else if (tab === 13) {
         filtered.sort((a, b) => feed[key(b)].localeCompare(feed[key(a)]));
     }
-    const overview = tab === 11 && !group && !term;
+    const grouped = tab === 11 || (tab === 10 && groupFavorites);
+    const overview = grouped && !group && (!term || tab === 10);
+    const favoriteMode = useCallback(
+        (event: React.MouseEvent<HTMLButtonElement>) => {
+            setGroupFavorites(event.currentTarget.value === "categories");
+            changeGroup(0);
+            select("");
+        },
+        [changeGroup],
+    );
     const totals = categories.map(() => 0);
     if (overview) {
         for (const pkg of filtered) {
@@ -1411,9 +1421,38 @@ function App({
                                 <div className="bar">
                                     <h1>
                                         {t(title)}{" "}
-                                        {tab === 11 && !!group && " / " + t(categories[group])}
+                                        {grouped && !!group && " / " + t(categories[group])}
                                     </h1>
                                     <small>{filtered.length}</small>
+                                    {tab === 10 && (
+                                        <fieldset
+                                            className="tabs package-kinds"
+                                            aria-label={t("favorites")}
+                                        >
+                                            <Button
+                                                variant="ghost"
+                                                value="list"
+                                                aria-pressed={!groupFavorites}
+                                                onClick={favoriteMode}
+                                            >
+                                                <List />
+                                                {t("allFavorites")}
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                value="categories"
+                                                aria-pressed={groupFavorites}
+                                                onClick={favoriteMode}
+                                            >
+                                                {groupFavorites && group ? (
+                                                    <ArrowLeft />
+                                                ) : (
+                                                    <LayoutGrid />
+                                                )}
+                                                {t("byCategory")}
+                                            </Button>
+                                        </fieldset>
+                                    )}
                                     {(tab === 12 || tab === 13) && (
                                         <Choice
                                             label={t("period")}
@@ -1588,7 +1627,7 @@ function App({
                                         <div className="categories">
                                             {categories.slice(1).map((k, i) => {
                                                 const Icon = categoryIcons[k];
-                                                if (!totals[i + 1] && kind === 1) {
+                                                if (!totals[i + 1] && (kind === 1 || tab === 10)) {
                                                     return null;
                                                 }
                                                 return (

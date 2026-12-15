@@ -1,5 +1,7 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    allFavorites: ["All favorites", "Все", "Усі"],
+    byCategory: ["By category", "По категориям", "За категоріями"],
     changes: ["Brew changes", "Изменения Homebrew", "Зміни Homebrew"],
     today: ["Today", "Сегодня", "Сьогодні"],
     threeDays: ["3 days", "3 дня", "3 дні"],

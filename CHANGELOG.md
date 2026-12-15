@@ -37,6 +37,7 @@
 
 ### Added
 
+- Browse favorites together or by catalog category with counts for matching favorites.
 - Filter local Homebrew receipt changes by package type and calendar dates, including terminal
   operations.
 - Match differently named Formulae across taps and switch command links with a verified preview.
