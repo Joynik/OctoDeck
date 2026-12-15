@@ -8,6 +8,7 @@ import {
     Boxes,
     BrainCircuit,
     BrushCleaning,
+    CalendarDays,
     ChartNoAxesColumn,
     Check,
     ChevronDown,
@@ -60,6 +61,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { CatalogContext, categories, membership, useCatalogMetadata } from "@/catalog";
+import { ChangeLog } from "@/components/changes";
 import { Artwork, RowIcon } from "@/components/media";
 import { News, ReleaseNotes } from "@/components/news";
 import { Notifications } from "@/components/notifications";
@@ -114,6 +116,10 @@ export type Package = {
     dependencies: [string, boolean][];
 };
 type Key = keyof typeof labels;
+const badge = (p: { cask: boolean }) => (
+    <span className={p.cask ? "tag cask" : "tag"}>{p.cask ? "Cask" : "Formula"}</span>
+);
+
 const pages = [
     "installed",
     "updates",
@@ -124,6 +130,7 @@ const pages = [
     "charts",
     "recent",
     "news",
+    "changes",
 ] as const;
 const navIcons = {
     installed: Box,
@@ -141,6 +148,7 @@ const navIcons = {
     charts: ChartNoAxesColumn,
     recent: Clock3,
     news: Newspaper,
+    changes: CalendarDays,
 } satisfies Record<(typeof pages)[number], typeof Box>;
 const categoryIcons = {
     category: LayoutGrid,
@@ -357,8 +365,9 @@ function App({
         [following],
     );
     const taps = pages[tab] === "taps";
-    const operational = news || (tab >= 3 && tab < 10);
-    const browsing = taps || (!news && (tab === 2 || tab >= 10));
+    const changes = pages[tab] === "changes";
+    const operational = changes || news || (tab >= 3 && tab < 10);
+    const browsing = taps || (!changes && !news && (tab === 2 || tab >= 10));
     const [favorites, saveFavorites] = useState(() => saved("favorites"));
     const [left, setLeft] = usePreference("collapse", 2);
     const [hideRight, setRight] = usePreference("hideRight", 2);
@@ -600,7 +609,7 @@ function App({
             active = false;
         };
     }, [tab, feedRevision, windowDays]);
-    const feedId = !news && tab >= 12 ? [tab, windowDays, feedRevision].join(":") : "";
+    const feedId = !changes && !news && tab >= 12 ? [tab, windowDays, feedRevision].join(":") : "";
     const [response, receive] = useState<{ id: string; data?: Record<string, string> }>();
     const feed = feedId === response?.id && response.data ? response.data : {};
     const feedState = !feedId
@@ -631,23 +640,24 @@ function App({
             active = false;
         };
     }, [feedId, days, windowDays]);
-    const scope = news
-        ? []
-        : tab === 0
-          ? installed
-          : tab === 1
-            ? updates
-            : tab === 10
-              ? packages.filter((p) => favorites.includes(key(p)))
-              : tab >= 12
-                ? packages.filter(
-                      (p) =>
-                          Object.hasOwn(feed, key(p)) &&
-                          p.tap === (p.cask ? "homebrew/cask" : "homebrew/core"),
-                  )
-                : browsing
-                  ? packages
-                  : [];
+    const scope =
+        changes || news
+            ? []
+            : tab === 0
+              ? installed
+              : tab === 1
+                ? updates
+                : tab === 10
+                  ? packages.filter((p) => favorites.includes(key(p)))
+                  : tab >= 12
+                    ? packages.filter(
+                          (p) =>
+                              Object.hasOwn(feed, key(p)) &&
+                              p.tap === (p.cask ? "homebrew/cask" : "homebrew/core"),
+                      )
+                    : browsing
+                      ? packages
+                      : [];
     const term = query.trim().toLowerCase();
     const filtered = scope.filter(
         (p) =>
@@ -784,6 +794,7 @@ function App({
             select("");
             if (
                 pages[i] !== "news" &&
+                pages[i] !== "changes" &&
                 (i === 2 || i >= 10 || pages[i] === "adopt" || pages[i] === "taps") &&
                 !catalog
             ) {
@@ -892,6 +903,25 @@ function App({
         }),
         [lang],
     );
+    const kindTabs = (
+        <fieldset
+            className="tabs package-kinds"
+
+            aria-label={t("kind")}
+        >
+            {choices.kinds.map((name, i) => (
+                <Button
+                    key={name}
+                    variant="ghost"
+                    value={i}
+                    aria-pressed={kind === i}
+                    onClick={filter}
+                >
+                    {name}
+                </Button>
+            ))}
+        </fieldset>
+    );
     const counts = [
         installed.length,
         updates.length,
@@ -969,9 +999,6 @@ function App({
             excluded={excluded.includes(key(p))}
         />
     );
-    const badge = (p: Package) => (
-        <span className={p.cask ? "tag cask" : "tag"}>{p.cask ? "Cask" : "Formula"}</span>
-    );
     const summary = (p: Package) => (
         <div className="pkg">
             {tab === 1 && (
@@ -1045,7 +1072,7 @@ function App({
             {menu(p)}
         </div>
     );
-    const side = !hideRight && !overview;
+    const side = !changes && !hideRight && !overview;
     const revealSide = useCallback(() => setRight(0), [setRight]);
     const inspectTap = useCallback(
         (id: string) => {
@@ -1180,7 +1207,7 @@ function App({
                             >
                                 <Settings />
                             </Button>
-                            {!overview && (
+                            {!changes && !overview && (
                                 <Button
                                     variant="ghost"
                                     size="icon"
@@ -1307,7 +1334,7 @@ function App({
                                 ["brewCatalog", [11, 12, 13, 2]],
                                 ["library", [0, 1, 10, 14]],
                                 ["manageGroup", [3, 4, 5]],
-                                ["toolGroup", [6, 7, 8, 9]],
+                                ["toolGroup", [6, 7, 8, 15, 9]],
                             ] as const
                         ).map(([name, indices]) => (
                             <div key={name} className="group-nav">
@@ -1345,7 +1372,11 @@ function App({
                         </footer>
                     </nav>
                     {!hasConsole(title) && <Console busy={!!busy} lang={lang} />}
-                    {news ? (
+                    {changes ? (
+                        <ChangeLog kind={kind} lang={lang} badge={badge}>
+                            {kindTabs}
+                        </ChangeLog>
+                    ) : news ? (
                         <News
                             lang={lang}
                             following={following}
@@ -1530,25 +1561,7 @@ function App({
                                         {t("retryFailed")}
                                     </Button>
                                 )}
-                                {tab !== 13 && (
-                                    <fieldset
-                                        className="tabs package-kinds"
-
-                                        aria-label={t("kind")}
-                                    >
-                                        {choices.kinds.map((name, i) => (
-                                            <Button
-                                                key={name}
-                                                variant="ghost"
-                                                value={i}
-                                                aria-pressed={kind === i}
-                                                onClick={filter}
-                                            >
-                                                {name}
-                                            </Button>
-                                        ))}
-                                    </fieldset>
-                                )}
+                                {tab !== 13 && kindTabs}
                                 {(busy || feedState === "loading") && (
                                     <output className="pending">{t(busy || "loading")}</output>
                                 )}

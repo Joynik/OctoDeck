@@ -1,5 +1,22 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    changes: ["Brew changes", "Изменения Homebrew", "Зміни Homebrew"],
+    today: ["Today", "Сегодня", "Сьогодні"],
+    threeDays: ["3 days", "3 дня", "3 дні"],
+    range: ["Date range", "Выбрать даты", "Обрати дати"],
+    since: ["From", "С", "З"],
+    until: ["To", "По", "До"],
+    invalidRange: ["Check the date range", "Проверьте диапазон дат", "Перевірте діапазон дат"],
+    partialChanges: [
+        "Some records could not be read",
+        "Часть записей недоступна",
+        "Частина записів недоступна",
+    ],
+    changesHint: [
+        "Local receipt modification times, including terminal operations. Installs, upgrades and reinstalls may look identical. Removed receipts are unavailable.",
+        "Время изменения записей Homebrew, включая операции из терминала. Установки, обновления и переустановки могут выглядеть одинаково. Удалённые записи недоступны.",
+        "Час зміни записів Homebrew, включно з діями з термінала. Встановлення, оновлення та перевстановлення можуть виглядати однаково. Видалені записи недоступні.",
+    ],
     hide: ["Hide", "Скрыть", "Приховати"],
     trustNow: ["Trust", "Доверить", "Довірити"],
     choosePackage: [

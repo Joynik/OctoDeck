@@ -80,7 +80,16 @@ mock.module("@tauri-apps/api/core", () => ({
                 }),
             );
         }
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 2);
         const values = {
+            receipt_changes: {
+                incomplete: false,
+                rows: [
+                    { name: "one", modified: Date.now(), cask: false, version: "1" },
+                    { name: "two", modified: yesterday.getTime(), cask: true, version: "2" },
+                ],
+            },
             catalog_metadata: { beta: { groups: ["productivity", "ai"], icon: null } },
             discovery: args.cask ? { beta: "150" } : { alpha: "95" },
             preferences: args.initial,
@@ -315,4 +324,18 @@ test("recent Casks request a 30-day window and matching installs", async () => {
     const start = calls.findLast(([cmd, a]) => cmd === "discovery" && a.since)[1].since;
     expect(Math.round((Date.now() - Date.parse(start)) / 86400000)).toBe(30);
     expect(calls.findLast(([cmd, a]) => cmd === "discovery" && a.days)[1].days).toBe(30);
+});
+
+test("receipt dates include terminal changes and respect package filters", async () => {
+    await import("../src/main.tsx");
+    await click("Brew changes");
+    await waitFor(() => document.querySelector(".changes tbody")?.textContent.includes("one"));
+    expect(document.querySelector(".changes tbody").textContent).not.toContain("two");
+    await click("3 days");
+    expect(document.querySelector(".changes tbody").textContent).toContain("two");
+    await click("Cask");
+    expect(document.querySelector(".changes tbody").textContent).not.toContain("one");
+    await click("Date range");
+    expect(document.querySelectorAll(".changes input[type=date]").length).toBe(2);
+    await click("Installed");
 });

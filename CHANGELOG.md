@@ -37,6 +37,8 @@
 
 ### Added
 
+- Filter local Homebrew receipt changes by package type and calendar dates, including terminal
+  operations.
 - Match differently named Formulae across taps and switch command links with a verified preview.
 - Preview Formula version installs, link changes, Cask variants and verified Cask history.
 - Show pinned packages in lists and cards. Keep pinning manual.
