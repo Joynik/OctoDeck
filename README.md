@@ -1,36 +1,36 @@
 # ToolAtlas
 
-ToolAtlas помогает разобраться, что установлено на Mac и что пора обновить. Выберите менеджер в
-боковом меню, найдите пакет и откройте его карточку. Там видны версия, источник и доступные
-действия. Приложение работает, только пока открыто, и не устанавливает обновления автоматически.
+See what’s installed on your Mac and what’s ready to update. Choose a package manager in the
+sidebar, then select a package to see its version, where it came from, and what you can do with it.
+ToolAtlas runs only while you have it open. You decide when to install updates.
 
-![Установленные приложения и пакеты Homebrew в светлой теме](screenshots/homebrew.png)
+![Installed Homebrew apps and packages in light mode](screenshots/homebrew.png)
 
-## Установка
+## Install
 
-Для Mac с Apple Silicon и macOS 15 Sequoia или новее.
+ToolAtlas requires a Mac with Apple silicon running macOS 15 Sequoia or later.
 
 ```sh
 brew install --cask joynik/tap/toolatlas
 ```
 
-Можно также [скачать DMG](https://github.com/Joynik/ToolAtlas/releases/latest) и перетащить
-ToolAtlas в «Программы». У приложения локальная подпись ad hoc без нотариального заверения Apple.
-При первом запуске macOS может запросить дополнительное подтверждение.
+You can also [download the DMG](https://github.com/Joynik/ToolAtlas/releases/latest) and drag
+ToolAtlas into Applications. ToolAtlas uses an ad hoc signature and has not been notarized by Apple.
+macOS may ask for confirmation the first time you open it.
 
-## Что можно делать
+## What you can do
 
-- **Homebrew.** Находите приложения по категориям, проверяйте зависимости, управляйте репозиториями
-  и службами. Перед очисткой посмотрите, что Homebrew собирается удалить.
-- **Инструменты разработчика.** Проверяйте глобальные пакеты Cargo, npm, Bun и uv tool.
-  Просматривайте кэш npx и uvx, сравнивайте версии и следите за релизами на GitHub.
-- **Mac App Store и skills.sh.** Ищите приложения через mas и открывайте их в App Store. Изучайте
-  описания и результаты проверок скиллов перед глобальной установкой.
+- **Homebrew.** Browse apps by category, inspect dependencies, and manage taps and services. Preview
+  what Homebrew will remove before you run a cleanup.
+- **Developer tools.** Check global packages across Cargo, npm, Bun, and uv tool. Browse the npx and
+  uvx caches, compare versions, and follow GitHub releases.
+- **Mac App Store and skills.sh.** Find apps with mas and open them in the App Store. Read skill
+  descriptions and review security checks before installing a skill globally.
 
-![Карточка пакета в кэше npx в тёмной теме](screenshots/npx.png)
+![A pinned package in the npx cache with version details and weekly downloads in dark mode](screenshots/npx.png)
 
-На снимках показаны демонстрационные данные. Для работы достаточно установить нужные вам менеджеры.
-При открытии карточки ToolAtlas может запросить сведения о пакете в публичном реестре и на GitHub.
-Настройки, избранное и подписки хранятся в `~/.config/toolatlas/settings.json`.
+The screenshots use sample data. You only need the package managers you use. When you open a
+package, ToolAtlas may look up its details in a public registry and on GitHub. Your settings,
+favorites, and subscriptions stay on your Mac in `~/.config/toolatlas/settings.json`.
 
-[Что нового](CHANGELOG.md) · [Сообщить об ошибке](https://github.com/Joynik/ToolAtlas/issues/new)
+[What’s new](CHANGELOG.md) · [Report an issue](https://github.com/Joynik/ToolAtlas/issues/new)
