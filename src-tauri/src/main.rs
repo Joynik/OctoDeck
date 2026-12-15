@@ -31,6 +31,7 @@ fn main() -> tauri::Result<()> {
             brew::catalog::discovery,
             brew::provider::catalog_metadata,
             brew::journal::activity,
+            brew::journal::tool_output,
             brew::change,
             brew::manage,
             brew::upgrade_selected,

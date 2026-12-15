@@ -28,6 +28,7 @@ import {
     Square,
     StepForward,
     Stethoscope,
+    Terminal,
     Trash2,
     Upload,
 } from "lucide-react";
@@ -83,8 +84,66 @@ type Props = SideProps & {
     refresh: (catalog: boolean) => Promise<void>;
     packages: Package[];
 };
-const request = (tool: string, input = "", confirmed: string | null = null) =>
-    invoke<string>("tool", { tool, input, confirmed });
+const request = (
+    tool: string,
+    input = "",
+    confirmed: string | null = null,
+    trace: string | null = null,
+) => invoke<string>("tool", { tool, input, confirmed, trace });
+export const hasConsole = (page: string) => ["bundle", "clean", "diagnostics"].includes(page);
+
+function ToolConsole({
+    trace,
+    running,
+    label,
+}: {
+    trace: string;
+    running: boolean;
+    label: string;
+}) {
+    const [lines, show] = useState<string[]>([]);
+    const offset = React.useRef(0);
+    const view = React.useRef<HTMLPreElement>(null);
+    useEffect(() => {
+        let active = true;
+        let timer: ReturnType<typeof setTimeout>;
+        const poll = async () => {
+            const data = await invoke<string[]>("tool_output", {
+                id: trace,
+                offset: offset.current,
+            }).catch(() => null);
+            if (!active) {
+                return;
+            }
+            if (data?.length) {
+                offset.current += data.length;
+                show((prev) => prev.concat(data));
+            }
+            if (running) {
+                timer = setTimeout(poll, 200);
+            }
+        };
+        void poll();
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [trace, running]);
+    useEffect(() => {
+        const el = view.current;
+        if (el && lines.length) {
+            el.scrollTop = el.scrollHeight;
+        }
+    }, [lines]);
+    if (!running && !lines.length) {
+        return null;
+    }
+    return (
+        <pre className="tool-console" aria-label={label}>
+            {lines.length ? lines.join("\n") : "…"}
+        </pre>
+    );
+}
 const previews = new Set([
     "trust",
     "untrust",
@@ -156,6 +215,14 @@ function Action({
     label: string;
 }) {
     const icons: Partial<Record<string, typeof Play>> = {
+        export: Download,
+        import: Upload,
+        cleanup: Eye,
+        prune: Eye,
+        autoremove: Eye,
+        doctor: Play,
+        config: Play,
+        update: RefreshCw,
         adopt: Eye,
         start: Play,
         stop: Square,
@@ -341,6 +408,8 @@ export function Operations({
     const [apps, setApps] = useState<string[]>([]);
     const [history, setHistory] = useState<RecordEntry[]>([]);
     const [loading, setLoading] = useState(false);
+    const [trace, setTrace] = useState("");
+    const [running, setRunning] = useState(false);
     const [output, setOutput] = useState("");
     const [error, setError] = useState("");
     const [plan, setPlan] = useState<Plan>();
@@ -349,7 +418,10 @@ export function Operations({
     const queue = React.useRef(Promise.resolve());
     const [epoch, setEpoch] = useState(0);
     const reload = useCallback(() => setEpoch((v) => v + 1), []);
-    const cancel = useCallback(() => setPlan(undefined), []);
+    const cancel = useCallback(() => {
+        setPlan(undefined);
+        setTrace("");
+    }, []);
     const input = useCallback(
         (e: React.ChangeEvent<HTMLInputElement>) => setText(e.target.value),
         [],
@@ -358,6 +430,8 @@ export function Operations({
         async (e: React.ChangeEvent<HTMLInputElement>) => {
             const f = e.target.files?.[0];
             setFile("");
+            setTrace("");
+            setOutput("");
             setError("");
             cancel();
             if (!f) {
@@ -444,11 +518,20 @@ export function Operations({
             setError("");
             setOutput("");
             try {
-                const result = await request(command, arg, confirmed);
+                const id = hasConsole(page) ? crypto.randomUUID() : null;
+                setTrace(id ?? "");
+                setRunning(!!id);
+                const result = await request(command, arg, confirmed, id);
                 if (isPreview && result) {
                     setPlan({ command, input: arg, preview: result });
                 } else {
-                    setOutput(result || (isPreview ? labels.nothing[lang] : labels.done[lang]));
+                    const streamed =
+                        id && !isPreview && command !== "export" && command !== "import";
+                    setOutput(
+                        streamed
+                            ? labels.done[lang]
+                            : result || (isPreview ? labels.nothing[lang] : labels.done[lang]),
+                    );
                 }
                 if (command === "tap") {
                     setText("");
@@ -456,6 +539,7 @@ export function Operations({
             } catch (err) {
                 setError(String(err) || labels.error[lang]);
             }
+            setRunning(false);
             if (!isPreview && !readOnly.has(command)) {
                 await refresh(page === "adopt" || page === "taps");
                 reload();
@@ -533,6 +617,9 @@ export function Operations({
     const feedback = (
         <>
             {" "}
+            {trace && (!plan || page !== "clean") && (
+                <ToolConsole key={trace} trace={trace} running={running} label={t("console")} />
+            )}
             {error && (
                 <div role="alert">
                     <b>{t("error")}</b>
@@ -544,9 +631,14 @@ export function Operations({
             {plan && (
                 <div className="plan">
                     <h2>{t("preview")}</h2>
-                    <code>{commands[plan.command] ?? t(plan.command as Key)}</code>
+                    <code>
+                        {commands[plan.command] ?? t(plan.command as Key)}
+                        {page === "clean" ? " --dry-run" : ""}
+                    </code>
                     {plan.command === "trust" && <p>{t("trustHint")}</p>}
-                    <pre>{plan.preview}</pre>
+                    <pre className={page === "clean" ? "tool-console" : undefined}>
+                        {plan.preview}
+                    </pre>
                     <div className="batch">
                         <Button disabled={busy} onClick={confirm}>
                             {t("confirm")}
@@ -829,7 +921,7 @@ export function Operations({
                 {page === "bundle" && (
                     <>
                         <div className="utility">
-                            <Download />
+                            <FileText />
                             <span>
                                 <b>{t("export")}</b>
                                 <small>~/Downloads/Brewfile</small>
@@ -842,7 +934,7 @@ export function Operations({
                             />
                         </div>
                         <div className="utility">
-                            <Upload />
+                            <FolderOpen />
                             <span>
                                 <b>{t("import")}</b>
                                 <Input
@@ -855,7 +947,7 @@ export function Operations({
                             <Action
                                 command="import"
                                 input={file}
-                                label={t("preview")}
+                                label={t("import") + " · " + t("preview")}
                                 run={perform}
                                 disabled={!file || locked}
                             />
@@ -1052,13 +1144,13 @@ export function Operations({
                                 </dl>
                             </>
                         )}
-                        {["bundle", "clean", "diagnostics"].includes(page) && (
+                        {hasConsole(page) && (
                             <>
                                 <h2>
-                                    <FileText />
-                                    {t("resultTitle")}
+                                    <Terminal />
+                                    {t("console")}
                                 </h2>
-                                {!plan && !output && !error && <p>{t("chooseTool")}</p>}
+                                {!running && !plan && !output && !error && <p>{t("chooseTool")}</p>}
                             </>
                         )}
                         {feedback}

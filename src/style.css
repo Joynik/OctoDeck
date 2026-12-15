@@ -1487,3 +1487,34 @@ nav [data-slot="button"] {
     overflow-wrap: anywhere;
     line-height: 1.25;
 }
+.utility .action {
+    width: 34px;
+    height: 34px;
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    color: var(--blue);
+    background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.utility .action:is(.cleanup, .prune, .autoremove, .import, .export) {
+    color: light-dark(#956500, #ffd361);
+    background: light-dark(#fff6d7, #3c3218);
+}
+.utility .action:hover {
+    border-color: currentColor;
+    background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.tool-info pre.tool-console,
+.operations pre.tool-console {
+    max-height: 46vh;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font:
+        12px/1.55 ui-monospace,
+        monospace;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--sub);
+    color: var(--fg);
+    padding: 12px;
+    user-select: text;
+}

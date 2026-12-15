@@ -75,6 +75,7 @@ mock.module("@tauri-apps/api/core", () => ({
             media: [null, []],
             applications: ["/Applications/Beta.app"],
             activity: [[], null, []],
+            tool_output: args.offset ? [] : ["$ brew config", "test output"],
             upgrade_selected: [["alpha", false, "failed"]],
             tool:
                 args.tool === "services"
@@ -157,6 +158,10 @@ test("settings, exclusions, batch failure, tools and explicit cleanup confirmati
     await click("Confirm");
     expect(calls.findLast(([, a]) => a.tool === "cleanup")[1].confirmed).toBe("preview-output");
     await click("Diagnostics");
+    await click("Run");
+    await waitFor(() =>
+        document.querySelector("aside .tool-console")?.textContent.includes("test output"),
+    );
     await click("History");
     expect(document.querySelector("h1").textContent).toBe("History");
 }, 15000);
@@ -277,4 +282,12 @@ test("one Cask can appear in a primary category and AI", async () => {
     await click("Artificial intelligence");
     expect(rows()).toContain("Beta");
     expect(rows()).not.toContain("Alpha");
+});
+
+test("recent Casks request a 30-day window and matching installs", async () => {
+    await click("Recently added");
+    await waitFor(() => calls.some(([cmd, a]) => cmd === "discovery" && a.since));
+    const start = calls.findLast(([cmd, a]) => cmd === "discovery" && a.since)[1].since;
+    expect(Math.round((Date.now() - Date.parse(start)) / 86400000)).toBe(30);
+    expect(calls.findLast(([cmd, a]) => cmd === "discovery" && a.days)[1].days).toBe(30);
 });

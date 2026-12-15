@@ -308,6 +308,7 @@ fn perform(tool: Tool, input: &str, confirmed: Option<&str>) -> Result<String, S
 pub(crate) async fn tool(
     store: tauri::State<'_, Store>,
     tool: Tool,
+    trace: Option<String>,
     input: String,
     confirmed: Option<String>,
 ) -> Result<String, String> {
@@ -317,6 +318,21 @@ pub(crate) async fn tool(
             return perform(tool, &input, None);
         }
         let _guard = store.0.try_lock().map_err(|_| "busy")?;
+        let _recording = trace
+            .filter(|_| {
+                matches!(
+                    tool,
+                    Tool::Export
+                        | Tool::Import
+                        | Tool::Doctor
+                        | Tool::Config
+                        | Tool::Update
+                        | Tool::Cleanup
+                        | Tool::Prune
+                        | Tool::Autoremove
+                )
+            })
+            .map(journal::Recording::start);
         perform(tool, &input, confirmed.as_deref())
     })
     .await

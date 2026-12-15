@@ -62,7 +62,7 @@ import { CatalogContext, categories, membership, useCatalogMetadata } from "@/ca
 import { Artwork, RowIcon } from "@/components/media";
 import { News, ReleaseNotes } from "@/components/news";
 import { Notifications } from "@/components/notifications";
-import { Console, Operations, tools } from "@/components/operations";
+import { Console, hasConsole, Operations, tools } from "@/components/operations";
 import { Overview, Source } from "@/components/overview";
 import { PackageActions } from "@/components/package-actions";
 import { Protection } from "@/components/protection";
@@ -1229,7 +1229,7 @@ function App({
                             <span>{t("thisMac")} · arm64</span>
                         </footer>
                     </nav>
-                    <Console busy={!!busy} lang={lang} />
+                    {!hasConsole(title) && <Console busy={!!busy} lang={lang} />}
                     {news ? (
                         <News
                             lang={lang}

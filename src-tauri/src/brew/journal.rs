@@ -91,7 +91,52 @@ pub(crate) fn activity() -> Activity {
         log.progress,
     )
 }
-fn capture(stream: impl Read, live: bool) -> std::io::Result<Vec<u8>> {
+// The tools inspector reads only the current request. Never persist terminal output.
+#[derive(Default)]
+struct Transcript {
+    id: String,
+    lines: Vec<String>,
+    bytes: usize,
+}
+static TRANSCRIPT: LazyLock<Mutex<Transcript>> =
+    LazyLock::new(|| Mutex::new(Transcript::default()));
+thread_local! {static RECORDING:std::cell::Cell<bool>=const {std::cell::Cell::new(false)};}
+pub(super) struct Recording;
+impl Recording {
+    pub(super) fn start(id: String) -> Self {
+        *TRANSCRIPT.lock().unwrap_or_else(|e| e.into_inner()) = Transcript {
+            id,
+            ..Transcript::default()
+        };
+        RECORDING.set(true);
+        Self
+    }
+}
+impl Drop for Recording {
+    fn drop(&mut self) {
+        RECORDING.set(false);
+    }
+}
+fn append(line: String) {
+    let mut log = TRANSCRIPT.lock().unwrap_or_else(|e| e.into_inner());
+    if log.bytes < 8 * 1024 * 1024 {
+        log.bytes += line.len() + 1;
+        log.lines.push(line);
+        if log.bytes >= 8 * 1024 * 1024 {
+            log.lines.push("… [8 MiB]".into());
+        }
+    }
+}
+#[tauri::command]
+pub(crate) fn tool_output(id: String, offset: usize) -> Vec<String> {
+    let log = TRANSCRIPT.lock().unwrap_or_else(|e| e.into_inner());
+    if log.id != id {
+        return vec![];
+    }
+    log.lines.get(offset..).unwrap_or_default().to_vec()
+}
+
+fn capture(stream: impl Read, recording: bool) -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     let mut reader = BufReader::new(stream);
     loop {
@@ -99,7 +144,13 @@ fn capture(stream: impl Read, live: bool) -> std::io::Result<Vec<u8>> {
         if reader.read_until(b'\n', &mut bytes)? == 0 {
             break;
         }
-        if live {
+        if recording {
+            append(
+                String::from_utf8_lossy(&bytes[offset..])
+                    .trim_end_matches(['\n', '\r'])
+                    .to_owned(),
+            );
+        } else {
             let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
             log.live.push_back(
                 String::from_utf8_lossy(&bytes[offset..])
@@ -129,8 +180,9 @@ fn stream(command: &mut Command) -> std::io::Result<std::process::Output> {
         .stderr
         .take()
         .ok_or_else(|| std::io::Error::other("stderr"))?;
-    let task = std::thread::spawn(move || capture(stderr, true));
-    let out = capture(stdout, true);
+    let recording = RECORDING.get();
+    let task = std::thread::spawn(move || capture(stderr, recording));
+    let out = capture(stdout, recording);
     let status = child.wait()?;
     let err = task.join().map_err(|_| std::io::Error::other("stderr"))??;
     Ok(std::process::Output {
@@ -143,6 +195,12 @@ pub(super) fn execute(
     command: &mut Command,
     args: &[&str],
 ) -> std::io::Result<std::process::Output> {
+    if RECORDING.get() {
+        append(format!("$ brew {}", args.join(" ")));
+        if args.contains(&"--dry-run") || args == ["tap"] {
+            return stream(command);
+        }
+    }
     if matches!(
         args.first(),
         Some(&("tap-info" | "info" | "formulae" | "casks" | "--version" | "--cache"))
@@ -188,4 +246,18 @@ pub(super) fn execute(
 pub(crate) fn active() -> bool {
     LOG.lock()
         .is_ok_and(|l| l.active.is_some() || l.progress.is_some())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn console_keeps_lines_and_scopes_offsets_to_the_operation() {
+        let _recording = Recording::start("demo".into());
+        let bytes = b"first\n  second\nlast";
+        assert_eq!(capture(&bytes[..], true).unwrap(), bytes);
+        assert_eq!(tool_output("demo".into(), 1), ["  second", "last"]);
+        assert!(tool_output("old".into(), 0).is_empty());
+        assert!(tool_output("demo".into(), 9).is_empty());
+    }
 }
