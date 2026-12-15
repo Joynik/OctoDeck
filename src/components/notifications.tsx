@@ -88,7 +88,7 @@ function TrustNotice({
             {failure && <p className="danger">{failure}</p>}
             <DropdownMenuGroup className="trust-actions">
                 <DropdownMenuItem disabled={busy} onSelect={proceed}>
-                    {labels[plan ? "confirm" : "trustNow"][lang]} · {tap}
+                    {labels[plan ? "confirm" : "trustNow"][lang]}
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={busy} onSelect={dismiss}>
                     {labels[plan ? "cancel" : "hide"][lang]}

@@ -1,6 +1,5 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
-    annual: ["Installs · 365 days", "Установки · 365 дней", "Встановлення · 365 днів"],
     hide: ["Hide", "Скрыть", "Приховати"],
     trustNow: ["Trust", "Доверить", "Довірити"],
     choosePackage: [

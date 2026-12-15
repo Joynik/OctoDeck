@@ -6,35 +6,53 @@ import {
     Beer,
     Box,
     Boxes,
+    BrainCircuit,
     BrushCleaning,
     ChartNoAxesColumn,
     Check,
     ChevronRight,
     CircleArrowUp,
+    Clapperboard,
     Clock3,
+    Cloud,
+    CodeXml,
     Download,
     ExternalLink,
     Eye,
     EyeOff,
+    Files,
     FileText,
     FolderOpen,
+    Gamepad2,
     GitBranch,
+    Globe,
+    GraduationCap,
+    Headphones,
     History,
     Laptop,
     LayoutGrid,
     List,
+    ListChecks,
+    MessagesSquare,
     Newspaper,
     PackagePlus,
+    Palette,
     PanelLeft,
     PanelRight,
+    PanelTop,
     Pin,
     RefreshCw,
     Search,
     Server,
     Settings,
+    Shapes,
+    ShieldCheck,
     SlidersHorizontal,
     Star,
     Stethoscope,
+    Wallet,
+    Wallpaper,
+    Wrench,
 } from "lucide-react";
 import * as React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -119,6 +137,27 @@ const navIcons = {
     recent: Clock3,
     news: Newspaper,
 } satisfies Record<(typeof pages)[number], typeof Box>;
+const categoryIcons = {
+    category: LayoutGrid,
+    ai: BrainCircuit,
+    browsers: Globe,
+    communication: MessagesSquare,
+    productivity: ListChecks,
+    officeTools: Files,
+    developerTools: CodeXml,
+    designGraphics: Palette,
+    audioMusic: Headphones,
+    videoMedia: Clapperboard,
+    games: Gamepad2,
+    securityPrivacy: ShieldCheck,
+    financeCrypto: Wallet,
+    cloudStorage: Cloud,
+    scienceEducation: GraduationCap,
+    menuBar: PanelTop,
+    utilities: Wrench,
+    screensaverWallpaper: Wallpaper,
+    other: Shapes,
+} satisfies Record<(typeof categories)[number], typeof Box>;
 const colors = ["graphite", "yellow", "blue", "violet", "green", "rose"] as const;
 const pageSize = 60;
 const key = (p: Package) => String(p.cask) + ":" + p.id;
@@ -290,7 +329,9 @@ function App({
     const [period, setPeriod] = useState(0);
     const [sort, setSort] = useState(0);
 
-    const days = tab === 13 ? 0 : [30, 90, 365][period];
+    const [recentPeriod, setRecentPeriod] = useState(0);
+    const windowDays = [30, 90, 365][tab === 13 ? recentPeriod : period];
+    const days = tab === 13 ? 0 : windowDays;
 
     const [widths, resize] = useState(() => saved("widths"));
     const drag = useCallback(
@@ -492,20 +533,27 @@ function App({
         [lang, sources],
     );
     const [feedRevision, reloadFeed] = useState(0);
-    const [annual, setAnnual] = useState<{ revision: number; counts: Record<string, string> }>();
+    const [recentStats, setRecentStats] = useState<{
+        revision: number;
+        windowDays: number;
+        counts: Record<string, string>;
+    }>();
     useEffect(() => {
         if (tab !== 13) {
             return undefined;
         }
         let active = true;
-        void invoke<Record<string, string>>("discovery", { days: 365, cask: true })
-            .then((counts) => active && setAnnual({ revision: feedRevision, counts }))
+        void invoke<Record<string, string>>("discovery", { days: windowDays, cask: true })
+            .then(
+                (counts) =>
+                    active && setRecentStats({ revision: feedRevision, windowDays, counts }),
+            )
             .catch(() => false);
         return () => {
             active = false;
         };
-    }, [tab, feedRevision]);
-    const feedId = !news && tab >= 12 ? [tab, days, feedRevision].join(":") : "";
+    }, [tab, feedRevision, windowDays]);
+    const feedId = !news && tab >= 12 ? [tab, windowDays, feedRevision].join(":") : "";
     const [response, receive] = useState<{ id: string; data?: Record<string, string> }>();
     const feed = feedId === response?.id && response.data ? response.data : {};
     const feedState = !feedId
@@ -521,7 +569,9 @@ function App({
         }
         let active = true;
         const fetchFeed = async (cask: boolean) => {
-            const values = await invoke<Record<string, string>>("discovery", { days, cask });
+            const since =
+                days === 0 ? new Date(Date.now() - windowDays * 86400000).toISOString() : null;
+            const values = await invoke<Record<string, string>>("discovery", { days, cask, since });
             return Object.entries(values).map(
                 ([id, value]) => [String(cask) + ":" + id, value] as const,
             );
@@ -533,7 +583,7 @@ function App({
         return () => {
             active = false;
         };
-    }, [feedId, days]);
+    }, [feedId, days, windowDays]);
     const scope = news
         ? []
         : tab === 0
@@ -890,10 +940,12 @@ function App({
             ) : tab === 13 ? (
                 <div className="recent-count">
                     <span>{feed[key(p)]?.slice(0, 10)}</span>
-                    <small title={t("annual")}>
+                    <small title={t("installs") + " · " + windowDays + " " + t("days")}>
                         <Download />
-                        {annual?.revision === feedRevision && annual.counts[p.id] !== undefined
-                            ? Number(annual.counts[p.id]).toLocaleString()
+                        {recentStats?.revision === feedRevision &&
+                        recentStats.windowDays === windowDays &&
+                        recentStats.counts[p.id] !== undefined
+                            ? Number(recentStats.counts[p.id]).toLocaleString()
                             : "—"}
                     </small>
                 </div>
@@ -942,6 +994,17 @@ function App({
                 "--right": side ? "min(" + widths[1] + "px,32vw)" : "0px",
             }) as React.CSSProperties,
         [side, left, widths],
+    );
+    const changePeriod = useCallback(
+        (i: number) => {
+            if (tab === 13) {
+                setRecentPeriod(i);
+            } else {
+                setPeriod(i);
+            }
+            changePage(0);
+        },
+        [tab, changePage],
     );
     const periods = useMemo(() => [30, 90, 365].map((n) => n + " " + labels.days[lang]), [lang]);
     return (
@@ -1202,11 +1265,11 @@ function App({
                                         {tab === 11 && !!group && " / " + t(categories[group])}
                                     </h1>
                                     <small>{filtered.length}</small>
-                                    {tab === 12 && (
+                                    {(tab === 12 || tab === 13) && (
                                         <Choice
                                             label={t("period")}
-                                            value={period}
-                                            change={setPeriod}
+                                            value={tab === 13 ? recentPeriod : period}
+                                            change={changePeriod}
                                             options={periods}
                                         />
                                     )}
@@ -1393,6 +1456,7 @@ function App({
                                     {overview ? (
                                         <div className="categories">
                                             {categories.slice(1).map((k, i) => {
+                                                const Icon = categoryIcons[k];
                                                 if (!totals[i + 1] && kind === 1) {
                                                     return null;
                                                 }
@@ -1403,6 +1467,9 @@ function App({
                                                         value={i + 1}
                                                         onClick={chooseCategory}
                                                     >
+                                                        <span className="category-symbol">
+                                                            <Icon />
+                                                        </span>
                                                         <b>{t(k)}</b>
                                                         <ChevronRight />
                                                         <small>{totals[i + 1]}</small>
@@ -1427,7 +1494,11 @@ function App({
                                                             )}
                                                             {tab === 13 && (
                                                                 <small className="block">
-                                                                    {t("annual")}
+                                                                    {t("installs") +
+                                                                        " · " +
+                                                                        windowDays +
+                                                                        " " +
+                                                                        t("days")}
                                                                 </small>
                                                             )}
                                                         </TableHead>

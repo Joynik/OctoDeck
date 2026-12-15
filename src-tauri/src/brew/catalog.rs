@@ -347,10 +347,28 @@ fn fetch(url: &str) -> Result<Value, String> {
 }
 
 #[tauri::command]
-pub(crate) async fn discovery(days: u16, cask: bool) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || collection(days, cask))
-        .await
-        .map_err(|e| e.to_string())?
+pub(crate) async fn discovery(
+    days: u16,
+    cask: bool,
+    since: Option<String>,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut data = collection(days, cask)?;
+        if days == 0
+            && let Some(start) = since
+        {
+            filter_dates(&mut data, &start);
+        }
+        Ok::<Value, String>(data)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn filter_dates(data: &mut Value, start: &str) {
+    if let Some(dates) = data.as_object_mut() {
+        dates.retain(|_, date| date.as_str().is_some_and(|v| v >= start));
+    }
 }
 
 fn collection(days: u16, cask: bool) -> Result<Value, String> {
@@ -537,6 +555,13 @@ mod tests {
         );
     }
 
+    #[test]
+    fn recent_dates_respect_the_selected_window() {
+        let mut data =
+            serde_json::json!({"new":"2026-12-01T01:01:00Z","old":"2026-10-01T02:00:00Z"});
+        filter_dates(&mut data, "2026-11-15T10:00:00.000Z");
+        assert_eq!(data, serde_json::json!({"new":"2026-12-01T01:01:00Z"}));
+    }
     #[test]
     fn chart_counts_are_scoped_to_package_type() {
         let response = serde_json::json!({"items":[{"cask":"alpha","count":"1,300"},{"formula":"beta","count":"42"}]});
