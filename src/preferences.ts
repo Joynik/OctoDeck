@@ -1,0 +1,119 @@
+import { invoke } from "@tauri-apps/api/core";
+
+import type { Package } from "./main";
+
+const defaults = {
+    language: 0,
+    theme: 0,
+    accent: 0,
+    view: 0,
+    collapse: 0,
+    hideRight: 0,
+    density: 0,
+    font: 0,
+    fontSize: 0,
+    motion: 0,
+    widths: [210, 363],
+    favorites: [] as string[],
+    excluded: [] as string[],
+    following: [] as string[],
+};
+type Settings = typeof defaults;
+export type OptionName = Exclude<keyof Settings, "widths" | "favorites" | "excluded" | "following">;
+const names = Object.keys(defaults) as (keyof Settings)[];
+let settings = defaults;
+let writable = false;
+let writes = Promise.resolve();
+export function decodeSettings(raw: unknown): Settings {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        throw new Error("Invalid settings.json");
+    }
+    const result = { ...defaults, ...raw };
+    for (const name of names) {
+        const value = result[name];
+        if (name === "widths") {
+            if (
+                !Array.isArray(value) ||
+                value.length !== 2 ||
+                !value.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)
+            ) {
+                throw new Error(name);
+            }
+        } else if (Array.isArray(defaults[name])) {
+            if (!Array.isArray(value) || !value.every((s) => typeof s === "string")) {
+                throw new Error(name);
+            }
+        } else if (!Number.isInteger(value)) {
+            throw new Error(name);
+        }
+    }
+    return result;
+}
+function legacy() {
+    const data: Record<string, unknown> = {};
+    for (const name of names) {
+        const value = localStorage.getItem(name);
+        if (value !== null) {
+            data[name] = JSON.parse(value);
+        }
+    }
+    return decodeSettings(data);
+}
+let report: (reason: string) => void = () => {};
+export async function initialize(onError: (reason: string) => void) {
+    report = onError;
+    let imported: Settings | undefined;
+    try {
+        imported = legacy();
+    } catch {
+        imported = undefined;
+    }
+    const raw = await invoke<unknown>("preferences", { initial: imported ?? null });
+    settings = decodeSettings(raw);
+    writable = true;
+    if (imported) {
+        try {
+            for (const name of names) {
+                localStorage.removeItem(name);
+            }
+            localStorage.removeItem("inventory");
+        } catch {
+            console.warn("Legacy storage unavailable");
+        }
+    }
+}
+export function saved<K extends keyof Settings>(name: K) {
+    return settings[name];
+}
+export function save<K extends keyof Settings>(name: K, data: Settings[K]) {
+    settings = { ...settings, [name]: data };
+    if (!writable) {
+        return;
+    }
+    const snapshot = settings;
+    writes = writes
+        .then(() => invoke<void>("persist", { settings: snapshot }))
+        .then(() => report(""))
+        .catch((e: unknown) => report(String(e)));
+}
+
+type Inventory = { time: number; rows: Package[] };
+export async function inventory(): Promise<Inventory> {
+    const value = await invoke<Inventory | null>("snapshot").catch(() => null);
+    if (
+        value &&
+        Number.isFinite(value.time) &&
+        Array.isArray(value.rows) &&
+        value.rows.every(
+            (p) =>
+                p &&
+                typeof p.id === "string" &&
+                typeof p.name === "string" &&
+                typeof p.description === "string" &&
+                Array.isArray(p.dependencies),
+        )
+    ) {
+        return value;
+    }
+    return { time: 0, rows: [] };
+}

@@ -1,0 +1,101 @@
+import { invoke } from "@tauri-apps/api/core";
+import { createContext, useEffect, useState } from "react";
+
+import type { Package } from "./main";
+
+export const categories = [
+    "category",
+    "ai",
+    "browsers",
+    "communication",
+    "productivity",
+    "officeTools",
+    "developerTools",
+    "designGraphics",
+    "audioMusic",
+    "videoMedia",
+    "games",
+    "securityPrivacy",
+    "financeCrypto",
+    "cloudStorage",
+    "scienceEducation",
+    "menuBar",
+    "utilities",
+    "screensaverWallpaper",
+    "other",
+] as const;
+type Category = (typeof categories)[number];
+type Metadata = Record<string, { groups: string[]; icon: string | null }>;
+export const CatalogContext = createContext<Metadata>({});
+export function useCatalogMetadata() {
+    const [data, setData] = useState<Metadata>({});
+    useEffect(() => {
+        let active = true;
+        const load = async (refresh: boolean) => {
+            const result = await invoke<Metadata>("catalog_metadata", { refresh }).catch(
+                () => null,
+            );
+            if (active && result) {
+                setData(result);
+            }
+        };
+        void load(false).then(() => (active ? load(true) : undefined));
+        return () => {
+            active = false;
+        };
+    }, []);
+    return data;
+}
+type Entry = Pick<Package, "id" | "tap" | "cask" | "name" | "description">;
+export function metadataFor(data: Metadata, p: Entry) {
+    if (!p.cask) {
+        return undefined;
+    }
+    const id =
+        p.id.includes("/") || p.tap === "homebrew/cask" || !p.tap ? p.id : p.tap + "/" + p.id;
+    return Object.hasOwn(data, id) ? data[id] : undefined;
+}
+function fallback(p: Entry): Category {
+    const text = p.name + " " + p.description;
+    if (/browser|web surfing/i.test(text)) {
+        return "browsers";
+    }
+    if (/audio|music|sound|midi/i.test(text)) {
+        return "audioMusic";
+    }
+    if (/video|media|codec|movie/i.test(text)) {
+        return "videoMedia";
+    }
+    if (/image|photo|graphics|drawing|design/i.test(text)) {
+        return "designGraphics";
+    }
+    if (/vpn|password|encrypt|security|privacy/i.test(text)) {
+        return "securityPrivacy";
+    }
+    if (/mail|chat|messag/i.test(text)) {
+        return "communication";
+    }
+    if (/document|office|pdf|spreadsheet/i.test(text)) {
+        return "officeTools";
+    }
+    if (/note|calendar|productivity|clipboard|task|writing/i.test(text)) {
+        return "productivity";
+    }
+    if (
+        /compiler|programming|language|library|database|developer|development|debug|git|code|sdk|terminal|build|framework|python|javascript|editor/i.test(
+            text,
+        )
+    ) {
+        return "developerTools";
+    }
+    if (/network|proxy|download|ssh|http|server|command.line|utility|tool/i.test(text)) {
+        return "utilities";
+    }
+    return "other";
+}
+const indices = new Map<string, number>(categories.map((k, i) => [k, i]));
+export function membership(data: Metadata, p: Entry) {
+    const groups = metadataFor(data, p)?.groups ?? [];
+    const found = groups.map((k) => indices.get(k) ?? 0).filter(Boolean);
+    return found.length ? found : [categories.indexOf(fallback(p))];
+}

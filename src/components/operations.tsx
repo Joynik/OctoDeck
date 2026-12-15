@@ -1,0 +1,1028 @@
+import { invoke } from "@tauri-apps/api/core";
+import {
+    BrushCleaning,
+    Check,
+    ChevronRight,
+    CircleCheck,
+    CircleX,
+    Clock3,
+    Download,
+    Eye,
+    FileText,
+    FolderOpen,
+    GitFork,
+    History,
+    KeyRound,
+    KeySquare,
+    PackageMinus,
+    Play,
+    Plus,
+    PlusCircle,
+    RefreshCw,
+    RotateCcw,
+    RotateCw,
+    Server,
+    Settings2,
+    ShieldCheck,
+    ShieldOff,
+    Square,
+    StepForward,
+    Stethoscope,
+    Trash2,
+    Upload,
+} from "lucide-react";
+import { Dialog } from "radix-ui";
+import * as React from "react";
+import { useCallback, useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { labels, message } from "@/i18n";
+import type { Package } from "@/main";
+
+import { RowIcon } from "./media";
+import { Side, type SideProps } from "./side";
+
+export const tools = [
+    "taps",
+    "services",
+    "adopt",
+    "bundle",
+    "clean",
+    "diagnostics",
+    "history",
+] as const;
+type Page = (typeof tools)[number];
+type Key = keyof typeof labels;
+type Tap = {
+    formulaNames?: string[];
+    caskNames?: string[];
+    name: string;
+    trusted: boolean;
+    official: boolean;
+    formulae: number;
+    casks: number;
+};
+type Service = { name: string; status: string; file?: string; user?: string; exit_code?: number };
+type RecordEntry = {
+    id: number;
+    time: number;
+    command: string;
+    state: "done" | "failed" | "running" | "interrupted";
+};
+type Activity = [RecordEntry[], string | null, string[], [number, number] | null];
+type Plan = { command: string; input: string; preview: string };
+type Props = SideProps & {
+    inspect: (id: string) => void;
+    selected: string;
+
+    page: Page;
+    lang: number;
+    busy: boolean;
+    setBusy: (v: "updating" | null) => void;
+    refresh: (catalog: boolean) => Promise<void>;
+    packages: Package[];
+};
+const request = (tool: string, input = "", confirmed: string | null = null) =>
+    invoke<string>("tool", { tool, input, confirmed });
+const previews = new Set([
+    "trust",
+    "untrust",
+    "cleanup",
+    "prune",
+    "autoremove",
+    "untap",
+    "import",
+    "adopt",
+]);
+const readOnly = new Set(["doctor", "config", "export"]);
+const commands: Record<string, string> = {
+    cleanup: "brew cleanup",
+    prune: "brew cleanup --prune=all",
+    autoremove: "brew autoremove",
+    doctor: "brew doctor",
+    config: "brew config",
+    update: "brew update",
+};
+export function Console({ lang, busy }: { lang: number; busy: boolean }) {
+    const [activity, update] = useState<Activity>();
+    useEffect(() => {
+        if (!busy) {
+            return undefined;
+        }
+        let mounted = true;
+        const poll = () =>
+            invoke<Activity>("activity")
+                .then((data) => mounted && update(data))
+                .catch(() => false);
+        void poll();
+        const timer = setInterval(poll, 500);
+        return () => {
+            mounted = false;
+            clearInterval(timer);
+        };
+    }, [busy]);
+    if (!busy || !activity || (!activity[1] && !activity[3])) {
+        return null;
+    }
+    return (
+        <div className="console">
+            <output>
+                {activity[3] && (
+                    <b>
+                        {activity[3][0]} / {activity[3][1]} ·{" "}
+                    </b>
+                )}
+                {activity[1] ?? labels.loading[lang]}
+            </output>
+            <details>
+                <summary>{labels.console[lang]}</summary>
+                <pre>{activity[2].slice(-30).join("\n")}</pre>
+            </details>
+        </div>
+    );
+}
+function Action({
+    command,
+    input = "",
+    disabled = false,
+    run,
+    label,
+}: {
+    command: string;
+    input?: string;
+    disabled?: boolean;
+    run: (cmd: string, arg: string) => void;
+    label: string;
+}) {
+    const icons: Partial<Record<string, typeof Play>> = {
+        adopt: Eye,
+        start: Play,
+        stop: Square,
+        restart: RotateCw,
+        run: StepForward,
+        untap: Trash2,
+        tap: Plus,
+        trust: KeyRound,
+        untrust: KeySquare,
+    };
+    const Icon = icons[command];
+    const onClick = useCallback(() => run(command, input), [command, input, run]);
+    return (
+        <Button
+            variant={Icon ? "ghost" : "outline"}
+            size={Icon ? "icon" : "sm"}
+            className={Icon ? "action " + command : ""}
+            aria-label={label}
+            title={commands[command] ? label + " · " + commands[command] : label}
+            disabled={disabled}
+            onClick={onClick}
+        >
+            {Icon ? <Icon /> : label}
+        </Button>
+    );
+}
+function candidates(packages: Package[], apps: string[]) {
+    const owned = new Set(packages.filter((p) => p.current && p.path).map((p) => p.path));
+    const options = new Map<string, Package[]>();
+    for (const p of packages) {
+        if (!p.cask || p.current || !p.path) {
+            continue;
+        }
+        const filename = p.path.split("/").at(-1) ?? "";
+        options.set(filename, [...(options.get(filename) ?? []), p]);
+    }
+    return apps
+        .filter((path) => !owned.has(path))
+        .flatMap((path) =>
+            (options.get(path.split("/").at(-1) ?? "") ?? []).map((p) => ({ path, p })),
+        );
+}
+function TapContents({
+    tap,
+    packages,
+    lang,
+    select,
+    selected,
+    only,
+    locked,
+}: {
+    tap: Tap;
+    packages: Package[];
+    lang: number;
+    select: React.MouseEventHandler<HTMLButtonElement>;
+    selected: string;
+    only: boolean;
+    locked: boolean;
+}) {
+    const members = packages.filter((p) => p.tap === tap.name);
+    const list = [false, true]
+        .flatMap((cask) => {
+            const byName = new Map(
+                members.filter((p) => p.cask === cask).map((p) => [p.id.split("/").at(-1), p]),
+            );
+            const names = (cask ? tap.caskNames : tap.formulaNames) ?? [];
+            const ids = new Set([
+                ...names.map((n) => n.split("/").at(-1) ?? n),
+                ...members
+                    .filter((p) => p.cask === cask && p.current)
+                    .map((p) => p.id.split("/").at(-1) ?? p.id),
+            ]);
+            return [...ids].map((name) => ({ name, cask, item: byName.get(name) }));
+        })
+        .filter((entry) => !only || entry.item?.current)
+        .toSorted((a, b) => a.name.localeCompare(b.name));
+    const [limit, more] = useState(60);
+    const next = useCallback(() => more((v) => v + 60), []);
+    return (
+        <div className="tap-details">
+            {list.slice(0, limit).map(({ name, cask, item }) => {
+                const id = String(cask) + ":" + (item?.id ?? tap.name + "/" + name);
+                return (
+                    <Button
+                        key={id}
+                        value={id}
+                        onClick={select}
+                        variant="ghost"
+                        disabled={locked}
+                        className="data-row"
+                        aria-pressed={id === selected}
+                    >
+                        {item ? (
+                            <RowIcon item={item} />
+                        ) : (
+                            <span className="symbol">
+                                <GitFork />
+                            </span>
+                        )}
+                        <span className="row-copy">
+                            <span>
+                                <b>{item?.name.split("/").at(-1) ?? name}</b>{" "}
+                                <span className={cask ? "tag cask" : "tag"}>
+                                    {cask ? "Cask" : "Formula"}
+                                </span>
+                            </span>
+                            <small>{item?.description || item?.id || tap.name + "/" + name}</small>
+                        </span>
+                        {item?.current && (
+                            <>
+                                <small>{item.current}</small>
+                                <Check className="good" />
+                            </>
+                        )}
+                        <ChevronRight />
+                    </Button>
+                );
+            })}
+            {!list.length && <p>{labels.empty[lang]}</p>}
+            {list.length > limit && (
+                <Button variant="outline" onClick={next}>
+                    {labels.next[lang]} · {list.length - limit}
+                </Button>
+            )}
+        </div>
+    );
+}
+
+export function Operations({
+    page,
+    lang,
+    busy,
+    setBusy,
+    refresh,
+    packages,
+    side,
+    drag,
+    reveal,
+    inspect,
+    selected,
+}: Props) {
+    const t = (k: Key) => labels[k][lang];
+    const [text, setText] = useState("");
+    const [file, setFile] = useState("");
+    const [expanded, expand] = useState("");
+    const [only, filter] = useState(false);
+    const [focus, focusOn] = useState("");
+    const [manual, dialog] = useState(false);
+    const [missing, missingSet] = useState("");
+    const selectMember = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            const id = e.currentTarget.value;
+            missingSet(id);
+            inspect(id);
+        },
+        [inspect],
+    );
+    const toggleTap = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            const value = e.currentTarget.value;
+            const installed = e.currentTarget.dataset.only === "true";
+            expand(value === expanded && only === installed ? "" : value);
+            filter(installed);
+            inspect("");
+            missingSet("");
+        },
+        [expanded, only, inspect],
+    );
+    const pick = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            focusOn(e.currentTarget.value);
+            reveal();
+        },
+        [reveal],
+    );
+    const [taps, setTaps] = useState<Tap[]>([]);
+    const [services, setServices] = useState<Service[]>([]);
+    const [manualPath, setManualPath] = useState("");
+    const changePath = useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => setManualPath(e.target.value),
+        [],
+    );
+    const [apps, setApps] = useState<string[]>([]);
+    const [history, setHistory] = useState<RecordEntry[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [output, setOutput] = useState("");
+    const [error, setError] = useState("");
+    const [plan, setPlan] = useState<Plan>();
+    const [epoch, setEpoch] = useState(0);
+    const reload = useCallback(() => setEpoch((v) => v + 1), []);
+    const cancel = useCallback(() => setPlan(undefined), []);
+    const input = useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => setText(e.target.value),
+        [],
+    );
+    const readFile = useCallback(
+        async (e: React.ChangeEvent<HTMLInputElement>) => {
+            const f = e.target.files?.[0];
+            setFile("");
+            setError("");
+            cancel();
+            if (!f) {
+                return;
+            }
+            if (f.size > 1048576) {
+                setError("Brewfile > 1 MiB");
+                return;
+            }
+            try {
+                setFile(await f.text());
+            } catch (err) {
+                setError(String(err));
+            }
+        },
+        [cancel],
+    );
+    useEffect(() => {
+        if (busy) {
+            return undefined;
+        }
+        let active = true;
+        async function read() {
+            if (page === "services") {
+                const rows: Service[] = JSON.parse(await request("services"));
+                if (active) {
+                    setServices(rows);
+                }
+            }
+            if (page === "taps") {
+                const list = await request("taps");
+                if (active) {
+                    setTaps(JSON.parse(list));
+                }
+            }
+            if (page === "adopt") {
+                const paths = await invoke<string[]>("applications");
+                if (active) {
+                    setApps(paths);
+                }
+            }
+            if (page === "history") {
+                const [entries] = await invoke<Activity>("activity");
+                if (active) {
+                    setHistory(entries);
+                }
+            }
+        }
+        const timer = setTimeout(
+            () => {
+                setLoading(true);
+                void read()
+                    .catch((err) => active && setError(String(err)))
+                    .finally(() => {
+                        if (active) {
+                            setLoading(false);
+                        }
+                    });
+            },
+            epoch === 0 ? 0 : 50,
+        );
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [page, epoch, busy]);
+    const perform = useCallback(
+        async (command: string, arg: string, confirmed: string | null = null) => {
+            if (busy || loading) {
+                return;
+            }
+            reveal();
+            if (page === "taps") {
+                inspect("");
+                missingSet("");
+            }
+            if (command === "adopt") {
+                dialog(false);
+            }
+            focusOn(arg || command);
+            const isPreview = previews.has(command) && confirmed === null;
+            setBusy("updating");
+            cancel();
+            setError("");
+            setOutput("");
+            try {
+                const result = await request(command, arg, confirmed);
+                if (isPreview && result) {
+                    setPlan({ command, input: arg, preview: result });
+                } else {
+                    setOutput(result || (isPreview ? labels.nothing[lang] : labels.done[lang]));
+                }
+                if (command === "tap") {
+                    setText("");
+                }
+            } catch (err) {
+                setError(String(err) || labels.error[lang]);
+            }
+            if (!isPreview && !readOnly.has(command)) {
+                await refresh(page === "adopt" || page === "taps");
+                reload();
+            } else {
+                setBusy(null);
+            }
+        },
+        [busy, loading, setBusy, cancel, lang, refresh, page, reload, reveal, inspect],
+    );
+    const confirm = useCallback(() => {
+        if (plan) {
+            void perform(plan.command, plan.input, plan.preview);
+        }
+    }, [perform, plan]);
+    const adoptRow = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => perform("adopt", e.currentTarget.value),
+        [perform],
+    );
+    const matches = page === "adopt" ? candidates(packages, apps) : [];
+    const locked = busy || loading || !!plan;
+    const statuses: Record<string, Key> = {
+        started: "started",
+        stopped: "stopped",
+        none: "inactive",
+        error: "failed",
+        unknown: "unknown",
+    };
+    const service = services.find((s) => s.name === focus) ?? services[0];
+    const formula = packages.find(
+        (p) => !p.cask && p.current && p.id.split("/").at(-1) === service?.name,
+    );
+    const entry = history.find((h) => String(h.id) === focus) ?? history[0];
+    const tap = taps.find((x) => x.name === expanded);
+    const match = matches.find((x) => JSON.stringify([x.p.id, x.path]) === focus);
+    const selectedAdopt = match ?? (!focus ? matches[0] : undefined);
+    const feedback = (
+        <>
+            {" "}
+            {error && (
+                <div role="alert">
+                    <b>{t("error")}</b>
+                    <pre>{message(error, lang)}</pre>
+                </div>
+            )}
+            {output && <pre className="result">{output}</pre>}
+            {plan && (
+                <div className="plan">
+                    <h2>{t("preview")}</h2>
+                    <code>{commands[plan.command] ?? t(plan.command as Key)}</code>
+                    {plan.command === "trust" && <p>{t("trustHint")}</p>}
+                    <pre>{plan.preview}</pre>
+                    <div className="batch">
+                        <Button disabled={busy} onClick={confirm}>
+                            {t("confirm")}
+                        </Button>
+                        <Button variant="outline" onClick={cancel}>
+                            {t("cancel")}
+                        </Button>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+    const hint =
+        page === "bundle"
+            ? "bundleHint"
+            : page === "clean"
+              ? "cleanHint"
+              : page === "diagnostics"
+                ? "diagnosticsHint"
+                : page === "history"
+                  ? "historyHint"
+                  : page === "services"
+                    ? "servicesHint"
+                    : page === "adopt"
+                      ? "adoptHint"
+                      : null;
+    const toolIcons = {
+        config: Settings2,
+        doctor: Stethoscope,
+        update: RotateCcw,
+        cleanup: BrushCleaning,
+        prune: FolderOpen,
+        autoremove: PackageMinus,
+    };
+    return (
+        <>
+            <section className="operations">
+                <div className="bar">
+                    <h1>{t(page)}</h1>
+                    {page === "adopt" && (
+                        <Dialog.Root open={manual} onOpenChange={dialog}>
+                            <Dialog.Trigger asChild>
+                                <Button variant="outline" disabled={locked}>
+                                    <PlusCircle />
+                                    {t("manual")}
+                                </Button>
+                            </Dialog.Trigger>
+                            <Dialog.Portal>
+                                <Dialog.Overlay className="veil" />
+                                <Dialog.Content className="confirmation modal">
+                                    <Dialog.Title>{t("manual")}</Dialog.Title>
+                                    <Dialog.Description>{t("manualHint")}</Dialog.Description>
+                                    <Input
+                                        value={manualPath}
+                                        onChange={changePath}
+                                        aria-label={t("appPath")}
+                                        placeholder="/Applications/Firefox.app"
+                                    />
+                                    <Input
+                                        value={text}
+                                        onChange={input}
+                                        aria-label="Cask"
+                                        placeholder="firefox"
+                                    />
+                                    <Button
+                                        value={JSON.stringify([text.trim(), manualPath.trim()])}
+                                        onClick={adoptRow}
+                                        disabled={
+                                            locked ||
+                                            !apps.includes(manualPath.trim()) ||
+                                            !text.trim()
+                                        }
+                                    >
+                                        <Eye />
+                                        {t("preview")}
+                                    </Button>
+                                    <Dialog.Close asChild>
+                                        <Button variant="outline">{t("cancel")}</Button>
+                                    </Dialog.Close>
+                                </Dialog.Content>
+                            </Dialog.Portal>
+                        </Dialog.Root>
+                    )}
+                    {["services", "taps", "adopt", "history"].includes(page) && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            title={t("refresh")}
+                            aria-label={t("refresh")}
+                            disabled={locked}
+                            onClick={reload}
+                        >
+                            <RefreshCw />
+                        </Button>
+                    )}
+                </div>
+                {(busy || loading) && <output>{t(loading ? "loading" : "updating")}</output>}
+                {!side && feedback}
+                {page === "taps" && (
+                    <>
+                        <div className="batch">
+                            <Input
+                                placeholder="owner/repo"
+                                aria-label={t("tap")}
+                                value={text}
+                                onChange={input}
+                                disabled={locked}
+                            />
+                            <Action
+                                command="tap"
+                                input={text.trim()}
+                                label={t("tap")}
+                                run={perform}
+                                disabled={locked || !text.trim()}
+                            />
+                        </div>
+                        {taps.map((r) => {
+                            const { name, trusted, official, formulae, casks } = r;
+                            const count = packages.filter(
+                                (p) => p.current && p.tap === name,
+                            ).length;
+                            const Trust = official || trusted ? ShieldCheck : ShieldOff;
+                            return (
+                                <div className="tap-entry" key={name}>
+                                    <div className="tap-head">
+                                        <Button
+                                            className="tap-toggle"
+                                            variant="ghost"
+                                            value={name}
+                                            onClick={toggleTap}
+                                            aria-expanded={expanded === name}
+                                            disabled={locked}
+                                        >
+                                            <ChevronRight />
+                                            <span className="row-copy">
+                                                <span>
+                                                    <b>{name}</b>
+                                                    <span
+                                                        className={
+                                                            official || trusted
+                                                                ? "trust-tag good"
+                                                                : "trust-tag caution"
+                                                        }
+                                                    >
+                                                        <Trust />
+                                                        {t(
+                                                            official
+                                                                ? "official"
+                                                                : trusted
+                                                                  ? "trusted"
+                                                                  : trusted === false
+                                                                    ? "untrusted"
+                                                                    : "unknown",
+                                                        )}
+                                                    </span>
+                                                </span>
+                                                <small>
+                                                    Formula · {formulae}　 Cask · {casks}
+                                                </small>
+                                            </span>
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            value={name}
+                                            data-only="true"
+                                            onClick={toggleTap}
+                                            disabled={locked}
+                                            aria-pressed={expanded === name && only}
+                                        >
+                                            {count} · {t("installed")}
+                                        </Button>
+                                        {!official && typeof trusted === "boolean" && (
+                                            <Action
+                                                command={trusted ? "untrust" : "trust"}
+                                                label={t(trusted ? "untrust" : "trust")}
+                                                input={name}
+                                                run={perform}
+                                                disabled={locked}
+                                            />
+                                        )}
+                                        <Action
+                                            command="untap"
+                                            input={name}
+                                            label={t("untap")}
+                                            run={perform}
+                                            disabled={locked}
+                                        />
+                                    </div>
+                                    {expanded === name && (
+                                        <TapContents
+                                            tap={r}
+                                            packages={packages}
+                                            lang={lang}
+                                            only={only}
+                                            select={selectMember}
+                                            selected={selected}
+                                            locked={locked}
+                                        />
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </>
+                )}
+                {page === "services" && (
+                    <>
+                        {services.map((s) => (
+                            <div key={s.name} className="service-row">
+                                <Button
+                                    variant="ghost"
+                                    className="data-row"
+                                    value={s.name}
+                                    onClick={pick}
+                                    aria-pressed={s === service}
+                                >
+                                    <Server />
+                                    <span className="row-copy">
+                                        <b>{s.name}</b>
+                                        <small>{s.user}</small>
+                                    </span>
+                                    <span
+                                        className={
+                                            s.status === "started"
+                                                ? "good"
+                                                : s.status === "error"
+                                                  ? "danger"
+                                                  : "muted"
+                                        }
+                                    >
+                                        ● {t(statuses[s.status] ?? "unknown")}
+                                    </span>
+                                </Button>
+                                <div className="service-actions">
+                                    {(s.status === "started"
+                                        ? (["stop", "restart"] as const)
+                                        : (["start", "run", "stop"] as const)
+                                    ).map((cmd) => (
+                                        <Action
+                                            key={cmd}
+                                            command={cmd}
+                                            label={t(cmd)}
+                                            input={s.name}
+                                            run={perform}
+                                            disabled={locked}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                        {!loading && !services.length && <p>{t("empty")}</p>}
+                    </>
+                )}
+                {page === "adopt" && (
+                    <>
+                        {matches.map(({ path, p }) => (
+                            <Button
+                                className="data-row"
+                                key={path + p.id}
+                                value={JSON.stringify([p.id, path])}
+                                variant="ghost"
+                                disabled={locked}
+                                onClick={adoptRow}
+                                aria-pressed={
+                                    selectedAdopt?.path === path && selectedAdopt.p.id === p.id
+                                }
+                                title={t("preview")}
+                            >
+                                <RowIcon item={p} />
+                                <span className="row-copy">
+                                    <b>{p.name}</b>
+                                    <small>{path}</small>
+                                </span>
+                                <small>{p.id}</small>
+                                <Eye />
+                            </Button>
+                        ))}
+                        {!matches.length && !busy && <p>{t("empty")}</p>}
+                    </>
+                )}
+                {page === "bundle" && (
+                    <>
+                        <div className="utility">
+                            <Download />
+                            <span>
+                                <b>{t("export")}</b>
+                                <small>~/Downloads/Brewfile</small>
+                            </span>
+                            <Action
+                                command="export"
+                                label={t("export")}
+                                run={perform}
+                                disabled={locked}
+                            />
+                        </div>
+                        <div className="utility">
+                            <Upload />
+                            <span>
+                                <b>{t("import")}</b>
+                                <Input
+                                    type="file"
+                                    aria-label={t("import")}
+                                    onChange={readFile}
+                                    disabled={locked}
+                                />
+                            </span>
+                            <Action
+                                command="import"
+                                input={file}
+                                label={t("preview")}
+                                run={perform}
+                                disabled={!file || locked}
+                            />
+                        </div>
+                    </>
+                )}
+                {(page === "clean" || page === "diagnostics") &&
+                    (page === "clean"
+                        ? (["cleanup", "prune", "autoremove"] as const)
+                        : (["config", "doctor", "update"] as const)
+                    ).map((cmd) => {
+                        const Icon = toolIcons[cmd];
+                        return (
+                            <div className="utility" key={cmd} data-active={focus === cmd}>
+                                <Icon />
+                                <span>
+                                    <b>{t(cmd)}</b>
+                                    <small>{commands[cmd]}</small>
+                                </span>
+                                <Action
+                                    command={cmd}
+                                    label={t(page === "clean" ? "preview" : "execute")}
+                                    run={perform}
+                                    disabled={locked}
+                                />
+                            </div>
+                        );
+                    })}
+                {page === "history" && (
+                    <>
+                        {!loading && !history.length && (
+                            <div className="no-history">
+                                <History />
+                                <h3>{t("emptyHistory")}</h3>
+                                {!side && <p>{t("historyHint")}</p>}
+                            </div>
+                        )}
+                        {history.map((h) => {
+                            const Icon =
+                                h.state === "done"
+                                    ? CircleCheck
+                                    : h.state === "failed"
+                                      ? CircleX
+                                      : Clock3;
+                            return (
+                                <Button
+                                    key={h.id}
+                                    variant="ghost"
+                                    className="data-row"
+                                    onClick={pick}
+                                    value={h.id}
+                                    aria-pressed={entry === h}
+                                >
+                                    <Icon
+                                        className={
+                                            h.state === "done"
+                                                ? "good"
+                                                : h.state === "failed"
+                                                  ? "danger"
+                                                  : "caution"
+                                        }
+                                    />
+                                    <span className="row-copy">
+                                        <b>{h.command}</b>
+                                        <small>
+                                            {new Date(h.time).toLocaleString(
+                                                ["en", "ru", "uk"][lang],
+                                            )}
+                                        </small>
+                                    </span>
+                                    {t(h.state)}
+                                    <ChevronRight />
+                                </Button>
+                            );
+                        })}
+                    </>
+                )}
+            </section>
+            {side && (
+                <Side label={t("details")} drag={drag}>
+                    <div className="tool-info" key={focus}>
+                        {page === "taps" && (
+                            <>
+                                <h2>
+                                    <GitFork />
+                                    {tap?.name ?? t("taps")}
+                                </h2>
+                                {tap && (
+                                    <dl>
+                                        <dt>Formula</dt>
+                                        <dd>{tap.formulae}</dd>
+                                        <dt>Cask</dt>
+                                        <dd>{tap.casks}</dd>
+                                        <dt>{t("installed")}</dt>
+                                        <dd>
+                                            {
+                                                packages.filter(
+                                                    (p) => p.current && p.tap === tap.name,
+                                                ).length
+                                            }
+                                        </dd>
+                                    </dl>
+                                )}
+                                {missing ? (
+                                    <>
+                                        <h3>{missing.split(":")[1]}</h3>
+                                        <p>
+                                            {missing.startsWith("true:") ? "Cask" : "Formula"} ·{" "}
+                                            {t(
+                                                tap?.trusted === false && !tap.official
+                                                    ? "tapRestricted"
+                                                    : "tapHidden",
+                                            )}
+                                        </p>
+                                    </>
+                                ) : (
+                                    !plan && <p>{t("choosePackage")}</p>
+                                )}
+                            </>
+                        )}
+                        {page === "services" && service && (
+                            <>
+                                <h2>
+                                    <Server />
+                                    {service.name}
+                                </h2>
+                                <p>{formula?.description}</p>
+                                <dl>
+                                    <dt>{t("stateLabel")}</dt>
+                                    <dd>{t(statuses[service.status] ?? "unknown")}</dd>
+                                    {service.user && (
+                                        <>
+                                            <dt>{t("serviceUser")}</dt>
+                                            <dd>{service.user}</dd>
+                                        </>
+                                    )}
+                                    {formula && (
+                                        <>
+                                            <dt>{t("version")}</dt>
+                                            <dd>{formula.current}</dd>
+                                            <dt>{t("taps")}</dt>
+                                            <dd>{formula.tap}</dd>
+                                        </>
+                                    )}
+                                    {service.exit_code !== undefined &&
+                                        service.exit_code !== null && (
+                                            <>
+                                                <dt>{t("exitCode")}</dt>
+                                                <dd>{service.exit_code}</dd>
+                                            </>
+                                        )}
+                                </dl>
+                                {service.file && (
+                                    <div className="location">
+                                        <h3>
+                                            <FolderOpen />
+                                            {t("location")}
+                                        </h3>
+                                        <code>{service.file}</code>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                        {page === "adopt" && (
+                            <>
+                                <h2>
+                                    <Eye />
+                                    {selectedAdopt?.p.name ?? t("adopt")}
+                                </h2>
+                                {selectedAdopt && (
+                                    <>
+                                        <p>{selectedAdopt.p.description}</p>
+                                        <code>{selectedAdopt.path}</code>
+                                    </>
+                                )}
+                            </>
+                        )}
+                        {page === "history" && entry && (
+                            <>
+                                <h2>
+                                    <History />
+                                    {t("history")}
+                                </h2>
+                                <pre>{entry.command}</pre>
+                                <dl>
+                                    <dt>{t("stateLabel")}</dt>
+                                    <dd>{t(entry.state)}</dd>
+                                    <dt>{t("operationTime")}</dt>
+                                    <dd>
+                                        {new Date(entry.time).toLocaleString(
+                                            ["en", "ru", "uk"][lang],
+                                        )}
+                                    </dd>
+                                </dl>
+                            </>
+                        )}
+                        {["bundle", "clean", "diagnostics"].includes(page) && (
+                            <>
+                                <h2>
+                                    <FileText />
+                                    {t("resultTitle")}
+                                </h2>
+                                {!plan && !output && !error && <p>{t("chooseTool")}</p>}
+                            </>
+                        )}
+                        {feedback}
+                        {hint && <p className="tool-hint">{t(hint)}</p>}
+                    </div>
+                </Side>
+            )}
+        </>
+    );
+}

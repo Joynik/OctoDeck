@@ -1,0 +1,31 @@
+{
+    "$schema": "https://schema.tauri.app/config/2",
+    "productName": "ToolAtlas",
+    "identifier": "com.kira.toolatlas",
+    "build": {
+        "beforeDevCommand": "mise run frontend:dev",
+        "beforeBuildCommand": "mise run frontend:build",
+        "devUrl": "http://localhost:5173",
+        "frontendDist": "../dist"
+    },
+    "app": {
+        "windows": [
+            {
+                "title": "ToolAtlas",
+                "width": 1240,
+                "height": 800,
+                "minWidth": 990,
+                "minHeight": 610
+            }
+        ],
+        "security": {
+            "csp": "default-src 'self'; img-src 'self' data: https://raw.githubusercontent.com/alielsokary/CaskFlow/icons/; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+        }
+    },
+    "bundle": {
+        "active": true,
+        "targets": ["app"],
+        "icon": ["icons/icon.icns"],
+        "macOS": { "minimumSystemVersion": "15.0" }
+    }
+}

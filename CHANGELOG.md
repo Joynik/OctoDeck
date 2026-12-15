@@ -1,0 +1,48 @@
+# Changelog
+
+## Unreleased
+
+### Fixed
+
+- Keep navigation icons matched to their sections when the menu order changes.
+
+### Changed
+
+- Use CaskFlow for Cask categories, additional AI tags, tap aliases, fallback icons and added dates.
+  Bundle category data for offline use and refresh the cache at launch when stale.
+- Switch between All, Formula and Cask above package lists and combine both Homebrew charts.
+- Show package details for expanded taps and offer trust previews in Homebrew notifications.
+- Move service details, adoption previews, release notes and tool results into the inspector.
+- Group the target version with its action, open package websites in the default browser and show
+  365-day install counts for recent Casks.
+- Store preferences, favorites, subscriptions and exclusions in `~/.config/toolatlas/settings.json`.
+  Import existing settings on first launch. Keep the operation log and inventory cache separate.
+- Move long versions above action buttons and show installation paths and dependencies in Overview.
+- Use an eye icon for adoption previews.
+- Separate Homebrew notifications into rows with icons for errors, warnings and information.
+- Use a compact three-pane Homebrew browser with resizable panels, package icons and version
+  changes.
+- Anchor package actions to the selected row or inspector and preserve removal confirmations.
+- Show service and tap actions as labeled icons.
+- Open appearance and language settings from the gear button. Switch views with the adjacent icon.
+- Keep Formula and Cask labels unchanged in all languages.
+
+### Added
+
+- Browse and search tap contents, filter installed packages and identify Cask download hosts.
+- Follow GitHub projects from the Release tab and read their release notes in Library → News.
+- Browse categories, Homebrew install charts, recent Casks and persistent favorites.
+- Inspect local signature, Gatekeeper and quarantine status on demand.
+- Customize typography, density and hover motion. Read Homebrew warnings from the bell.
+- Manage taps and user services, inspect Homebrew diagnostics and update repository metadata.
+- Preview cleanup, import Brewfile entries and adopt matching applications with confirmation.
+- Export a Brewfile without overwriting existing files.
+- Filter packages by source, category and status. Exclude packages locally and retry failed updates.
+- Show local application icons, optional screenshots, command progress and recent operation history.
+- Inspect package dependencies and pin or unpin installed formulae and casks.
+- Confirm reinstallation or preview and confirm removal without automatic dependency removal.
+- Select multiple Homebrew updates and review the result for each package.
+- Browse installed Homebrew formulae and casks, check available updates and search the catalog.
+- Install or update an individual package from its details panel.
+- Choose a table or cards, six accent colors and system, light or dark appearance.
+- Switch between English, Russian and Ukrainian.

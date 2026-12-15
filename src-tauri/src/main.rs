@@ -1,0 +1,41 @@
+#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+compile_error!("ToolAtlas requires Apple Silicon.");
+
+mod brew;
+mod storage;
+
+fn main() -> tauri::Result<()> {
+    tauri::Builder::default()
+        .manage(brew::Store::default())
+        .on_window_event(|_, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && brew::journal::active()
+            {
+                api.prevent_close()
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            storage::preferences,
+            storage::persist,
+            storage::snapshot,
+            brew::load,
+            brew::tools::tool,
+            brew::catalog::applications,
+            brew::catalog::media,
+            brew::catalog::show_application,
+            brew::catalog::open_website,
+            brew::catalog::release_notes,
+            brew::catalog::local_info,
+            brew::catalog::app_icon,
+            brew::catalog::protection,
+            brew::catalog::discovery,
+            brew::provider::catalog_metadata,
+            brew::journal::activity,
+            brew::change,
+            brew::manage,
+            brew::upgrade_selected,
+            brew::details,
+            brew::bootstrap
+        ])
+        .run(tauri::generate_context!())
+}

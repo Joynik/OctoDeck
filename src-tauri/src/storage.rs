@@ -1,0 +1,140 @@
+use serde::Serialize;
+use serde_json::Value;
+use std::{
+    fs::{self, DirBuilder, OpenOptions},
+    io::{self, Write},
+    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+fn home() -> io::Result<PathBuf> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .ok_or_else(|| io::Error::other("HOME unavailable"))
+}
+
+pub(crate) fn root() -> io::Result<PathBuf> {
+    Ok(home()?.join(".config/toolatlas"))
+}
+
+pub(crate) fn legacy() -> io::Result<PathBuf> {
+    Ok(home()?.join("Library/Application Support/com.kira.toolatlas"))
+}
+
+fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+pub(crate) fn write(path: &Path, data: &impl Serialize) -> io::Result<()> {
+    static SERIAL: AtomicU64 = AtomicU64::new(0);
+    let dir = path
+        .parent()
+        .ok_or_else(|| io::Error::other("missing parent"))?;
+    DirBuilder::new().mode(0o700).recursive(true).create(dir)?;
+    let temp = dir.join(format!(
+        ".writing-{}-{}",
+        std::process::id(),
+        SERIAL.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&temp)?;
+    let result = (|| {
+        file.write_all(&serde_json::to_vec_pretty(data)?)?;
+        file.write_all(b"\n")?;
+        file.sync_all()?;
+        fs::rename(&temp, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(temp);
+    }
+    result
+}
+
+fn initialize(dir: &Path, previous: &Path, initial: Value) -> io::Result<Value> {
+    let path = dir.join("settings.json");
+    let settings = if let Some(data) = read(&path)? {
+        serde_json::from_slice(&data)?
+    } else {
+        if !initial.is_object() {
+            return Err(io::Error::other("Cannot migrate previous settings"));
+        }
+        write(&path, &initial)?;
+        initial
+    };
+    if let Err(e) = migrate_log(dir, previous) {
+        eprintln!("journal migration: {e}");
+    }
+    Ok(settings)
+}
+
+fn migrate_log(dir: &Path, previous: &Path) -> io::Result<()> {
+    let log = dir.join("logs/operations.json");
+    if !log.try_exists()?
+        && let Some(data) = read(&previous.join("operations.json"))?
+    {
+        let entries: Vec<crate::brew::journal::Entry> = serde_json::from_slice(&data)?;
+        write(&log, &entries)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) fn preferences(initial: Value) -> Result<Value, String> {
+    root()
+        .and_then(|dir| initialize(&dir, &legacy()?, initial))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub(crate) fn persist(settings: Value) -> Result<(), String> {
+    root()
+        .and_then(|dir| write(&dir.join("settings.json"), &settings))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub(crate) fn snapshot() -> Option<Value> {
+    let data = fs::read(root().ok()?.join("cache/inventory.json")).ok()?;
+    serde_json::from_slice(&data).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn migrate_once_and_respect_restored_files() {
+        let tmp = std::env::temp_dir().join(format!("atlas-settings-{}", std::process::id()));
+        fs::create_dir(&tmp).unwrap();
+        let dir = tmp.join("toolatlas");
+        let old = tmp.join("legacy");
+        let entries = json!([{"id":1,"time":23,"command":"brew info","state":"done"}]);
+        write(&old.join("operations.json"), &entries).unwrap();
+        let initial = json!({"favorites":["true:demo"],"following":["org/demo"]});
+        assert_eq!(initialize(&dir, &old, initial.clone()).unwrap(), initial);
+        let log = dir.join("logs/operations.json");
+        assert_eq!(
+            serde_json::from_slice::<Value>(&fs::read(&log).unwrap()).unwrap(),
+            entries
+        );
+        write(&log, &json!([])).unwrap();
+        let file = dir.join("settings.json");
+        let restored = json!({"theme":2});
+        write(&file, &restored).unwrap();
+        assert_eq!(initialize(&dir, &old, initial.clone()).unwrap(), restored);
+        assert_eq!(fs::read_to_string(log).unwrap().trim(), "[]");
+        fs::write(&file, "broken").unwrap();
+        assert!(initialize(&dir, &old, initial).is_err());
+        assert_eq!(fs::read_to_string(file).unwrap(), "broken");
+        fs::remove_dir_all(tmp).unwrap();
+    }
+}
