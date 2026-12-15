@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0 — 2026-12-15
+
 ### Fixed
 
 - Match the manager menu width and font to the trigger and open the list below it.
@@ -47,6 +49,7 @@
 
 ### Added
 
+- Find the installed version and the issue tracker in Settings → About ToolAtlas.
 - Show version-specific registry details, download trends and GitHub statistics for npm, npx, Bun,
   Cargo, uv tool and uvx. Share release subscriptions across managers.
 - Browse uvx cache entries, select a cached version and check manager folder access.
