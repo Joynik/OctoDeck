@@ -1,6 +1,7 @@
 pub(crate) mod access;
 mod npx;
 mod parse;
+pub(crate) mod registry;
 pub(crate) mod skill_info;
 mod uvx;
 use crate::{brew::journal, storage};

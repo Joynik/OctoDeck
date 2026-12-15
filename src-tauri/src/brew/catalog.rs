@@ -332,6 +332,12 @@ pub(crate) fn fetch(url: &str) -> Result<Value, String> {
         .args([
             "-q",
             "-fsS",
+            "-A",
+            concat!(
+                "ToolAtlas/",
+                env!("CARGO_PKG_VERSION"),
+                " (macOS package manager; com.kira.toolatlas)"
+            ),
             "--max-time",
             "15",
             "--max-filesize",
@@ -472,7 +478,7 @@ pub(crate) async fn release_notes(repository: String) -> Result<Vec<Release>, St
     .map_err(|e| e.to_string())?
 }
 
-fn website(value: &str) -> Result<tauri::Url, String> {
+pub(crate) fn website(value: &str) -> Result<tauri::Url, String> {
     let url = tauri::Url::parse(value).map_err(|_| "format")?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none()

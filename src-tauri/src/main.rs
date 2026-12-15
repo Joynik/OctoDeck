@@ -19,6 +19,8 @@ fn main() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             storage::preferences,
             global::inventory_global,
+            global::registry::registry_info,
+            global::registry::registry_stats,
             global::access::disk_access,
             global::access::disk_settings,
             global::global_action,

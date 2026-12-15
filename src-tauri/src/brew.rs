@@ -35,7 +35,7 @@ pub(crate) struct Package {
     dependencies: Vec<(String, bool)>,
 }
 
-fn github_repository(url: &tauri::Url) -> Option<String> {
+pub(crate) fn github_repository(url: &tauri::Url) -> Option<String> {
     if !matches!(
         url.host_str(),
         Some("github.com" | "www.github.com" | "codeload.github.com" | "api.github.com")
