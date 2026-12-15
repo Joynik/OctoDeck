@@ -8,6 +8,10 @@
 
 ### Changed
 
+- Show tool output in the inspector and use icon actions for Brewfile, cleanup and diagnostics.
+- Allow switching adoption previews without cancelling the previous selection.
+- Preview Cask cleanup rules and support uninstalling all installed Formula versions.
+- Add category icons, compact trust actions and separate 30, 90 and 365-day recent Cask filters.
 - Use CaskFlow for Cask categories, additional AI tags, tap aliases, fallback icons and added dates.
   Bundle category data for offline use and refresh the cache at launch when stale.
 - Switch between All, Formula and Cask above package lists and combine both Homebrew charts.
