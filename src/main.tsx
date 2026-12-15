@@ -60,13 +60,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { CatalogContext, categories, membership, useCatalogMetadata } from "@/catalog";
-import { ChangeLog } from "@/components/changes";
+import { About } from "@/components/about";
+import { Console, hasConsole, tools } from "@/components/console";
 import { DiskAccess } from "@/components/disk-access";
-import { GlobalPackages, type Manager, Managers, type View } from "@/components/global";
+import { type Manager, Managers, type View } from "@/components/managers";
 import { Artwork, RowIcon } from "@/components/media";
-import { News, ReleaseNotes } from "@/components/news";
 import { Notifications } from "@/components/notifications";
-import { Console, hasConsole, Operations, type Tap, tools } from "@/components/operations";
+import type { Tap } from "@/components/operations";
 import { Overview, Source } from "@/components/overview";
 import { PackageActions } from "@/components/package-actions";
 import { Protection } from "@/components/protection";
@@ -175,6 +175,19 @@ const categoryIcons = {
     other: Shapes,
 } satisfies Record<(typeof categories)[number], typeof Box>;
 const colors = ["graphite", "yellow", "blue", "violet", "green", "rose"] as const;
+const ChangeLog = React.lazy(async () => ({
+    default: (await import("./components/changes")).ChangeLog,
+}));
+const News = React.lazy(async () => ({ default: (await import("./components/news")).News }));
+const ReleaseNotes = React.lazy(async () => ({
+    default: (await import("./components/news")).ReleaseNotes,
+}));
+const GlobalPackages = React.lazy(async () => ({
+    default: (await import("./components/global")).GlobalPackages,
+}));
+const Operations = React.lazy(async () => ({
+    default: (await import("./components/operations")).Operations,
+}));
 const Versions = React.lazy(async () => ({
     default: (await import("@/components/versions")).Versions,
 }));
@@ -1330,6 +1343,7 @@ function App({
                                 />
                             </div>
                             <DiskAccess lang={lang} />
+                            <About lang={lang} />
                         </section>
                     </main>
                 )}
@@ -1402,384 +1416,397 @@ function App({
                         </footer>
                     </nav>
                     {(globalPage || !hasConsole(title)) && <Console busy={!!busy} lang={lang} />}
-                    {globalPage && view !== "history" && view !== "news" ? (
-                        <GlobalPackages
-                            key={manager + view}
-                            following={following}
-                            toggle={toggleFollow}
-                            manager={manager}
-                            view={view}
-                            lang={lang}
-                            side={side}
-                            reveal={revealSide}
-                            drag={drag}
-                            busy={!!busy}
-                            setBusy={setBusy}
-                        />
-                    ) : !globalPage && changes ? (
-                        <ChangeLog kind={kind} lang={lang} badge={badge}>
-                            {kindTabs}
-                        </ChangeLog>
-                    ) : (globalPage ? view === "news" : news) ? (
-                        <News
-                            lang={lang}
-                            following={following}
-                            toggle={toggleFollow}
-                            packages={packages}
-                            side={side}
-                            drag={drag}
-                            reveal={revealSide}
-                        />
-                    ) : operational ? (
-                        <Operations
-                            key={globalPage ? "shared-history" : title}
+                    <React.Suspense fallback={t("loading")}>
+                        {globalPage && view !== "history" && view !== "news" ? (
+                            <GlobalPackages
+                                key={manager + view}
+                                following={following}
+                                toggle={toggleFollow}
+                                manager={manager}
+                                view={view}
+                                lang={lang}
+                                side={side}
+                                reveal={revealSide}
+                                drag={drag}
+                                busy={!!busy}
+                                setBusy={setBusy}
+                            />
+                        ) : !globalPage && changes ? (
+                            <ChangeLog kind={kind} lang={lang} badge={badge}>
+                                {kindTabs}
+                            </ChangeLog>
+                        ) : (globalPage ? view === "news" : news) ? (
+                            <News
+                                lang={lang}
+                                following={following}
+                                toggle={toggleFollow}
+                                packages={packages}
+                                side={side}
+                                drag={drag}
+                                reveal={revealSide}
+                            />
+                        ) : operational ? (
+                            <Operations
+                                key={globalPage ? "shared-history" : title}
 
-                            side={side && (globalPage || !taps || !item)}
-                            drag={drag}
-                            reveal={revealSide}
-                            inspect={inspectTap}
-                            selected={selected}
-                            page={globalPage ? "history" : tools[tab - 3]}
-                            lang={lang}
-                            busy={!!busy}
-                            setBusy={setBusy}
-                            refresh={load}
-                            taps={tapRows}
-                            setTaps={setTapRows}
-                            applyTrust={applyTrust}
-                            packages={packages}
-                        />
-                    ) : (
-                        <>
-                            <section>
-                                <div className="bar">
-                                    <h1>
-                                        {t(title)}{" "}
-                                        {grouped && !!group && " / " + t(categories[group])}
-                                    </h1>
-                                    <small>{filtered.length}</small>
-                                    {tab === 10 && (
-                                        <fieldset
-                                            className="tabs package-kinds"
-                                            aria-label={t("favorites")}
-                                        >
-                                            <Button
-                                                variant="ghost"
-                                                value="list"
-                                                aria-pressed={!groupFavorites}
-                                                onClick={favoriteMode}
+                                side={side && (globalPage || !taps || !item)}
+                                drag={drag}
+                                reveal={revealSide}
+                                inspect={inspectTap}
+                                selected={selected}
+                                page={globalPage ? "history" : tools[tab - 3]}
+                                lang={lang}
+                                busy={!!busy}
+                                setBusy={setBusy}
+                                refresh={load}
+                                taps={tapRows}
+                                setTaps={setTapRows}
+                                applyTrust={applyTrust}
+                                packages={packages}
+                            />
+                        ) : (
+                            <>
+                                <section>
+                                    <div className="bar">
+                                        <h1>
+                                            {t(title)}{" "}
+                                            {grouped && !!group && " / " + t(categories[group])}
+                                        </h1>
+                                        <small>{filtered.length}</small>
+                                        {tab === 10 && (
+                                            <fieldset
+                                                className="tabs package-kinds"
+                                                aria-label={t("favorites")}
                                             >
-                                                <List />
-                                                {t("allFavorites")}
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                value="categories"
-                                                aria-pressed={groupFavorites}
-                                                onClick={favoriteMode}
-                                            >
-                                                {groupFavorites && group ? (
-                                                    <ArrowLeft />
-                                                ) : (
-                                                    <LayoutGrid />
-                                                )}
-                                                {t("byCategory")}
-                                            </Button>
-                                        </fieldset>
-                                    )}
-                                    {(tab === 12 || tab === 13) && (
-                                        <Choice
-                                            label={t("period")}
-                                            value={tab === 13 ? recentPeriod : period}
-                                            change={changePeriod}
-                                            options={periods}
-                                        />
-                                    )}
-                                </div>
-                                <div className="bar">
-                                    <div className="search">
-                                        <Search />
-                                        <Input
-                                            type="search"
-                                            value={query}
-                                            aria-label={t("search")}
-                                            placeholder={t("search")}
-                                            onChange={search}
-                                        />
-                                    </div>
-                                    <Button
-                                        variant={filterOpen ? "secondary" : "outline"}
-                                        onClick={toggleFilters}
-                                    >
-                                        <SlidersHorizontal />
-                                        {t("filters")}
-                                        {currentSource || group || status || hideInstalled
-                                            ? " •"
-                                            : ""}
-                                    </Button>
-                                    <Button
-                                        size="icon"
-                                        variant={sort ? "secondary" : "ghost"}
-                                        title={sort === 2 ? "Z → A" : sort ? "A → Z" : t("name")}
-                                        onClick={toggleSort}
-                                    >
-                                        <ArrowUpDown />
-                                    </Button>
-                                </div>
-                                {filterOpen && (
-                                    <div className="batch filters">
-                                        <Choice
-                                            label={t("source")}
-                                            options={filterChoices.sources}
-                                            value={sources.indexOf(currentSource)}
-                                            change={changeSource}
-                                        />
-                                        <Choice
-                                            label={t("category")}
-                                            options={filterChoices.categories}
-                                            value={group}
-                                            change={changeGroup}
-                                        />
-                                        <Choice
-                                            label={t("filters")}
-                                            options={filterChoices.status}
-                                            value={status}
-                                            change={changeStatus}
-                                        />
-                                    </div>
-                                )}
-                                {browsing && filterOpen && (
-                                    <label className="flex items-center gap-2 mb-3">
-                                        <Checkbox
-                                            checked={hideInstalled}
-                                            onCheckedChange={toggleInstalled}
-                                        />
-                                        {t("hideInstalled")}
-                                    </label>
-                                )}
-                                {tab === 1 && (
-                                    <>
-                                        {!!updates.length && (
-                                            <div className="batch">
                                                 <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    disabled={blocked || !eligible.length}
-                                                    onClick={chooseAll}
+                                                    variant="ghost"
+                                                    value="list"
+                                                    aria-pressed={!groupFavorites}
+                                                    onClick={favoriteMode}
                                                 >
-                                                    {t("pickAll")} · {eligible.length}
+                                                    <List />
+                                                    {t("allFavorites")}
                                                 </Button>
-                                                {!!chosen.length && (
-                                                    <>
-                                                        <Button
-                                                            size="sm"
-                                                            variant="ghost"
-                                                            disabled={!!busy}
-                                                            onClick={clearPicked}
-                                                        >
-                                                            {t("clear")}
-                                                        </Button>
-                                                        <Button
-                                                            size="sm"
-                                                            disabled={blocked}
-                                                            onClick={upgradeSelected}
-                                                        >
-                                                            {t("upgradeSelected")} · {chosen.length}
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </div>
+                                                <Button
+                                                    variant="ghost"
+                                                    value="categories"
+                                                    aria-pressed={groupFavorites}
+                                                    onClick={favoriteMode}
+                                                >
+                                                    {groupFavorites && group ? (
+                                                        <ArrowLeft />
+                                                    ) : (
+                                                        <LayoutGrid />
+                                                    )}
+                                                    {t("byCategory")}
+                                                </Button>
+                                            </fieldset>
                                         )}
-                                        {!!chosen.length && (
-                                            <details>
-                                                <summary>
-                                                    {t("selected")} · {chosen.length} ·{" "}
-                                                    {t("hiddenCount")} · {hiddenCount}
-                                                </summary>
-                                                {chosen.map((p) => (
-                                                    <div key={key(p)}>
-                                                        <code>
-                                                            brew upgrade --
-                                                            {p.cask ? "cask" : "formula"} {p.id}
-                                                        </code>
-                                                        {p.id} · {t(p.cask ? "cask" : "formula")} ·{" "}
-                                                        {p.current} → {p.latest}
-                                                    </div>
-                                                ))}
-                                            </details>
+                                        {(tab === 12 || tab === 13) && (
+                                            <Choice
+                                                label={t("period")}
+                                                value={tab === 13 ? recentPeriod : period}
+                                                change={changePeriod}
+                                                options={periods}
+                                            />
                                         )}
-                                        {outcomes.some((o) => o[2] === null) && (
-                                            <details>
-                                                <summary>
-                                                    {t("success")} ·{" "}
-                                                    {outcomes.filter((o) => o[2] === null).length}
-                                                </summary>
-                                                {outcomes
-                                                    .filter((o) => o[2] === null)
-                                                    .map(([id, cask]) => (
-                                                        <div key={String(cask) + id}>
-                                                            {id} · {t(cask ? "cask" : "formula")} ·{" "}
-                                                            {t("success")}
+                                    </div>
+                                    <div className="bar">
+                                        <div className="search">
+                                            <Search />
+                                            <Input
+                                                type="search"
+                                                value={query}
+                                                aria-label={t("search")}
+                                                placeholder={t("search")}
+                                                onChange={search}
+                                            />
+                                        </div>
+                                        <Button
+                                            variant={filterOpen ? "secondary" : "outline"}
+                                            onClick={toggleFilters}
+                                        >
+                                            <SlidersHorizontal />
+                                            {t("filters")}
+                                            {currentSource || group || status || hideInstalled
+                                                ? " •"
+                                                : ""}
+                                        </Button>
+                                        <Button
+                                            size="icon"
+                                            variant={sort ? "secondary" : "ghost"}
+                                            title={
+                                                sort === 2 ? "Z → A" : sort ? "A → Z" : t("name")
+                                            }
+                                            onClick={toggleSort}
+                                        >
+                                            <ArrowUpDown />
+                                        </Button>
+                                    </div>
+                                    {filterOpen && (
+                                        <div className="batch filters">
+                                            <Choice
+                                                label={t("source")}
+                                                options={filterChoices.sources}
+                                                value={sources.indexOf(currentSource)}
+                                                change={changeSource}
+                                            />
+                                            <Choice
+                                                label={t("category")}
+                                                options={filterChoices.categories}
+                                                value={group}
+                                                change={changeGroup}
+                                            />
+                                            <Choice
+                                                label={t("filters")}
+                                                options={filterChoices.status}
+                                                value={status}
+                                                change={changeStatus}
+                                            />
+                                        </div>
+                                    )}
+                                    {browsing && filterOpen && (
+                                        <label className="flex items-center gap-2 mb-3">
+                                            <Checkbox
+                                                checked={hideInstalled}
+                                                onCheckedChange={toggleInstalled}
+                                            />
+                                            {t("hideInstalled")}
+                                        </label>
+                                    )}
+                                    {tab === 1 && (
+                                        <>
+                                            {!!updates.length && (
+                                                <div className="batch">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={blocked || !eligible.length}
+                                                        onClick={chooseAll}
+                                                    >
+                                                        {t("pickAll")} · {eligible.length}
+                                                    </Button>
+                                                    {!!chosen.length && (
+                                                        <>
+                                                            <Button
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                disabled={!!busy}
+                                                                onClick={clearPicked}
+                                                            >
+                                                                {t("clear")}
+                                                            </Button>
+                                                            <Button
+                                                                size="sm"
+                                                                disabled={blocked}
+                                                                onClick={upgradeSelected}
+                                                            >
+                                                                {t("upgradeSelected")} ·{" "}
+                                                                {chosen.length}
+                                                            </Button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            )}
+                                            {!!chosen.length && (
+                                                <details>
+                                                    <summary>
+                                                        {t("selected")} · {chosen.length} ·{" "}
+                                                        {t("hiddenCount")} · {hiddenCount}
+                                                    </summary>
+                                                    {chosen.map((p) => (
+                                                        <div key={key(p)}>
+                                                            <code>
+                                                                brew upgrade --
+                                                                {p.cask ? "cask" : "formula"} {p.id}
+                                                            </code>
+                                                            {p.id} ·{" "}
+                                                            {t(p.cask ? "cask" : "formula")} ·{" "}
+                                                            {p.current} → {p.latest}
                                                         </div>
                                                     ))}
-                                            </details>
-                                        )}
-                                    </>
-                                )}
-                                {tab === 1 && outcomes.some((o) => o[2] !== null) && (
-                                    <Button
-                                        disabled={blocked}
-                                        variant="outline"
-                                        onClick={retryFailed}
-                                    >
-                                        {t("retryFailed")}
-                                    </Button>
-                                )}
-                                {tab !== 13 && kindTabs}
-                                {(busy || feedState === "loading") && (
-                                    <output className="pending">{t(busy || "loading")}</output>
-                                )}
-                                {error === "missing" && (
-                                    <div>
-                                        <h2>{t("missing")}</h2>
-                                        <p>{t("terminal")}</p>
-                                        <Button onClick={bootstrap}>{t("setup")}</Button>
-                                    </div>
-                                )}
-                                {!busy && !feedState && !error && !rows.length && (
-                                    <p>{t(tab === 1 && !updates.length ? "fresh" : "empty")}</p>
-                                )}
-                                <div className="scroll" key={index + ":" + tab + query + kind}>
-                                    {overview ? (
-                                        <div className="categories">
-                                            {categories.slice(1).map((k, i) => {
-                                                const Icon = categoryIcons[k];
-                                                if (!totals[i + 1] && (kind === 1 || tab === 10)) {
-                                                    return null;
-                                                }
-                                                return (
-                                                    <Button
-                                                        variant="outline"
-                                                        key={k}
-                                                        value={i + 1}
-                                                        onClick={chooseCategory}
-                                                    >
-                                                        <span className="category-symbol">
-                                                            <Icon />
-                                                        </span>
-                                                        <b>{t(k)}</b>
-                                                        <ChevronRight />
-                                                        <small>{totals[i + 1]}</small>
-                                                    </Button>
-                                                );
-                                            })}
+                                                </details>
+                                            )}
+                                            {outcomes.some((o) => o[2] === null) && (
+                                                <details>
+                                                    <summary>
+                                                        {t("success")} ·{" "}
+                                                        {
+                                                            outcomes.filter((o) => o[2] === null)
+                                                                .length
+                                                        }
+                                                    </summary>
+                                                    {outcomes
+                                                        .filter((o) => o[2] === null)
+                                                        .map(([id, cask]) => (
+                                                            <div key={String(cask) + id}>
+                                                                {id} ·{" "}
+                                                                {t(cask ? "cask" : "formula")} ·{" "}
+                                                                {t("success")}
+                                                            </div>
+                                                        ))}
+                                                </details>
+                                            )}
+                                        </>
+                                    )}
+                                    {tab === 1 && outcomes.some((o) => o[2] !== null) && (
+                                        <Button
+                                            disabled={blocked}
+                                            variant="outline"
+                                            onClick={retryFailed}
+                                        >
+                                            {t("retryFailed")}
+                                        </Button>
+                                    )}
+                                    {tab !== 13 && kindTabs}
+                                    {(busy || feedState === "loading") && (
+                                        <output className="pending">{t(busy || "loading")}</output>
+                                    )}
+                                    {error === "missing" && (
+                                        <div>
+                                            <h2>{t("missing")}</h2>
+                                            <p>{t("terminal")}</p>
+                                            <Button onClick={bootstrap}>{t("setup")}</Button>
                                         </div>
-                                    ) : (
-                                        rows.length > 0 &&
-                                        (layout === 0 ? (
-                                            <Table className="inventory">
-                                                <TableHeader>
-                                                    <TableRow>
-                                                        <TableHead>{t("name")}</TableHead>
-                                                        <TableHead>
-                                                            {t(
-                                                                tab === 12
-                                                                    ? "installs"
-                                                                    : tab === 13
-                                                                      ? "added"
-                                                                      : "version",
-                                                            )}
-                                                            {tab === 13 && (
-                                                                <small className="block">
-                                                                    {t("installs") +
-                                                                        " · " +
-                                                                        windowDays +
-                                                                        " " +
-                                                                        t("days")}
-                                                                </small>
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead aria-label={t("actions")} />
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
+                                    )}
+                                    {!busy && !feedState && !error && !rows.length && (
+                                        <p>{t(tab === 1 && !updates.length ? "fresh" : "empty")}</p>
+                                    )}
+                                    <div className="scroll" key={index + ":" + tab + query + kind}>
+                                        {overview ? (
+                                            <div className="categories">
+                                                {categories.slice(1).map((k, i) => {
+                                                    const Icon = categoryIcons[k];
+                                                    if (
+                                                        !totals[i + 1] &&
+                                                        (kind === 1 || tab === 10)
+                                                    ) {
+                                                        return null;
+                                                    }
+                                                    return (
+                                                        <Button
+                                                            variant="outline"
+                                                            key={k}
+                                                            value={i + 1}
+                                                            onClick={chooseCategory}
+                                                        >
+                                                            <span className="category-symbol">
+                                                                <Icon />
+                                                            </span>
+                                                            <b>{t(k)}</b>
+                                                            <ChevronRight />
+                                                            <small>{totals[i + 1]}</small>
+                                                        </Button>
+                                                    );
+                                                })}
+                                            </div>
+                                        ) : (
+                                            rows.length > 0 &&
+                                            (layout === 0 ? (
+                                                <Table className="inventory">
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>{t("name")}</TableHead>
+                                                            <TableHead>
+                                                                {t(
+                                                                    tab === 12
+                                                                        ? "installs"
+                                                                        : tab === 13
+                                                                          ? "added"
+                                                                          : "version",
+                                                                )}
+                                                                {tab === 13 && (
+                                                                    <small className="block">
+                                                                        {t("installs") +
+                                                                            " · " +
+                                                                            windowDays +
+                                                                            " " +
+                                                                            t("days")}
+                                                                    </small>
+                                                                )}
+                                                            </TableHead>
+                                                            <TableHead aria-label={t("actions")} />
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {rows.map((p) => (
+                                                            <TableRow
+                                                                key={key(p)}
+                                                                data-state={
+                                                                    row === p && side
+                                                                        ? "selected"
+                                                                        : undefined
+                                                                }
+                                                                tabIndex={0}
+                                                                onKeyDown={handleKey}
+                                                                data-id={key(p)}
+                                                                onClick={chooseRow}
+                                                            >
+                                                                <TableCell>{summary(p)}</TableCell>
+                                                                <TableCell>{version(p)}</TableCell>
+                                                                <TableCell>{actions(p)}</TableCell>
+                                                            </TableRow>
+                                                        ))}
+                                                    </TableBody>
+                                                </Table>
+                                            ) : (
+                                                <div className="cards">
                                                     {rows.map((p) => (
-                                                        <TableRow
+                                                        <div
                                                             key={key(p)}
+                                                            className="card-entry"
+
                                                             data-state={
                                                                 row === p && side
                                                                     ? "selected"
                                                                     : undefined
                                                             }
-                                                            tabIndex={0}
-                                                            onKeyDown={handleKey}
-                                                            data-id={key(p)}
-                                                            onClick={chooseRow}
                                                         >
-                                                            <TableCell>{summary(p)}</TableCell>
-                                                            <TableCell>{version(p)}</TableCell>
-                                                            <TableCell>{actions(p)}</TableCell>
-                                                        </TableRow>
+                                                            <Button
+                                                                className="card-target"
+                                                                variant="ghost"
+                                                                aria-label={p.name}
+                                                                data-id={key(p)}
+                                                                onClick={chooseRow}
+                                                            />
+                                                            {summary(p)}
+                                                            {version(p)}
+                                                            {actions(p)}
+                                                        </div>
                                                     ))}
-                                                </TableBody>
-                                            </Table>
-                                        ) : (
-                                            <div className="cards">
-                                                {rows.map((p) => (
-                                                    <div
-                                                        key={key(p)}
-                                                        className="card-entry"
-
-                                                        data-state={
-                                                            row === p && side
-                                                                ? "selected"
-                                                                : undefined
-                                                        }
-                                                    >
-                                                        <Button
-                                                            className="card-target"
-                                                            variant="ghost"
-                                                            aria-label={p.name}
-                                                            data-id={key(p)}
-                                                            onClick={chooseRow}
-                                                        />
-                                                        {summary(p)}
-                                                        {version(p)}
-                                                        {actions(p)}
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        ))
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                    {!overview && last === 0 && !!lastCheck && (
+                                        <footer>
+                                            {t("lastCheck")} ·{" "}
+                                            {new Date(lastCheck).toLocaleTimeString()}
+                                        </footer>
                                     )}
-                                </div>
-                                {!overview && last === 0 && !!lastCheck && (
-                                    <footer>
-                                        {t("lastCheck")} ·{" "}
-                                        {new Date(lastCheck).toLocaleTimeString()}
-                                    </footer>
-                                )}
-                                {!overview && last > 0 && (
-                                    <footer>
-                                        <Button
-                                            variant="outline"
-                                            disabled={!index}
-                                            onClick={previous}
-                                        >
-                                            {t("prev")}
-                                        </Button>
-                                        {index + 1} / {last + 1} · {filtered.length}
-                                        <Button
-                                            variant="outline"
-                                            disabled={index === last}
-                                            onClick={next}
-                                        >
-                                            {t("next")}
-                                        </Button>
-                                    </footer>
-                                )}
-                            </section>
-                        </>
-                    )}
+                                    {!overview && last > 0 && (
+                                        <footer>
+                                            <Button
+                                                variant="outline"
+                                                disabled={!index}
+                                                onClick={previous}
+                                            >
+                                                {t("prev")}
+                                            </Button>
+                                            {index + 1} / {last + 1} · {filtered.length}
+                                            <Button
+                                                variant="outline"
+                                                disabled={index === last}
+                                                onClick={next}
+                                            >
+                                                {t("next")}
+                                            </Button>
+                                        </footer>
+                                    )}
+                                </section>
+                            </>
+                        )}
+                    </React.Suspense>
                     {!globalPage && side && (!operational || (taps && item)) && (
                         <Side drag={drag} label={t("details")}>
                             {item ? (
@@ -1984,14 +2011,16 @@ function App({
                                                 visit={visit}
                                             />
                                         ) : panelIndex === 3 && repository ? (
-                                            <ReleaseNotes
-                                                key={repository}
-                                                repository={repository}
-                                                lang={lang}
-                                                version={item.latest}
-                                                following={following}
-                                                toggle={toggleFollow}
-                                            />
+                                            <React.Suspense fallback={t("loading")}>
+                                                <ReleaseNotes
+                                                    key={repository}
+                                                    repository={repository}
+                                                    lang={lang}
+                                                    version={item.latest}
+                                                    following={following}
+                                                    toggle={toggleFollow}
+                                                />
+                                            </React.Suspense>
                                         ) : (
                                             <Protection key={lastCheck} id={item.id} lang={lang} />
                                         )}

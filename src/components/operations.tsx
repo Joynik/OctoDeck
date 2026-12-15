@@ -44,18 +44,10 @@ import { useIssue } from "@/issues";
 import type { Package } from "@/main";
 import { tapPackages } from "@/tap-packages";
 
+import { type Activity, hasConsole, type RecordEntry, type tools } from "./console";
 import { RowIcon } from "./media";
 import { Side, type SideProps } from "./side";
 
-export const tools = [
-    "taps",
-    "services",
-    "adopt",
-    "bundle",
-    "clean",
-    "diagnostics",
-    "history",
-] as const;
 type Page = (typeof tools)[number];
 type Key = keyof typeof labels;
 function isLabel(value: string): value is Key {
@@ -71,13 +63,6 @@ export type Tap = {
     casks: number;
 };
 type Service = { name: string; status: string; file?: string; user?: string; exit_code?: number };
-type RecordEntry = {
-    id: number;
-    time: number;
-    command: string;
-    state: "done" | "failed" | "running" | "interrupted";
-};
-type Activity = [RecordEntry[], string | null, string[], [number, number] | null];
 type Plan = { command: string; input: string; preview: string };
 type Props = SideProps & {
     inspect: (id: string) => void;
@@ -99,8 +84,6 @@ const request = (
     confirmed: string | null = null,
     trace: string | null = null,
 ) => invoke<string>("tool", { tool, input, confirmed, trace });
-export const hasConsole = (page: string) => ["bundle", "clean", "diagnostics"].includes(page);
-
 function ToolConsole({
     trace,
     running,
@@ -172,44 +155,6 @@ const commands: Record<string, string> = {
     config: "brew config",
     update: "brew update",
 };
-export function Console({ lang, busy }: { lang: number; busy: boolean }) {
-    const [activity, update] = useState<Activity>();
-    useEffect(() => {
-        if (!busy) {
-            return undefined;
-        }
-        let mounted = true;
-        const poll = () =>
-            invoke<Activity>("activity")
-                .then((data) => mounted && update(data))
-                .catch(() => false);
-        void poll();
-        const timer = setInterval(poll, 500);
-        return () => {
-            mounted = false;
-            clearInterval(timer);
-        };
-    }, [busy]);
-    if (!busy || !activity || (!activity[1] && !activity[3])) {
-        return null;
-    }
-    return (
-        <div className="console">
-            <output>
-                {activity[3] && (
-                    <b>
-                        {activity[3][0]} / {activity[3][1]} ·{" "}
-                    </b>
-                )}
-                {activity[1] ?? labels.loading[lang]}
-            </output>
-            <details>
-                <summary>{labels.console[lang]}</summary>
-                <pre>{activity[2].slice(-30).join("\n")}</pre>
-            </details>
-        </div>
-    );
-}
 function Action({
     command,
     input = "",

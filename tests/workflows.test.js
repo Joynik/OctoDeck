@@ -145,6 +145,11 @@ test("settings, exclusions, batch failure, tools and explicit cleanup confirmati
     );
     await click("Settings");
     expect(document.querySelector(".settings").textContent).toContain("Appearance");
+    expect(document.querySelector(".settings").textContent).toContain("About ToolAtlas");
+    await click("Report an issue");
+    expect(calls.findLast(([cmd]) => cmd === "open_website")[1].address).toBe(
+        "https://github.com/Joynik/ToolAtlas/issues/new",
+    );
     await click("Back");
     await click("Show cards");
     expect(document.querySelector(".cards")).toBeTruthy();
@@ -275,6 +280,9 @@ test("portable preferences preserve subscriptions and exclude the inventory", as
     const backup = {
         theme: 2,
         language: 1,
+        uvxPins: ["ruff=0.9.0"],
+        globalFavorites: ["npm:serve"],
+        customFutureOption: true,
         widths: [220, 345],
         favorites: ["true:example"],
         following: ["org/project"],

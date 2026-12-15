@@ -1,5 +1,9 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    aboutApp: ["About ToolAtlas", "О приложении", "Про програму"],
+    feedback: ["Report an issue", "Сообщить об ошибке", "Повідомити про помилку"],
+    missingTool: ["Tool not found", "Инструмент не найден", "Інструмент не знайдено"],
+
     registryLatest: ["Latest release", "Последняя версия", "Остання версія"],
     registryDate: ["Published", "Дата релиза", "Дата релізу"],
     registryVersions: ["Available versions", "Доступные версии", "Доступні версії"],
@@ -591,7 +595,7 @@ export const labels = {
     install: ["Install", "Установить", "Встановити"],
     upgrade: ["Update", "Обновить", "Оновити"],
     updating: ["Running Homebrew…", "Homebrew выполняет команду…", "Homebrew виконує команду…"],
-    loading: ["Reading Homebrew…", "Загрузка данных Homebrew…", "Завантаження даних Homebrew…"],
+    loading: ["Loading…", "Загрузка…", "Завантаження…"],
     empty: ["No matches", "Нет совпадений", "Немає збігів"],
     fresh: ["No updates available", "Обновлений нет", "Оновлень немає"],
     prev: ["Previous", "Назад", "Назад"],
