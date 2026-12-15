@@ -102,12 +102,20 @@ fn read(name: &str, args: &[&str]) -> Result<String, String> {
     };
     let out = collect(stdout)?;
     let err = collect(stderr)?;
-    if !status.success() && !(name == "npm" && status.code() == Some(1) && !out.is_empty()) {
+    let outdated = name == "npm"
+        && status.code() == Some(1)
+        && args.first() == Some(&"outdated")
+        && npm_updates(&out);
+    if !status.success() && !outdated {
         return Err(format!("{name} ({status}) {err} {out}"));
     }
     Ok(out)
 }
 
+fn npm_updates(text: &str) -> bool {
+    serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(text)
+        .is_ok_and(|rows| !rows.is_empty() && rows.values().all(|v| v["latest"].is_string()))
+}
 fn list(manager: Manager) -> Result<Vec<Item>, String> {
     if matches!(manager, Uv | Cargo) {
         access::directory(manager)?;
@@ -272,6 +280,23 @@ pub(crate) async fn global_action(
             return npx::action(&op, &id, confirmed.as_deref());
         }
         let display = plan(manager, &op, &id)?;
+        if manager == Skills && op == "install" {
+            let url = tauri::Url::parse(&id).map_err(|_| "skillLink")?;
+            let name = url
+                .path()
+                .trim_end_matches('/')
+                .rsplit('/')
+                .next()
+                .ok_or("invalid")?;
+            let dest = storage::home()
+                .map_err(|e| e.to_string())?
+                .join(".agents/skills")
+                .join(name);
+            match dest.symlink_metadata() {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                _ => return Err("skillExists".into()),
+            }
+        }
         let mut args = display.split_ascii_whitespace();
         let mut cmd = program(args.next().ok_or("invalid")?)?;
         cmd.args(args);
@@ -338,6 +363,12 @@ pub(crate) async fn search_global(manager: Manager, query: String) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn npm_nonzero_only_accepts_update_reports() {
+        assert!(npm_updates(r#"{"x":{"latest":"1.2.3"}}"#));
+        assert!(!npm_updates(r#"{"error":{"code":"E404"}}"#));
+        assert!(!npm_updates("{}"));
+    }
     #[test]
     fn skills_are_global_and_scoped() {
         let link = "https://www.skills.sh/flowkit-labs/skills/reddit-automation";

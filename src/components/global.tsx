@@ -63,6 +63,10 @@ const views = {
     history: History,
 };
 export type View = keyof typeof views;
+function isView(v: string): v is View {
+    return Object.hasOwn(views, v);
+}
+const viewNames = Object.keys(views).filter(isView);
 type Locale = { lang: number };
 type Nav = Locale & {
     manager: Manager;
@@ -74,7 +78,12 @@ type Nav = Locale & {
 export function Managers({ lang, manager, view, busy, choose, go }: Nav) {
     const Icon = managers[manager][1];
     const visit = useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => go(e.currentTarget.value as View),
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            const v = e.currentTarget.value;
+            if (isView(v)) {
+                go(v);
+            }
+        },
         [go],
     );
     return (
@@ -108,7 +117,7 @@ export function Managers({ lang, manager, view, busy, choose, go }: Nav) {
             {manager !== "brew" && (
                 <div className="group-nav">
                     <small>{labels.globalScope[lang]}</small>
-                    {(Object.keys(views) as View[]).map((v) => {
+                    {viewNames.map((v) => {
                         const SymbolIcon = views[v];
                         const name =
                             labels[
@@ -235,7 +244,7 @@ function bookmarked(m: Manager, stars: string[], items: Entry[]): Entry[] {
             );
         });
 }
-type RunAction = (op: Operation | "open" | "details", id: string, focus: string) => void;
+type RunAction = (op: Operation | "open" | "details", id: string, focus: string) => Promise<void>;
 function PackageControls({
     entry,
     focus,
@@ -261,8 +270,18 @@ function PackageControls({
     const store = manager === "mas";
     const act = useCallback(
         (e: React.MouseEvent<HTMLElement>) => {
-            const op = e.currentTarget.dataset.op as Parameters<RunAction>[0];
-            run(op, id, focus);
+            const op = e.currentTarget.dataset.op;
+            if (
+                op === "details" ||
+                op === "open" ||
+                op === "install" ||
+                op === "upgrade" ||
+                op === "remove" ||
+                op === "pin" ||
+                op === "unpin"
+            ) {
+                void run(op, id, focus);
+            }
         },
         [run, id, focus],
     );
@@ -417,6 +436,7 @@ export function GlobalPackages({
     const updates = view === "updates";
     const shouldCheck = !skills && (updates || view === "installed" || view === "favorites");
     const generation = React.useRef(0);
+    const selection = React.useRef(0);
     const Icon = managers[manager][1];
     const load = useCallback(
         async (check: boolean) => {
@@ -443,8 +463,10 @@ export function GlobalPackages({
                     }
                     receive(fresh);
                     fail(fresh.notice);
+                    setChecked(!fresh.notice);
+                } else {
+                    setChecked(check && !first.notice);
                 }
-                setChecked(check && !first.notice);
             } catch (err) {
                 if (ticket === generation.current) {
                     fail(String(err));
@@ -545,8 +567,9 @@ export function GlobalPackages({
     const choose = useCallback(
         (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
             if (
-                !e.currentTarget.contains(e.target as Node) ||
-                (e.target as Element).closest(".row-actions")
+                !(e.target instanceof Element) ||
+                !e.currentTarget.contains(e.target) ||
+                e.target.closest(".row-actions")
             ) {
                 return;
             }
@@ -556,6 +579,7 @@ export function GlobalPackages({
                 }
                 e.preventDefault();
             }
+            selection.current++;
             select(e.currentTarget.dataset.id ?? "");
             preview(undefined);
             report("");
@@ -582,6 +606,7 @@ export function GlobalPackages({
                 }).catch((err) => fail(String(err)));
                 return;
             }
+            const selected = ++selection.current;
             select(rowId);
             preview(undefined);
             report("");
@@ -607,22 +632,20 @@ export function GlobalPackages({
                     id,
                     confirmed: null,
                 });
-                preview({ op, id, command });
+                if (selected === selection.current) {
+                    preview({ op, id, command });
+                }
             } catch (err) {
-                fail(String(err));
+                if (selected === selection.current) {
+                    fail(String(err));
+                }
             } finally {
                 wait(false);
             }
         },
         [manager, reveal, uvx, data, pinVersion],
     );
-    const begin = useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => {
-            const op = e.currentTarget.value as Operation;
-            run(op, op === "check" ? "" : query.trim(), "");
-        },
-        [run, query],
-    );
+    const begin = useCallback(() => void run("check", "", ""), [run]);
     const confirm = useCallback(async () => {
         if (!plan) {
             return;
@@ -667,13 +690,15 @@ export function GlobalPackages({
             ? t("uncheckedPackages") + " · " + missed.length + "\n" + missed.join("\n")
             : error === "diskDenied"
               ? t("diskDenied")
-              : error === "skillLink"
-                ? t("skillLink")
-                : error === "invalid"
-                  ? t("exactPackage")
-                  : error === "stale"
-                    ? t("stale")
-                    : error,
+              : error === "skillExists"
+                ? t("skillExists")
+                : error === "skillLink"
+                  ? t("skillLink")
+                  : error === "invalid"
+                    ? t("exactPackage")
+                    : error === "stale"
+                      ? t("stale")
+                      : error,
     );
     const disabled = pending || busy;
     const hint = manager === "uv" || uvx ? "exactPackage" : skills ? "searchSkills" : "search";
@@ -917,13 +942,7 @@ export function GlobalPackages({
                                             )}
                                             {item.latest && !(skills && browse) && (
                                                 <>
-                                                    <dt>
-                                                        {t(
-                                                            skills && browse
-                                                                ? "installs"
-                                                                : "latest",
-                                                        )}
-                                                    </dt>
+                                                    <dt>{t("latest")}</dt>
                                                     <dd>{item.latest}</dd>
                                                 </>
                                             )}

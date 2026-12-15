@@ -27,7 +27,11 @@ fn tools(site: &Path) -> Result<Vec<Item>, String> {
     let mut dependencies = HashSet::new();
     let mut candidates = Vec::new();
     for dir in directories(site)? {
-        if dir.extension().is_none_or(|v| v != "dist-info") {
+        if dir.is_symlink()
+            || dir.join("METADATA").is_symlink()
+            || dir.join("entry_points.txt").is_symlink()
+            || dir.extension().is_none_or(|v| v != "dist-info")
+        {
             continue;
         }
         let Ok(meta) = fs::read_to_string(dir.join("METADATA")) else {

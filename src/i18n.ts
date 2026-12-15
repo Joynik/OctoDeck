@@ -343,6 +343,11 @@ export const labels = {
         "Укажите полный путь к приложению из /Applications или ~/Applications и идентификатор Cask.",
         "Вкажіть повний шлях до програми з /Applications або ~/Applications та ідентифікатор Cask.",
     ],
+    skillExists: [
+        "This skill directory already exists",
+        "Папка скилла уже существует",
+        "Папка скіла вже існує",
+    ],
     stale: [
         "The package or plan changed. Refresh and review the action again.",
         "Пакет или план изменился. Обновите список и проверьте действие ещё раз.",

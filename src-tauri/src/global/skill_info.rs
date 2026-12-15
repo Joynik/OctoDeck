@@ -62,7 +62,7 @@ fn parse(html: &str, path: &str) -> Result<Value, String> {
         .take(12)
         .collect();
     Ok(
-        json!({"description":schema["description"],"installs":schema["interactionStatistic"]["userInteractionCount"],"stars":field("<span>GitHub Stars</span>"),"firstSeen":field("<span>First Seen</span>"),"weekly":weekly,"audits":audits}),
+        json!({"description":schema["description"].as_str(),"installs":schema["interactionStatistic"]["userInteractionCount"].as_u64(),"stars":field("<span>GitHub Stars</span>"),"firstSeen":field("<span>First Seen</span>"),"weekly":weekly,"audits":audits}),
     )
 }
 fn fetch(id: &str) -> Result<Value, String> {
@@ -100,6 +100,8 @@ mod tests {
         let html = r#"<script type="application/ld+json">{"@type":"SoftwareApplication","url":"https://skills.sh/a/b/c","description":"summary"}</script><article>private body</article><span>Installs</span><span>GitHub Stars</span><div>54</div></div><span>First Seen</span><div>Sep 1, 2025</div></div><a href="/a/b/c/security/test"><span>Test</span><span>Warn</span></a>"#;
         let v = parse(html, "/a/b/c").unwrap();
         assert_eq!(v["stars"], "54");
+        let malformed = html.replace(r#""summary""#, "{}");
+        assert!(parse(&malformed, "/a/b/c").unwrap()["description"].is_null());
         assert_eq!(v["audits"][0]["status"], "Warn");
         assert!(!v.to_string().contains("private body"));
         assert!(parse(html, "/other/repo/c").is_err());

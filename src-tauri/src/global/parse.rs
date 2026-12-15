@@ -194,6 +194,10 @@ fn skill_records(base: &Path, lock: &Path) -> Result<Vec<Item>, String> {
         if name.contains('/') || matches!(name.as_str(), "." | "..") {
             continue;
         }
+        let directory = base.join("skills").join(name);
+        if directory.is_symlink() || !directory.join("SKILL.md").is_file() {
+            continue;
+        }
         let mut p = row(
             Skills,
             name,
@@ -378,7 +382,9 @@ mod tests {
         let base = root.join(".agents");
         fs::create_dir_all(base.join("skills/local")).unwrap();
         fs::write(base.join("skills/local/SKILL.md"), "demo").unwrap();
-        fs::write(base.join(".skill-lock.json"),r#"{"skills":{"reddit-automation":{"source":"flowkit-labs/skills","updatedAt":"2026-10-14T00:00:00Z"}}}"#).unwrap();
+        fs::create_dir_all(base.join("skills/reddit-automation")).unwrap();
+        fs::write(base.join("skills/reddit-automation/SKILL.md"), "demo").unwrap();
+        fs::write(base.join(".skill-lock.json"),r#"{"skills":{"ghost":{},"reddit-automation":{"source":"flowkit-labs/skills","updatedAt":"2026-10-14T00:00:00Z"}}}"#).unwrap();
         fs::create_dir_all(root.join(".codex/skills")).unwrap();
         std::os::unix::fs::symlink(base.join("skills/local"), root.join(".codex/skills/local"))
             .unwrap();
