@@ -7,6 +7,7 @@ import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
 import { Button } from "./ui/button";
+import { WeeklyBars } from "./weekly-bars";
 
 type Info = {
     description?: string;
@@ -99,16 +100,7 @@ export function SkillInfo({ id, lang }: { id: string; lang: number }) {
                     {!!info.weekly.length && (
                         <>
                             <small>{t("weekly")}</small>
-                            <div className="flex h-12 items-end gap-1 my-2">
-                                {info.weekly.map((value, index) => (
-                                    <span
-                                        key={String(index) + ":" + value}
-                                        className="flex-1 rounded-sm bg-primary/60"
-                                        title={value.toLocaleString(locale)}
-                                        style={barHeight(value, info.weekly)}
-                                    />
-                                ))}
-                            </div>
+                            <WeeklyBars weekly={info.weekly} locale={locale} />
                         </>
                     )}
                     {!!info.audits.length && (
@@ -151,8 +143,4 @@ export function SkillInfo({ id, lang }: { id: string; lang: number }) {
             )}
         </>
     );
-}
-
-function barHeight(value: number, weekly: number[]) {
-    return { height: Math.max(2, (100 * value) / Math.max(1, ...weekly)) + "%" };
 }

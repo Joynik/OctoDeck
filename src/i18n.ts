@@ -1,5 +1,18 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    registryLatest: ["Latest release", "Последняя версия", "Остання версія"],
+    registryDate: ["Published", "Дата релиза", "Дата релізу"],
+    registryVersions: ["Available versions", "Доступные версии", "Доступні версії"],
+    registryLicense: ["License", "Лицензия", "Ліцензія"],
+    registryAuthor: ["Author", "Автор", "Автор"],
+    registryDocs: ["Documentation", "Документация", "Документація"],
+    registryBytes: ["Unpacked size", "После распаковки", "Після розпакування"],
+    archiveBytes: ["Archive", "Архив", "Архів"],
+    downloadWeek: ["Downloads · 7 days", "Скачивания · 7 дней", "Завантаження · 7 днів"],
+    downloadMonth: ["Downloads · 30 days", "Скачивания · 30 дней", "Завантаження · 30 днів"],
+    weeklyDownloads: ["Weekly downloads", "Скачивания по неделям", "Завантаження за тижнями"],
+    openIssues: ["Open issues + PRs", "Открытые Issues и PR", "Відкриті Issues і PR"],
+
     diskAccess: ["Disk access", "Доступ к диску", "Доступ до диска"],
     diskAuto: [
         "Automatic folder checks",
@@ -170,9 +183,9 @@ export const labels = {
     ],
     targetVersion: ["Version to install", "Версия для установки", "Версія для встановлення"],
     otherRelease: [
-        "No notes for the Homebrew version. Showing the latest documented release.",
-        "Для версии Homebrew нет описания. Показан последний релиз с описанием.",
-        "Для версії Homebrew немає опису. Показано останній реліз з описом.",
+        "No notes for this version. Showing the latest documented release.",
+        "Для этой версии нет описания. Показан последний релиз с описанием.",
+        "Для цієї версії немає опису. Показано останній реліз з описом.",
     ],
 
     warning: ["Warning", "Предупреждение", "Попередження"],

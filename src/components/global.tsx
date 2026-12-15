@@ -9,6 +9,7 @@ import {
     ExternalLink,
     History,
     Info,
+    Newspaper,
     Package,
     PackagePlus,
     Pin,
@@ -28,6 +29,7 @@ import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 import { save, saved } from "@/preferences";
 
+import { RegistryInfo } from "./registry-info";
 import { Side, type SideProps } from "./side";
 import { SkillInfo } from "./skill-info";
 import { Button } from "./ui/button";
@@ -60,6 +62,7 @@ const views = {
     updates: CircleArrowUp,
     catalog: PackagePlus,
     favorites: Star,
+    news: Newspaper,
     history: History,
 };
 export type View = keyof typeof views;
@@ -406,9 +409,13 @@ export function GlobalPackages({
     reveal,
     busy,
     setBusy,
+    following,
+    toggle,
 }: Locale &
     SideProps & {
         manager: Manager;
+        following: string[];
+        toggle: (repository: string) => void;
         view: View;
         busy: boolean;
         setBusy: (v: "updating" | null) => void;
@@ -563,6 +570,24 @@ export function GlobalPackages({
     const resolve = (p: Entry) =>
         browse ? (inventory.find((v) => keyFor(manager, v) === keyFor(manager, p)) ?? p) : p;
     const item = raw && resolve(raw);
+    const registry =
+        manager === "cargo"
+            ? "cargo"
+            : manager === "uv" || uvx
+              ? "uv"
+              : npx || manager === "npm" || manager === "bun"
+                ? "npm"
+                : null;
+    const publicItem =
+        item &&
+        (!item.current ||
+            (manager === "uv"
+                ? !item.origin || item.origin.startsWith("==")
+                : uvx
+                  ? item.managed
+                  : manager === "cargo" || manager === "npm"
+                    ? item.upgradable || !item.managed
+                    : true));
     const skillId = skills && item ? identity(manager, item) : "";
     const choose = useCallback(
         (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
@@ -947,7 +972,22 @@ export function GlobalPackages({
                                                 </>
                                             )}
                                         </dl>
-                                        <p>{item.detail}</p>
+                                        {(item.current || !registry) && <p>{item.detail}</p>}
+                                        {registry && publicItem && (
+                                            <RegistryInfo
+                                                key={JSON.stringify([
+                                                    registry,
+                                                    item.name,
+                                                    item.current,
+                                                ])}
+                                                manager={registry}
+                                                name={item.name}
+                                                version={item.current}
+                                                lang={lang}
+                                                following={following}
+                                                toggle={toggle}
+                                            />
+                                        )}
                                         {skillId.startsWith("https://skills.sh/") && (
                                             <SkillInfo key={skillId} id={skillId} lang={lang} />
                                         )}

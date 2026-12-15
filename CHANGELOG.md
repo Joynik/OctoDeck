@@ -47,6 +47,8 @@
 
 ### Added
 
+- Show version-specific registry details, download trends and GitHub statistics for npm, npx, Bun,
+  Cargo, uv tool and uvx. Share release subscriptions across managers.
 - Browse uvx cache entries, select a cached version and check manager folder access.
 - Show skills.sh metadata and audit links. Install globally into the universal skills directory.
 - Access package actions from each global manager row and inspect uv installation sources.

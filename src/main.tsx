@@ -1402,9 +1402,11 @@ function App({
                         </footer>
                     </nav>
                     {(globalPage || !hasConsole(title)) && <Console busy={!!busy} lang={lang} />}
-                    {globalPage && view !== "history" ? (
+                    {globalPage && view !== "history" && view !== "news" ? (
                         <GlobalPackages
                             key={manager + view}
+                            following={following}
+                            toggle={toggleFollow}
                             manager={manager}
                             view={view}
                             lang={lang}
@@ -1418,7 +1420,7 @@ function App({
                         <ChangeLog kind={kind} lang={lang} badge={badge}>
                             {kindTabs}
                         </ChangeLog>
-                    ) : !globalPage && news ? (
+                    ) : (globalPage ? view === "news" : news) ? (
                         <News
                             lang={lang}
                             following={following}

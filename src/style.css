@@ -1671,3 +1671,21 @@ nav .manager svg:last-child {
     font-weight: 500;
     white-space: nowrap;
 }
+
+.registry-info dl {
+    gap: 7px;
+    padding: 12px 0;
+    margin-bottom: 10px;
+}
+.registry-info details {
+    border-bottom: 1px solid var(--line);
+}
+.registry-info summary {
+    cursor: pointer;
+    padding: 10px 0;
+    font-weight: 550;
+}
+.registry-info pre {
+    max-height: 15rem;
+    overflow: auto;
+}
