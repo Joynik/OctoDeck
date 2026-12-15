@@ -34,6 +34,9 @@ fn main() -> tauri::Result<()> {
             brew::journal::tool_output,
             brew::change,
             brew::manage,
+            brew::versions::version_options,
+            brew::versions::version_history,
+            brew::versions::apply_version,
             brew::upgrade_selected,
             brew::details,
             brew::bootstrap
