@@ -246,60 +246,114 @@ fn tap_packages(taps: &[Value], cask: bool) -> Vec<String> {
     ids
 }
 
+fn catalog_package(id: &str, cask: bool) -> Package {
+    Package {
+        tap: id
+            .rsplit_once('/')
+            .map(|(t, _)| t)
+            .unwrap_or(if cask {
+                "homebrew/cask"
+            } else {
+                "homebrew/core"
+            })
+            .into(),
+        dependency: false,
+        path: None,
+        id: id.into(),
+        name: id.into(),
+        cask,
+        homepage: String::new(),
+        host: None,
+        repository: None,
+        location: None,
+        description: String::new(),
+        current: String::new(),
+        latest: String::new(),
+        outdated: false,
+        pinned: false,
+        cleanup: Vec::new(),
+        dependencies: Vec::new(),
+    }
+}
+
+fn replace_tap(cache: &mut Vec<Package>, repo: &Value) -> Vec<Package> {
+    let Some(name) = repo["name"].as_str() else {
+        return vec![];
+    };
+    cache.retain(|p| p.tap != name || !p.current.is_empty());
+    let mut added = Vec::new();
+    for cask in [false, true] {
+        let mut seen: std::collections::HashSet<_> = cache
+            .iter()
+            .filter(|p| p.cask == cask)
+            .map(|p| p.id.clone())
+            .collect();
+        for id in tap_packages(std::slice::from_ref(repo), cask) {
+            if seen.insert(id.clone()) {
+                added.push(catalog_package(&id, cask));
+            }
+        }
+    }
+    cache.extend_from_slice(&added);
+    added
+}
+
+type Inventory = (Vec<Package>, String, Option<Vec<Value>>);
+
 #[tauri::command]
 pub(crate) async fn load(
     store: tauri::State<'_, Store>,
     catalog: bool,
-) -> Result<(Vec<Package>, String), String> {
+    reuse: Option<bool>,
+) -> Result<Inventory, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut cache = store.0.try_lock().map_err(|_| "busy")?;
         let mut warnings = String::new();
-        let mut packages = parse(&run(&["info", "--installed", "--json=v2"], &mut warnings)?)?;
-        if catalog {
-            let taps = tools::tap_list().unwrap_or_default();
-            let index = catalog::index().unwrap_or(Value::Null);
-            for (cmd, cask) in [("formulae", false), ("casks", true)] {
-                let names = run(&[cmd], &mut warnings)?;
+        let reuse = catalog && reuse == Some(true) && !cache.is_empty();
+        let (mut packages, metadata) = std::thread::scope(|scope| {
+            let catalog_task = catalog.then(|| {
+                scope.spawn(|| {
+                    let taps = tools::tap_list().ok();
+                    let index = catalog::index().unwrap_or(Value::Null);
+                    let mut notices = String::new();
+                    let formulae = run(&["formulae"], &mut notices)?;
+                    let casks = run(&["casks"], &mut notices)?;
+                    Ok::<_, String>((taps, index, formulae, casks, notices))
+                })
+            });
+            let packages = if reuse {
+                cache
+                    .iter()
+                    .filter(|p| !p.current.is_empty())
+                    .cloned()
+                    .collect()
+            } else {
+                parse(&run(&["info", "--installed", "--json=v2"], &mut warnings)?)?
+            };
+            let metadata = catalog_task
+                .map(|job| job.join().map_err(|_| "catalog")?)
+                .transpose()?;
+            Ok::<_, String>((packages, metadata))
+        })?;
+        let mut repositories = None;
+        if let Some((taps, index, formulae, casks, notices)) = metadata {
+            warnings.push_str(&notices);
+            repositories = taps;
+            for (names, cask) in [(formulae, false), (casks, true)] {
                 let mut seen: std::collections::HashSet<_> = packages
                     .iter()
                     .filter(|p| p.cask == cask)
                     .map(|p| p.id.clone())
                     .collect();
-                let extra = tap_packages(&taps, cask);
+                let extra = tap_packages(repositories.as_deref().unwrap_or_default(), cask);
                 for id in names
                     .split_whitespace()
                     .chain(extra.iter().map(String::as_str))
                     .filter(|s| valid(s))
                 {
                     if seen.insert(id.to_string()) {
-                        let mut package = Package {
-                            tap: id
-                                .rsplit_once('/')
-                                .map(|(t, _)| t)
-                                .unwrap_or(if cask {
-                                    "homebrew/cask"
-                                } else {
-                                    "homebrew/core"
-                                })
-                                .into(),
-                            dependency: false,
-                            path: None,
-                            id: id.into(),
-                            name: id.into(),
-                            cask,
-                            homepage: String::new(),
-                            host: None,
-                            repository: None,
-                            location: None,
-                            description: String::new(),
-                            current: String::new(),
-                            latest: String::new(),
-                            outdated: false,
-                            pinned: false,
-                            cleanup: Vec::new(),
-                            dependencies: Vec::new(),
-                        };
+                        let mut package = catalog_package(id, cask);
                         catalog::enrich(&mut package, &index);
                         packages.push(package);
                     }
@@ -307,7 +361,7 @@ pub(crate) async fn load(
             }
         }
         packages.sort_by_cached_key(|x| x.name.to_lowercase());
-        if let Ok(dir) = crate::storage::root() {
+        if !reuse && let Ok(dir) = crate::storage::root() {
             let rows: Vec<_> = packages.iter().filter(|p| !p.current.is_empty()).collect();
             let time = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -321,7 +375,7 @@ pub(crate) async fn load(
             }
         }
         cache.clone_from(&packages);
-        Ok((packages, warnings))
+        Ok((packages, warnings, repositories))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -579,6 +633,21 @@ mod tests {
         let taps = taps.as_array().unwrap();
         assert_eq!(tap_packages(taps, false), ["a/b/foo", "a/b/bar"]);
         assert_eq!(tap_packages(taps, true), ["a/b/app"]);
+    }
+    #[test]
+    fn trusting_a_tap_only_replaces_its_uninstalled_entries() {
+        let mut owned = catalog_package("a/b/owned", true);
+        owned.current = "1".into();
+        let mut cache = vec![owned, catalog_package("c/d/foo", true)];
+        let mut repo = serde_json::json!({"name":"a/b","trusted":true,"caskNames":["owned","foo"]});
+        let added = replace_tap(&mut cache, &repo);
+        assert_eq!(added.len(), 1);
+        assert_eq!(added[0].id, "a/b/foo");
+        repo["trusted"] = Value::Bool(false);
+        assert!(replace_tap(&mut cache, &repo).is_empty());
+        assert_eq!(cache.len(), 2);
+        assert_eq!(cache[0].current, "1");
+        assert_eq!(cache[1].id, "c/d/foo");
     }
     #[test]
     fn separates_kinds_and_respects_pins() {

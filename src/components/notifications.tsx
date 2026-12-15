@@ -16,7 +16,7 @@ const icons = { warning: TriangleAlert, failure: CircleX, info: Info };
 
 type Props = {
     setBusy: (value: "updating" | null) => void;
-    refresh: () => Promise<void>;
+    refresh: (result: string) => string;
     warning: string;
     error: string;
     lang: number;
@@ -51,7 +51,7 @@ function TrustNotice({
                 });
                 if (plan) {
                     preview("");
-                    await refresh();
+                    refresh(value);
                 } else if (value) {
                     preview(value);
                 } else {

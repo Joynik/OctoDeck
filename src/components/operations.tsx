@@ -56,7 +56,7 @@ export const tools = [
 ] as const;
 type Page = (typeof tools)[number];
 type Key = keyof typeof labels;
-type Tap = {
+export type Tap = {
     formulaNames?: string[];
     caskNames?: string[];
     name: string;
@@ -82,6 +82,9 @@ type Props = SideProps & {
     lang: number;
     busy: boolean;
     setBusy: (v: "updating" | null) => void;
+    taps: Tap[] | null;
+    setTaps: (rows: Tap[] | null) => void;
+    applyTrust: (result: string) => string;
     refresh: (catalog: boolean) => Promise<void>;
     packages: Package[];
 };
@@ -367,6 +370,9 @@ export function Operations({
     busy,
     setBusy,
     refresh,
+    taps,
+    setTaps,
+    applyTrust,
     packages,
     side,
     drag,
@@ -412,7 +418,7 @@ export function Operations({
         },
         [reveal],
     );
-    const [taps, setTaps] = useState<Tap[]>([]);
+
     const [services, setServices] = useState<Service[]>([]);
     const [manualPath, setManualPath] = useState("");
     const changePath = useCallback(
@@ -471,8 +477,13 @@ export function Operations({
         },
         [cancel],
     );
+    const readEpoch = React.useRef(-1);
     useEffect(() => {
-        if (busy) {
+        if (
+            busy ||
+            hasConsole(page) ||
+            (page === "taps" ? taps !== null : readEpoch.current === epoch)
+        ) {
             return undefined;
         }
         let active = true;
@@ -486,6 +497,7 @@ export function Operations({
             if (page === "taps") {
                 const list = await request("taps");
                 if (active) {
+                    setLoading(false);
                     setTaps(JSON.parse(list));
                 }
             }
@@ -506,6 +518,12 @@ export function Operations({
             () => {
                 setLoading(true);
                 void read()
+                    .then(() => {
+                        if (active) {
+                            readEpoch.current = epoch;
+                        }
+                        return undefined;
+                    })
                     .catch((err) => active && setError(String(err)))
                     .finally(() => {
                         if (active) {
@@ -519,7 +537,7 @@ export function Operations({
             active = false;
             clearTimeout(timer);
         };
-    }, [page, epoch, busy]);
+    }, [page, epoch, busy, taps, setTaps]);
     const perform = useCallback(
         async (command: string, arg: string, confirmed: string | null = null) => {
             if (busy || loading) {
@@ -534,6 +552,7 @@ export function Operations({
                 dialog(false);
             }
             focusOn(arg || command);
+            const trust = command === "trust" || command === "untrust";
             const isPreview = previews.has(command) && confirmed === null;
             setBusy("updating");
             cancel();
@@ -544,7 +563,9 @@ export function Operations({
                 setTrace(id ?? "");
                 setRunning(!!id);
                 const result = await request(command, arg, confirmed, id);
-                if (isPreview && result) {
+                if (trust && confirmed !== null) {
+                    setOutput(applyTrust(result));
+                } else if (isPreview && result) {
                     setPlan({ command, input: arg, preview: result });
                 } else {
                     const streamed =
@@ -562,14 +583,26 @@ export function Operations({
                 setError(String(err) || labels.error[lang]);
             }
             setRunning(false);
-            if (!isPreview && !readOnly.has(command)) {
+            if (
+                !isPreview &&
+                !readOnly.has(command) &&
+                !trust &&
+                page !== "services" &&
+                command !== "cleanup" &&
+                command !== "prune"
+            ) {
                 await refresh(page === "adopt" || page === "taps");
-                reload();
+                if (page === "adopt") {
+                    reload();
+                }
             } else {
+                if (page === "services") {
+                    reload();
+                }
                 setBusy(null);
             }
         },
-        [busy, loading, setBusy, cancel, lang, refresh, page, reload, reveal, inspect],
+        [busy, loading, setBusy, cancel, lang, refresh, page, reload, reveal, inspect, applyTrust],
     );
     const confirm = useCallback(() => {
         if (plan) {
@@ -617,9 +650,26 @@ export function Operations({
         focusOn("");
         setOutput("");
         setError("");
+        if (page === "taps") {
+            setTaps(null);
+        }
         reload();
-    }, [cancel, reload]);
-    const matches = page === "adopt" ? candidates(packages, apps) : [];
+    }, [cancel, reload, page, setTaps]);
+    const matches = React.useMemo(
+        () => (page === "adopt" ? candidates(packages, apps) : []),
+        [page, packages, apps],
+    );
+    const installedByTap = React.useMemo(() => {
+        const counts = new Map<string, number>();
+        if (page === "taps") {
+            for (const p of packages) {
+                if (p.current) {
+                    counts.set(p.tap, (counts.get(p.tap) ?? 0) + 1);
+                }
+            }
+        }
+        return counts;
+    }, [page, packages]);
     const locked = busy || loading || (!!plan && page !== "adopt");
     const statuses: Record<string, Key> = {
         started: "started",
@@ -633,7 +683,7 @@ export function Operations({
         (p) => !p.cask && p.current && p.id.split("/").at(-1) === service?.name,
     );
     const entry = history.find((h) => String(h.id) === focus) ?? history[0];
-    const tap = taps.find((x) => x.name === expanded);
+    const tap = taps?.find((x) => x.name === expanded);
     const match = matches.find((x) => JSON.stringify([x.p.id, x.path]) === focus);
     const selectedAdopt = match ?? (!focus ? matches[0] : undefined);
     const feedback = (
@@ -777,11 +827,9 @@ export function Operations({
                                 disabled={locked || !text.trim()}
                             />
                         </div>
-                        {taps.map((r) => {
+                        {taps?.map((r) => {
                             const { name, trusted, official, formulae, casks } = r;
-                            const count = packages.filter(
-                                (p) => p.current && p.tap === name,
-                            ).length;
+                            const count = installedByTap.get(name) ?? 0;
                             const Trust = official || trusted ? ShieldCheck : ShieldOff;
                             return (
                                 <div className="tap-entry" key={name}>
@@ -1076,13 +1124,7 @@ export function Operations({
                                         <dt>Cask</dt>
                                         <dd>{tap.casks}</dd>
                                         <dt>{t("installed")}</dt>
-                                        <dd>
-                                            {
-                                                packages.filter(
-                                                    (p) => p.current && p.tap === tap.name,
-                                                ).length
-                                            }
-                                        </dd>
+                                        <dd>{installedByTap.get(tap.name) ?? 0}</dd>
                                     </dl>
                                 )}
                                 {missing ? (

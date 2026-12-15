@@ -63,6 +63,23 @@ const extra = {
 mock.module("@tauri-apps/api/core", () => ({
     invoke: (cmd, args = {}) => {
         calls.push([cmd, args]);
+        if (args.tool === "trust" && args.confirmed) {
+            return Promise.resolve(
+                JSON.stringify({
+                    message: "Trusted",
+                    added: [],
+                    tap: {
+                        name: "user/repo",
+                        trusted: true,
+                        official: false,
+                        formulae: 1,
+                        casks: 2,
+                        formulaNames: ["user/repo/foo"],
+                        caskNames: ["bar", "baz"],
+                    },
+                }),
+            );
+        }
         const values = {
             catalog_metadata: { beta: { groups: ["productivity", "ai"], icon: null } },
             discovery: args.cask ? { beta: "150" } : { alpha: "95" },
@@ -138,6 +155,13 @@ test("settings, exclusions, batch failure, tools and explicit cleanup confirmati
     await click("Trust tap");
     expect(document.querySelector(".plan").textContent).toContain("load code");
     await click("Cancel");
+    const inventories = calls.filter(([cmd]) => cmd === "load").length;
+    const reads = calls.filter(([, a]) => a.tool === "taps").length;
+    await click("Trust tap");
+    await click("Confirm");
+    await waitFor(() => button("Revoke trust"));
+    expect(calls.filter(([cmd]) => cmd === "load")).toHaveLength(inventories);
+    expect(calls.filter(([, a]) => a.tool === "taps")).toHaveLength(reads);
     await click("Services");
     await waitFor(() => button("Restart"));
     await click("Adopt apps");

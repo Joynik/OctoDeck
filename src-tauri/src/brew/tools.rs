@@ -145,10 +145,14 @@ fn taps() -> Result<String, String> {
     run(&["tap"], &mut String::new())
 }
 pub(super) fn tap_list() -> Result<Vec<Value>, String> {
-    let data = run(&["tap-info", "--installed", "--json"], &mut String::new())?;
+    tap_info("--installed")
+}
+fn tap_info(target: &str) -> Result<Vec<Value>, String> {
+    let data = run(&["tap-info", target, "--json"], &mut String::new())?;
     let taps: Vec<Value> = serde_json::from_str(&data).map_err(|e| e.to_string())?;
     Ok(taps
         .into_iter()
+        .filter(|v| v["installed"] == true)
         .map(|v| {
             serde_json::json!({
                 "name":v["name"],"trusted":v["trusted"],"official":v["official"],
@@ -206,7 +210,12 @@ pub(super) fn call(args: &[&str]) -> Result<String, String> {
     let output = run(args, &mut warnings)?;
     Ok(format!("{output}{warnings}").trim().to_string())
 }
-fn perform(tool: Tool, input: &str, confirmed: Option<&str>) -> Result<String, String> {
+fn perform(
+    tool: Tool,
+    input: &str,
+    confirmed: Option<&str>,
+    cache: &mut Vec<Package>,
+) -> Result<String, String> {
     use Tool::*;
     match tool {
         Taps => serde_json::to_string(&tap_list()?).map_err(|e| e.to_string()),
@@ -214,7 +223,7 @@ fn perform(tool: Tool, input: &str, confirmed: Option<&str>) -> Result<String, S
             if !tap_name(input) {
                 return Err("owner/repo".into());
             }
-            let repo = tap_list()?
+            let mut repo = tap_info(input)?
                 .into_iter()
                 .find(|v| v["name"] == input)
                 .ok_or("stale")?;
@@ -229,7 +238,10 @@ fn perform(tool: Tool, input: &str, confirmed: Option<&str>) -> Result<String, S
             if !checked(&plan, confirmed)? {
                 return Ok(plan);
             }
-            call(&[verb, "--tap", input])
+            let message = call(&[verb, "--tap", input])?;
+            repo["trusted"] = Value::Bool(tool == Trust);
+            let added = replace_tap(cache, &repo);
+            Ok(serde_json::json!({"tap":repo,"added":added,"message":message}).to_string())
         }
         Services => services(),
         Config => call(&["config"]),
@@ -315,9 +327,9 @@ pub(crate) async fn tool(
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         if tool == Tool::Adopt && confirmed.is_none() {
-            return perform(tool, &input, None);
+            return super::catalog::adopt(&input, None);
         }
-        let _guard = store.0.try_lock().map_err(|_| "busy")?;
+        let mut cache = store.0.try_lock().map_err(|_| "busy")?;
         let _recording = trace
             .filter(|_| {
                 matches!(
@@ -333,7 +345,7 @@ pub(crate) async fn tool(
                 )
             })
             .map(journal::Recording::start);
-        perform(tool, &input, confirmed.as_deref())
+        perform(tool, &input, confirmed.as_deref(), &mut cache)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -405,7 +417,7 @@ cask "app", trusted: true"#;
             exported.lines().count()
         );
         for mode in [Tool::Cleanup, Tool::Prune, Tool::Autoremove] {
-            let preview = perform(mode, "", None).unwrap();
+            let preview = perform(mode, "", None, &mut Vec::new()).unwrap();
             println!("{mode:?} preview lines: {}", preview.lines().count());
         }
     }

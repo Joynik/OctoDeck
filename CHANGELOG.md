@@ -8,6 +8,10 @@
 
 ### Changed
 
+- Localize the Brewfile picker and align its action with the filename.
+- Group versioned tap packages and prefer the stable unversioned entry.
+- Refresh only the affected tap after trust changes. Reuse fresh inventory when opening the catalog
+  and avoid reloading packages after service actions and cache cleanup.
 - Show tool output in the inspector and use icon actions for Brewfile, cleanup and diagnostics.
 - Allow switching adoption previews without cancelling the previous selection.
 - Preview Cask cleanup rules and support uninstalling all installed Formula versions.

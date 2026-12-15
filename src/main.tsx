@@ -62,7 +62,7 @@ import { CatalogContext, categories, membership, useCatalogMetadata } from "@/ca
 import { Artwork, RowIcon } from "@/components/media";
 import { News, ReleaseNotes } from "@/components/news";
 import { Notifications } from "@/components/notifications";
-import { Console, hasConsole, Operations, tools } from "@/components/operations";
+import { Console, hasConsole, Operations, type Tap, tools } from "@/components/operations";
 import { Overview, Source } from "@/components/overview";
 import { PackageActions } from "@/components/package-actions";
 import { Protection } from "@/components/protection";
@@ -86,6 +86,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { trustTarget } from "@/notifications";
 import { initialize, inventory, type OptionName, save, saved } from "@/preferences";
 
 import { labels, languages, message } from "./i18n";
@@ -399,6 +400,7 @@ function App({
     const [filterOpen, setFilterOpen] = useState(false);
     const toggleFilters = useCallback(() => setFilterOpen((open) => !open), []);
 
+    const [tapRows, setTapRows] = useState<Tap[] | null>(null);
     const [catalog, setCatalog] = useState(false);
     const [busy, setBusy] = useState<"loading" | "updating" | null>("loading");
     const blocked = !!busy || stale;
@@ -430,15 +432,20 @@ function App({
     );
     const clearPicked = useCallback(() => pick([]), []);
     const request = useCallback(
-        (includeCatalog: boolean) =>
-            invoke<[Package[], string]>("load", { catalog: includeCatalog })
-                .then(([rows, notice]) => {
+        (includeCatalog: boolean, reuse = false) =>
+            invoke<[Package[], string, Tap[] | null]>("load", { catalog: includeCatalog, reuse })
+                .then(([rows, notice, repositories]) => {
+                    setTapRows(repositories ?? null);
                     const time = Date.now();
 
-                    checkTime(time);
+                    if (!reuse) {
+                        checkTime(time);
+                    }
                     markStale(false);
                     setPackages(rows);
-                    warn(notice);
+                    warn((previous) =>
+                        reuse ? [previous, notice].filter(Boolean).join("\n") : notice,
+                    );
                     return setCatalog(includeCatalog);
                 })
                 .catch((e: unknown) => {
@@ -728,10 +735,16 @@ function App({
                 (i === 2 || i >= 10 || pages[i] === "adopt" || pages[i] === "taps") &&
                 !catalog
             ) {
-                void load(true);
+                if (!stale && Date.now() - lastCheck < 60000) {
+                    setBusy("loading");
+                    setError("");
+                    void request(true, true);
+                } else {
+                    void load(true);
+                }
             }
         },
-        [catalog, load],
+        [catalog, load, stale, lastCheck, request],
     );
     const changePage = useCallback((i: number) => {
         setPage(i);
@@ -983,9 +996,38 @@ function App({
         },
         [setRight],
     );
-    const noticeRefresh = useCallback(
-        () => load(browsing || pages[tab] === "adopt"),
-        [load, browsing, tab],
+    const applyTrust = useCallback(
+        (result: string) => {
+            const {
+                tap,
+                added,
+                message: resultText,
+            } = JSON.parse(result) as { tap: Tap; added: Package[]; message: string };
+            setTapRows((entries) => entries?.map((r) => (r.name === tap.name ? tap : r)) ?? null);
+            if (catalog) {
+                setPackages((entries) =>
+                    entries
+                        .filter((p) => p.tap !== tap.name || p.current)
+                        .concat(added)
+                        .toSorted((a, b) => a.name.localeCompare(b.name)),
+                );
+            }
+            if (tap.trusted) {
+                warn((text) =>
+                    text
+                        .split("\n")
+                        .filter(
+                            (line) => trustTarget(line.replace(/^Warning:\s*/iu, "")) !== tap.name,
+                        )
+                        .join("\n"),
+                );
+                setError((text) =>
+                    trustTarget(text.replace(/^Error:\s*/iu, "")) === tap.name ? "" : text,
+                );
+            }
+            return resultText;
+        },
+        [catalog],
     );
     const variableWidths = useMemo(
         () =>
@@ -1068,7 +1110,7 @@ function App({
                                 updates={updates.length}
                                 goUpdates={goUpdates}
                                 setBusy={setBusy}
-                                refresh={noticeRefresh}
+                                refresh={applyTrust}
                             />
                             <Button
                                 variant="ghost"
@@ -1254,6 +1296,9 @@ function App({
                             busy={!!busy}
                             setBusy={setBusy}
                             refresh={load}
+                            taps={tapRows}
+                            setTaps={setTapRows}
+                            applyTrust={applyTrust}
                             packages={packages}
                         />
                     ) : (
