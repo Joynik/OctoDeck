@@ -23,6 +23,7 @@ fn main() -> tauri::Result<()> {
             global::access::disk_settings,
             global::global_action,
             global::store_info,
+            global::skill_info::skill_info,
             global::search_global,
             storage::persist,
             storage::snapshot,

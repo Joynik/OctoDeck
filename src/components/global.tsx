@@ -29,6 +29,7 @@ import { useIssue } from "@/issues";
 import { save, saved } from "@/preferences";
 
 import { Side, type SideProps } from "./side";
+import { SkillInfo } from "./skill-info";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuLabel } from "./ui/dropdown-menu";
 import { Input } from "./ui/input";
@@ -154,7 +155,7 @@ type Entry = {
 };
 type Inventory = { items: Entry[]; notice: string };
 type Operation = "pin" | "unpin" | "install" | "upgrade" | "remove" | "check";
-type Plan = { op: Operation; id: string; agent: string; command: string };
+type Plan = { op: Operation; id: string; command: string };
 type Info = {
     developerName?: string;
     releaseNotes?: string;
@@ -376,7 +377,7 @@ function CachedVersions({
         </>
     );
 }
-const agents = ["codex", "claude-code", "cursor", "opencode"];
+
 export function GlobalPackages({
     lang,
     manager,
@@ -399,7 +400,7 @@ export function GlobalPackages({
     const [query, search] = useState("");
     const [focus, select] = useState("");
     const [plan, preview] = useState<Plan>();
-    const [agent, target] = useState("codex");
+
     const [message, report] = useState("");
     const [error, fail] = useState("");
     const [pending, wait] = useState(true);
@@ -410,7 +411,7 @@ export function GlobalPackages({
     const npx = manager === "npx";
     const uvx = manager === "uvx";
     const skills = manager === "skills";
-    const direct = skills && query.trim().startsWith("https://");
+
     const store = manager === "mas";
     const browse = view === "catalog";
     const updates = view === "updates";
@@ -479,7 +480,7 @@ export function GlobalPackages({
     const lookup = useCallback(
         async (e: React.FormEvent) => {
             e.preventDefault();
-            if (direct || !query.trim() || pending) {
+            if (!query.trim() || pending) {
                 return;
             }
             wait(true);
@@ -493,7 +494,7 @@ export function GlobalPackages({
                 wait(false);
             }
         },
-        [manager, query, pending, reveal, direct],
+        [manager, query, pending, reveal],
     );
     const pinVersion = useCallback(
         (id: string, v: string) => {
@@ -540,6 +541,7 @@ export function GlobalPackages({
     const resolve = (p: Entry) =>
         browse ? (inventory.find((v) => keyFor(manager, v) === keyFor(manager, p)) ?? p) : p;
     const item = raw && resolve(raw);
+    const skillId = skills && item ? identity(manager, item) : "";
     const choose = useCallback(
         (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
             if (
@@ -603,17 +605,16 @@ export function GlobalPackages({
                     manager,
                     op,
                     id,
-                    agent,
                     confirmed: null,
                 });
-                preview({ op, id, agent, command });
+                preview({ op, id, command });
             } catch (err) {
                 fail(String(err));
             } finally {
                 wait(false);
             }
         },
-        [manager, agent, reveal, uvx, data, pinVersion],
+        [manager, reveal, uvx, data, pinVersion],
     );
     const begin = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -634,7 +635,6 @@ export function GlobalPackages({
                 manager,
                 op: plan.op,
                 id: plan.id,
-                agent: plan.agent,
                 confirmed: plan.command,
             });
             report(output || labels.done[lang]);
@@ -676,7 +676,7 @@ export function GlobalPackages({
                     : error,
     );
     const disabled = pending || busy;
-    const hint = manager === "uv" || uvx ? "exactPackage" : skills ? "skillLink" : "search";
+    const hint = manager === "uv" || uvx ? "exactPackage" : skills ? "searchSkills" : "search";
     return (
         <>
             <section className="global-packages">
@@ -714,48 +714,10 @@ export function GlobalPackages({
                             placeholder={t(hint)}
                             aria-label={t(hint)}
                         />
-                        {skills ? (
-                            <>
-                                <Select
-                                    value={agent}
-                                    disabled={disabled || !!plan}
-                                    onValueChange={target}
-                                >
-                                    <SelectTrigger aria-label={t("agent")}>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            {agents.map((a) => (
-                                                <SelectItem value={a} key={a}>
-                                                    {a}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                                {direct ? (
-                                    <Button
-                                        type="button"
-                                        value="install"
-                                        onClick={begin}
-                                        disabled={disabled || !query.trim()}
-                                    >
-                                        {t("preview")}
-                                    </Button>
-                                ) : (
-                                    <Button type="submit" disabled={disabled || !query.trim()}>
-                                        <Search />
-                                        {t("search")}
-                                    </Button>
-                                )}
-                            </>
-                        ) : (
-                            <Button type="submit" disabled={disabled || !query.trim()}>
-                                <Search />
-                                {t("search")}
-                            </Button>
-                        )}
+                        <Button type="submit" disabled={disabled || !query.trim()}>
+                            <Search />
+                            {t("search")}
+                        </Button>
                     </form>
                 ) : (
                     <div className="bar">
@@ -935,8 +897,12 @@ export function GlobalPackages({
                                             />
                                         )}
                                         <dl>
-                                            <dt>ID</dt>
-                                            <dd>{item.id}</dd>
+                                            {!skills && (
+                                                <>
+                                                    <dt>ID</dt>
+                                                    <dd>{item.id}</dd>
+                                                </>
+                                            )}
                                             {item.origin && (
                                                 <>
                                                     <dt>{t("downloadSource")}</dt>
@@ -949,7 +915,7 @@ export function GlobalPackages({
                                                     <dd>{item.current}</dd>
                                                 </>
                                             )}
-                                            {item.latest && (
+                                            {item.latest && !(skills && browse) && (
                                                 <>
                                                     <dt>
                                                         {t(
@@ -963,6 +929,9 @@ export function GlobalPackages({
                                             )}
                                         </dl>
                                         <p>{item.detail}</p>
+                                        {skillId.startsWith("https://skills.sh/") && (
+                                            <SkillInfo key={skillId} id={skillId} lang={lang} />
+                                        )}
                                         {item.path && <pre>{item.path}</pre>}
                                         {store && (
                                             <StoreInfo key={item.id} id={item.id} lang={lang} />

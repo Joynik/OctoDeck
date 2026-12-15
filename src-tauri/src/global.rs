@@ -1,6 +1,7 @@
 pub(crate) mod access;
 mod npx;
 mod parse;
+pub(crate) mod skill_info;
 mod uvx;
 use crate::{brew::journal, storage};
 use parse::Item;
@@ -219,16 +220,13 @@ fn skill_url(s: &str) -> Result<String, String> {
     }
     Ok(format!("https://github.com/{owner}/{repo} --skill {skill}"))
 }
-fn plan(m: Manager, op: &str, id: &str, agent: &str) -> Result<String, String> {
+fn plan(m: Manager, op: &str, id: &str) -> Result<String, String> {
     if m == Skills && op == "check" && id.is_empty() {
         return Ok("npx --yes skills@1.11.0 check -g".into());
     }
     if m == Skills && op == "install" {
-        if !matches!(agent, "codex" | "claude-code" | "cursor" | "opencode") {
-            return Err("invalid".into());
-        }
         return Ok(format!(
-            "npx --yes skills@1.11.0 add {} --global --agent {agent} --yes",
+            "npx --yes skills@1.11.0 add {} --global --agent universal --yes",
             skill_url(id)?
         ));
     }
@@ -264,7 +262,6 @@ pub(crate) async fn global_action(
     manager: Manager,
     op: String,
     id: String,
-    agent: String,
     confirmed: Option<String>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -274,7 +271,7 @@ pub(crate) async fn global_action(
         if manager == Npx {
             return npx::action(&op, &id, confirmed.as_deref());
         }
-        let display = plan(manager, &op, &id, &agent)?;
+        let display = plan(manager, &op, &id)?;
         let mut args = display.split_ascii_whitespace();
         let mut cmd = program(args.next().ok_or("invalid")?)?;
         cmd.args(args);
@@ -311,6 +308,19 @@ pub(crate) async fn global_action(
 #[tauri::command]
 pub(crate) async fn search_global(manager: Manager, query: String) -> Result<Vec<Item>, String> {
     let q = query.trim().to_owned();
+    if manager == Skills && q.starts_with("https://") {
+        skill_url(&q)?;
+        let url = tauri::Url::parse(&q).map_err(|_| "skillLink")?;
+        let path = url.path().trim_matches('/');
+        let (source, name) = path.rsplit_once('/').ok_or("skillLink")?;
+        return Ok(vec![Item {
+            id: format!("https://skills.sh/{path}"),
+            name: name.into(),
+            detail: source.into(),
+            managed: true,
+            ..Item::default()
+        }]);
+    }
     if q.is_empty()
         || q.len() > 96
         || q.starts_with('-')
@@ -332,8 +342,8 @@ mod tests {
     fn skills_are_global_and_scoped() {
         let link = "https://www.skills.sh/flowkit-labs/skills/reddit-automation";
         assert_eq!(
-            plan(Skills, "install", link, "codex").unwrap(),
-            "npx --yes skills@1.11.0 add https://github.com/flowkit-labs/skills --skill reddit-automation --global --agent codex --yes"
+            plan(Skills, "install", link).unwrap(),
+            "npx --yes skills@1.11.0 add https://github.com/flowkit-labs/skills --skill reddit-automation --global --agent universal --yes"
         );
         for value in [
             "https://skills.sh.evil/a/b/c",
@@ -341,10 +351,10 @@ mod tests {
             "https://skills.sh/x/y/--all",
             "file:///a/b/c",
         ] {
-            assert!(plan(Skills, "install", value, "codex").is_err());
+            assert!(plan(Skills, "install", value).is_err());
         }
         assert_eq!(
-            plan(Skills, "remove", "reddit-automation", "").unwrap(),
+            plan(Skills, "remove", "reddit-automation").unwrap(),
             "npx --yes skills@1.11.0 remove -g -y reddit-automation"
         );
     }
@@ -352,17 +362,17 @@ mod tests {
     fn actions_never_accept_paths_or_flags() {
         for m in [Npm, Bun, Uv, Cargo, Skills, Mas] {
             for id in ["", "--all", "../local", "a b", "a;rm", "*"] {
-                assert!(plan(m, "remove", id, "").is_err())
+                assert!(plan(m, "remove", id).is_err())
             }
         }
-        assert!(plan(Mas, "remove", "123", "").is_err());
-        assert!(plan(Npm, "remove", "npm", "").is_err());
+        assert!(plan(Mas, "remove", "123").is_err());
+        assert!(plan(Npm, "remove", "npm").is_err());
         assert_eq!(
-            plan(Bun, "install", "@org/pkg", "").unwrap(),
+            plan(Bun, "install", "@org/pkg").unwrap(),
             "bun add -g @org/pkg"
         );
         assert_eq!(
-            plan(Uv, "upgrade", "uvx-test", "").unwrap(),
+            plan(Uv, "upgrade", "uvx-test").unwrap(),
             "uv tool upgrade uvx-test"
         );
     }

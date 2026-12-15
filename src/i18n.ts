@@ -76,7 +76,13 @@ export const labels = {
     manager: ["Package manager", "Менеджер пакетов", "Менеджер пакунків"],
     globalScope: ["Global packages", "Глобальные пакеты", "Глобальні пакунки"],
     readOnly: ["View only", "Только просмотр", "Лише перегляд"],
-    agent: ["Agent", "Агент", "Агент"],
+    searchSkills: [
+        "Skill name or skills.sh URL",
+        "Название скилла или ссылка skills.sh",
+        "Назва навички або посилання skills.sh",
+    ],
+    firstSeen: ["First seen", "В каталоге с", "У каталозі з"],
+    weekly: ["Weekly installs", "Установки по неделям", "Встановлення за тижнями"],
     exactPackage: ["Exact package name", "Точное имя пакета", "Точна назва пакунка"],
     skillLink: [
         "https://skills.sh/owner/repo/skill",
@@ -84,9 +90,9 @@ export const labels = {
         "https://skills.sh/автор/репозиторій/навичка",
     ],
     skillHint: [
-        "Search by name or paste a skills.sh link and select an agent. Only global installs are supported.",
-        "Найдите скилл по имени или вставьте ссылку с skills.sh. Выберите агента. Скилл установится глобально.",
-        "Знайдіть навичку за назвою або вставте посилання з skills.sh. Виберіть агента. Навичка встановиться глобально.",
+        "Global installation in ~/.agents/skills",
+        "Глобальная установка в ~/.agents/skills",
+        "Глобальне встановлення в ~/.agents/skills",
     ],
     npxHint: [
         "npx may download and run the skills CLI. Review the source and scope before confirming.",
