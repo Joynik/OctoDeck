@@ -1,5 +1,49 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    diskAccess: ["Disk access", "Доступ к диску", "Доступ до диска"],
+    diskAuto: [
+        "Automatic folder checks",
+        "Автоматическая проверка папок",
+        "Автоматична перевірка папок",
+    ],
+    diskHint: [
+        "ToolAtlas checks access when opening a manager. macOS asks for permission if necessary. Refresh checks all listed locations.",
+        "ToolAtlas проверяет папки при открытии менеджера. При необходимости macOS запросит доступ. Кнопка обновления проверяет все папки.",
+        "ToolAtlas перевіряє папки під час відкриття менеджера. За потреби macOS запитає доступ. Кнопка оновлення перевіряє всі папки.",
+    ],
+    diskPrivacy: [
+        "For external caches, allow access to removable volumes. macOS may ask again after an ad hoc rebuild.",
+        "Для внешнего кэша разрешите доступ к съёмным томам. После пересборки с подписью ad hoc macOS может спросить снова.",
+        "Для зовнішнього кешу дозвольте доступ до знімних томів. Після повторної збірки з підписом ad hoc macOS може запитати знову.",
+    ],
+    filesFolders: ["Files and Folders", "Файлы и папки", "Файли й папки"],
+    accessible: ["Readable", "Доступ есть", "Є доступ"],
+    folderAbsent: ["Not found", "Папка не найдена", "Папку не знайдено"],
+    denied: ["Restricted", "Нет доступа", "Немає доступу"],
+    uvxCache: ["uvx cache", "Кэш uvx", "Кеш uvx"],
+    cachedVersions: ["Cached versions", "Версии в кэше", "Версії в кеші"],
+    automatic: ["Automatic", "Автоматически", "Автоматично"],
+    cleanDownloads: ["Clear downloads", "Очистить загрузки", "Очистити завантаження"],
+    uvxCleanHint: [
+        "Clears cached downloads for this package across uv. Existing environments may remain.",
+        "Удалит загрузки этого пакета из общего кэша uv. Существующие окружения могут остаться.",
+        "Видалить завантаження цього пакунка зі спільного кешу uv. Наявні середовища можуть залишитися.",
+    ],
+    uvxPrepare: [
+        "Prepares a wheel-based environment without launching the tool.",
+        "Подготовит окружение из готовых пакетов без запуска инструмента.",
+        "Підготує середовище з готових пакунків без запуску інструмента.",
+    ],
+    uvxHint: [
+        "Inferred CLI tools in the shared uv cache. Pins apply to ToolAtlas and the displayed command only.",
+        "Инструменты из общего кэша uv. Закрепление действует в ToolAtlas и в показанной команде запуска.",
+        "Інструменти зі спільного кешу uv. Закріплення діє у ToolAtlas та в показаній команді запуску.",
+    ],
+    diskDenied: [
+        "Check disk access in Settings.",
+        "Проверьте доступ к диску в настройках.",
+        "Перевірте доступ до диска в налаштуваннях.",
+    ],
     noNotices: ["No notifications", "Нет уведомлений", "Немає сповіщень"],
     uncheckedPackages: [
         "Could not check versions",

@@ -1,5 +1,7 @@
+pub(crate) mod access;
 mod npx;
 mod parse;
+mod uvx;
 use crate::{brew::journal, storage};
 use parse::Item;
 use serde::{Deserialize, Serialize};
@@ -10,6 +12,7 @@ use std::{path::PathBuf, process::Command};
 pub(crate) enum Manager {
     Cargo,
     Uv,
+    Uvx,
     Npm,
     Npx,
     Bun,
@@ -105,7 +108,11 @@ fn read(name: &str, args: &[&str]) -> Result<String, String> {
 }
 
 fn list(manager: Manager) -> Result<Vec<Item>, String> {
+    if matches!(manager, Uv | Cargo) {
+        access::directory(manager)?;
+    }
     match manager {
+        Uvx => uvx::list(),
         Cargo => parse::cargo(&storage::home().map_err(|e| e.to_string())?),
         Uv => Ok(parse::tools(&read(
             "uv",
@@ -113,6 +120,7 @@ fn list(manager: Manager) -> Result<Vec<Item>, String> {
                 "tool",
                 "list",
                 "--show-version-specifiers",
+                "--no-cache",
                 "--color",
                 "never",
             ],
@@ -127,8 +135,19 @@ fn list(manager: Manager) -> Result<Vec<Item>, String> {
 fn check(manager: Manager, items: &mut [Item]) -> Result<(), String> {
     let output = match manager {
         Cargo => read("cargo", &["install-update", "--list"])?,
-        Uv => read("uv", &["tool", "list", "--outdated", "--color", "never"])?,
+        Uv => read(
+            "uv",
+            &[
+                "tool",
+                "list",
+                "--no-cache",
+                "--outdated",
+                "--color",
+                "never",
+            ],
+        )?,
         Npx => return npx::check(items),
+        Uvx => return uvx::check(items),
         Npm => read("npm", &["outdated", "-g", "--json"])?,
         Bun => read("bun", &["outdated", "-g"])?,
         Mas => read("mas", &["outdated", "--inaccurate"])?,
@@ -249,6 +268,9 @@ pub(crate) async fn global_action(
     confirmed: Option<String>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        if manager == Uvx {
+            return uvx::action(&op, &id, confirmed.as_deref());
+        }
         if manager == Npx {
             return npx::action(&op, &id, confirmed.as_deref());
         }

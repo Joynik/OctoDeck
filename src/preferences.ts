@@ -17,13 +17,20 @@ const defaults = {
     favorites: [] as string[],
     excluded: [] as string[],
     following: [] as string[],
+    uvxPins: [] as string[],
     globalFavorites: [] as string[],
     preferredSources: [] as string[],
 };
 type Settings = typeof defaults;
 export type OptionName = Exclude<
     keyof Settings,
-    "widths" | "favorites" | "excluded" | "following" | "preferredSources" | "globalFavorites"
+    | "widths"
+    | "favorites"
+    | "excluded"
+    | "following"
+    | "preferredSources"
+    | "globalFavorites"
+    | "uvxPins"
 >;
 const names = Object.keys(defaults) as (keyof Settings)[];
 let settings = defaults;

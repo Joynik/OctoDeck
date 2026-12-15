@@ -61,6 +61,7 @@ import { createRoot } from "react-dom/client";
 
 import { CatalogContext, categories, membership, useCatalogMetadata } from "@/catalog";
 import { ChangeLog } from "@/components/changes";
+import { DiskAccess } from "@/components/disk-access";
 import { GlobalPackages, type Manager, Managers, type View } from "@/components/global";
 import { Artwork, RowIcon } from "@/components/media";
 import { News, ReleaseNotes } from "@/components/news";
@@ -1327,6 +1328,7 @@ function App({
                                     options={languages}
                                 />
                             </div>
+                            <DiskAccess lang={lang} />
                         </section>
                     </main>
                 )}

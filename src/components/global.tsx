@@ -46,6 +46,7 @@ const managers = {
     brew: ["Homebrew", Beer],
     cargo: ["Cargo", Box],
     uv: ["uv tool", Terminal],
+    uvx: ["uvx", Archive],
     bun: ["Bun", Package],
     npm: ["npm", Boxes],
     npx: ["npx", Archive],
@@ -109,7 +110,13 @@ export function Managers({ lang, manager, view, busy, choose, go }: Nav) {
                     {(Object.keys(views) as View[]).map((v) => {
                         const SymbolIcon = views[v];
                         const name =
-                            labels[manager === "npx" && v === "installed" ? "npxCache" : v][lang];
+                            labels[
+                                v === "installed" && manager === "uvx"
+                                    ? "uvxCache"
+                                    : manager === "npx" && v === "installed"
+                                      ? "npxCache"
+                                      : v
+                            ][lang];
                         return (
                             <Button
                                 key={v}
@@ -142,6 +149,8 @@ type Entry = {
     upgradable: boolean;
     pinned?: boolean;
     origin?: string;
+    cached?: string[];
+    cached_paths?: string[];
 };
 type Inventory = { items: Entry[]; notice: string };
 type Operation = "pin" | "unpin" | "install" | "upgrade" | "remove" | "check";
@@ -247,6 +256,7 @@ function PackageControls({
     const t = (key: keyof typeof labels) => labels[key][lang];
     const { id, name, pinned, managed, upgradable } = entry;
     const npx = manager === "npx";
+    const uvx = manager === "uvx";
     const store = manager === "mas";
     const act = useCallback(
         (e: React.MouseEvent<HTMLElement>) => {
@@ -259,19 +269,27 @@ function PackageControls({
     if (store) {
         actions.push({ op: "open", label: "App Store", icon: ExternalLink });
     } else if (managed && !installed) {
-        actions.push({ op: "install", label: t(npx ? "cacheAdd" : "install"), icon: PackagePlus });
+        actions.push({
+            op: "install",
+            label: t(npx || uvx ? "cacheAdd" : "install"),
+            icon: PackagePlus,
+        });
     } else if (managed) {
         if (upgradable) {
             actions.push({ op: "upgrade", label: t("upgrade"), icon: CircleArrowUp });
         }
-        if (npx) {
+        if (npx || uvx) {
             actions.push({
                 op: pinned ? "unpin" : "pin",
                 label: t(pinned ? "unpin" : "pin"),
                 icon: pinned ? PinOff : Pin,
             });
         }
-        actions.push({ op: "remove", label: t(npx ? "evict" : "remove"), icon: Trash2 });
+        actions.push({
+            op: "remove",
+            label: t(uvx ? "cleanDownloads" : npx ? "evict" : "remove"),
+            icon: Trash2,
+        });
     }
     if (menu) {
         return (
@@ -315,6 +333,49 @@ function PackageControls({
         </>
     );
 }
+function CachedVersions({
+    item,
+    lang,
+    disabled,
+    pinVersion,
+}: Locale & { item: Entry; disabled: boolean; pinVersion: (id: string, version: string) => void }) {
+    const t = (k: keyof typeof labels) => labels[k][lang];
+    const selectedId = item?.id ?? "";
+    const chooseCached = useCallback(
+        (version: string) => pinVersion(selectedId, version === "auto" ? "" : version),
+        [pinVersion, selectedId],
+    );
+    return (
+        <>
+            <div className="batch">
+                <small>{t("cachedVersions")}</small>
+                <Select
+                    value={item.pinned ? item.current : "auto"}
+                    onValueChange={chooseCached}
+                    disabled={disabled}
+                >
+                    <SelectTrigger aria-label={t("cachedVersions")}>
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectGroup>
+                            <SelectItem value="auto">{t("automatic")}</SelectItem>
+                            {item.cached?.map((v) => (
+                                <SelectItem value={v} key={v}>
+                                    {v}
+                                </SelectItem>
+                            ))}
+                        </SelectGroup>
+                    </SelectContent>
+                </Select>
+            </div>
+            <pre>
+                uvx --isolated --from {item.name}
+                {item.pinned ? "==" + item.current : ""} {item.detail.split(",")[0]}
+            </pre>
+        </>
+    );
+}
 const agents = ["codex", "claude-code", "cursor", "opencode"];
 export function GlobalPackages({
     lang,
@@ -344,8 +405,10 @@ export function GlobalPackages({
     const [pending, wait] = useState(true);
     const [checking, markChecking] = useState(false);
     const [stars, setStars] = useState(() => saved("globalFavorites"));
+    const [pins, setPins] = useState(() => saved("uvxPins"));
     const [checked, setChecked] = useState(false);
     const npx = manager === "npx";
+    const uvx = manager === "uvx";
     const skills = manager === "skills";
     const direct = skills && query.trim().startsWith("https://");
     const store = manager === "mas";
@@ -432,13 +495,37 @@ export function GlobalPackages({
         },
         [manager, query, pending, reveal, direct],
     );
+    const pinVersion = useCallback(
+        (id: string, v: string) => {
+            const next = pins.filter((k) => !k.startsWith(id + "="));
+            if (v) {
+                next.push(id + "=" + v);
+            }
+            save("uvxPins", next);
+            setPins(next);
+        },
+        [pins],
+    );
+    const inventory = (data?.items ?? []).map((p) => {
+        if (!uvx || !p.cached) {
+            return p;
+        }
+        const v = pins.find((k) => k.startsWith(p.id + "="))?.split("=")[1];
+        const index = v ? p.cached.indexOf(v) : -1;
+        if (index < 0 || !v) {
+            return p;
+        }
+        return Object.assign({}, p, {
+            current: v,
+            pinned: true,
+            path: p.cached_paths?.[index] ?? p.path,
+            latest: "",
+            upgradable: false,
+        });
+    });
     const favorites = view === "favorites";
     const rows = (
-        browse
-            ? (catalog ?? [])
-            : favorites
-              ? bookmarked(manager, stars, data?.items ?? [])
-              : (data?.items ?? [])
+        browse ? (catalog ?? []) : favorites ? bookmarked(manager, stars, inventory) : inventory
     ).filter(
         (p) =>
             (!updates || p.latest) &&
@@ -451,7 +538,7 @@ export function GlobalPackages({
     );
     const raw = rows.find((p) => p.id === focus) ?? rows[0];
     const resolve = (p: Entry) =>
-        browse ? (data?.items.find((v) => keyFor(manager, v) === keyFor(manager, p)) ?? p) : p;
+        browse ? (inventory.find((v) => keyFor(manager, v) === keyFor(manager, p)) ?? p) : p;
     const item = raw && resolve(raw);
     const choose = useCallback(
         (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
@@ -500,6 +587,13 @@ export function GlobalPackages({
             if (op === "details") {
                 return;
             }
+            if (uvx && (op === "pin" || op === "unpin")) {
+                const cached = data?.items.find((p) => p.id === id);
+                if (cached) {
+                    pinVersion(id, op === "pin" ? cached.current : "");
+                }
+                return;
+            }
             generation.current++;
             markChecking(false);
             fail("");
@@ -519,7 +613,7 @@ export function GlobalPackages({
                 wait(false);
             }
         },
-        [manager, agent, reveal],
+        [manager, agent, reveal, uvx, data, pinVersion],
     );
     const begin = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -571,21 +665,31 @@ export function GlobalPackages({
         managers[manager][0],
         missed.length
             ? t("uncheckedPackages") + " · " + missed.length + "\n" + missed.join("\n")
-            : error === "skillLink"
-              ? t("skillLink")
-              : error === "invalid"
-                ? t("exactPackage")
-                : error === "stale"
-                  ? t("stale")
-                  : error,
+            : error === "diskDenied"
+              ? t("diskDenied")
+              : error === "skillLink"
+                ? t("skillLink")
+                : error === "invalid"
+                  ? t("exactPackage")
+                  : error === "stale"
+                    ? t("stale")
+                    : error,
     );
     const disabled = pending || busy;
-    const hint = manager === "uv" ? "exactPackage" : skills ? "skillLink" : "search";
+    const hint = manager === "uv" || uvx ? "exactPackage" : skills ? "skillLink" : "search";
     return (
         <>
             <section className="global-packages">
                 <div className="bar">
-                    <h1>{t(npx && view === "installed" ? "npxCache" : view)}</h1>
+                    <h1>
+                        {t(
+                            uvx && view === "installed"
+                                ? "uvxCache"
+                                : npx && view === "installed"
+                                  ? "npxCache"
+                                  : view,
+                        )}
+                    </h1>
                     <small>{rows.length}</small>
                     {!browse && (
                         <Button
@@ -678,6 +782,7 @@ export function GlobalPackages({
                     </div>
                 )}
                 {npx && <p>{t("cacheHint")}</p>}
+                {uvx && <p>{t("uvxHint")}</p>}
                 {skills && browse && <p>{t("skillHint")}</p>}
                 {skills && updates && !checked && <p>{t("skillCheck")}</p>}
                 {store && <p>{t("storeHint")}</p>}
@@ -764,7 +869,7 @@ export function GlobalPackages({
                                                         entry={entry}
                                                         focus={p.id}
                                                         manager={manager}
-                                                        installed={!!data?.items.includes(entry)}
+                                                        installed={inventory.includes(entry)}
                                                         disabled={disabled}
                                                         lang={lang}
                                                         run={run}
@@ -788,6 +893,9 @@ export function GlobalPackages({
                                 <pre>{plan.command}</pre>
                                 {npx && (plan.op === "pin" || plan.op === "unpin") && (
                                     <p>{t("cacheSwitch")}</p>
+                                )}
+                                {uvx && (
+                                    <p>{t(plan.op === "remove" ? "uvxCleanHint" : "uvxPrepare")}</p>
                                 )}
                                 {skills && <p>{t("npxHint")}</p>}
                                 {skills && plan.op === "remove" && <p>{t("skillRemoval")}</p>}
@@ -813,11 +921,19 @@ export function GlobalPackages({
                                             entry={item}
                                             focus={raw?.id ?? item.id}
                                             manager={manager}
-                                            installed={!!data?.items.includes(item)}
+                                            installed={inventory.includes(item)}
                                             disabled={disabled}
                                             lang={lang}
                                             run={run}
                                         />
+                                        {uvx && item.managed && item.cached && (
+                                            <CachedVersions
+                                                item={item}
+                                                lang={lang}
+                                                pinVersion={pinVersion}
+                                                disabled={disabled}
+                                            />
+                                        )}
                                         <dl>
                                             <dt>ID</dt>
                                             <dd>{item.id}</dd>

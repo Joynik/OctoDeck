@@ -8,6 +8,10 @@ pub(crate) struct Item {
     pub id: String,
     pub name: String,
     pub(super) current: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) cached: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) cached_paths: Vec<String>,
     pub(super) pinned: bool,
     pub(super) origin: String,
     pub(super) latest: String,
@@ -350,7 +354,7 @@ pub(super) fn catalog(m: Manager, q: &str) -> Result<Vec<Item>, String> {
                 })
                 .collect()
         }
-        Uv if valid(m, q) => {
+        Uv | Uvx if valid(m, q) => {
             let data = crate::brew::catalog::fetch(&format!("https://pypi.org/pypi/{q}/json"))?;
             let info = &data["info"];
             let mut p = row(m, field(info, "name"), field(info, "version"));

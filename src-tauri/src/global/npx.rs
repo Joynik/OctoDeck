@@ -60,8 +60,7 @@ fn entry(dir: &Path) -> Option<Item> {
     })
 }
 pub(super) fn list() -> Result<Vec<Item>, String> {
-    let cache = read("npm", &["config", "get", "cache"])?;
-    let root = Path::new(cache.trim()).join("_npx");
+    let root = super::access::directory(super::Npx)?;
     if !root.is_absolute() || root.is_symlink() {
         return Err("invalid".into());
     }
