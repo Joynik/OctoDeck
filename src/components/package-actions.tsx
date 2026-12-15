@@ -5,6 +5,8 @@ import {
     Ellipsis,
     Eye,
     EyeOff,
+    GitFork,
+    History,
     Pin,
     RefreshCw,
     Trash2,
@@ -24,6 +26,7 @@ type Props = {
     item: Item;
     installed: Item[];
     excluded: boolean;
+    choose: (p: Item, source: boolean) => void;
     toggleExclude: (p: Item) => void;
     execute: (p: Item) => void;
     lang: number;
@@ -38,6 +41,7 @@ export function PackageActions({
     item,
     excluded,
     toggleExclude,
+    choose,
     execute,
     installed,
     lang,
@@ -90,6 +94,8 @@ export function PackageActions({
         },
         [busy, cancel, cask, catalog, id, load, setBusy],
     );
+    const versions = useCallback(() => choose(item, false), [choose, item]);
+    const sources = useCallback(() => choose(item, true), [choose, item]);
     const togglePin = useCallback(() => act(pinned ? "unpin" : "pin", null), [act, pinned]);
     const previewRemoval = useCallback(() => act("uninstall", null), [act]);
     const previewPurge = useCallback(() => act("purge", null), [act]);
@@ -116,6 +122,16 @@ export function PackageActions({
                     <Entry disabled={busy} onSelect={change}>
                         <Download />
                         {t(item.current ? "upgrade" : "install")}
+                    </Entry>
+                )}
+                <Entry disabled={busy || pinned} onSelect={versions}>
+                    <History />
+                    {t("selectVersion")}
+                </Entry>
+                {item.current && (
+                    <Entry disabled={busy || pinned} onSelect={sources}>
+                        <GitFork />
+                        {t("switchSource")}
                     </Entry>
                 )}
                 {item.current && (

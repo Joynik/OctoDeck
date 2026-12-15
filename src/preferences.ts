@@ -17,9 +17,13 @@ const defaults = {
     favorites: [] as string[],
     excluded: [] as string[],
     following: [] as string[],
+    preferredSources: [] as string[],
 };
 type Settings = typeof defaults;
-export type OptionName = Exclude<keyof Settings, "widths" | "favorites" | "excluded" | "following">;
+export type OptionName = Exclude<
+    keyof Settings,
+    "widths" | "favorites" | "excluded" | "following" | "preferredSources"
+>;
 const names = Object.keys(defaults) as (keyof Settings)[];
 let settings = defaults;
 let writable = false;

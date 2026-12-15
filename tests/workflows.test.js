@@ -259,6 +259,7 @@ test("portable preferences preserve subscriptions and exclude the inventory", as
         widths: [220, 345],
         favorites: ["true:example"],
         following: ["org/project"],
+        preferredSources: ["false:alpha=org/project/alpha"],
         excluded: ["false:alpha"],
     };
     expect(decodeSettings(backup)).toMatchObject(backup);

@@ -1538,3 +1538,53 @@ nav [data-slot="button"] {
     padding: 12px;
     user-select: text;
 }
+.tag.pinned {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--orange);
+}
+.tag.pinned svg {
+    width: 11px;
+    height: 11px;
+}
+.version-dialog {
+    width: min(500px, 92vw);
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+.version-dialog [data-slot="select-trigger"] {
+    width: 100%;
+    min-width: 0;
+}
+.version-dialog pre {
+    max-height: 32vh;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+.version-options {
+    z-index: 110;
+    max-width: min(490px, 90vw);
+}
+.source-choice {
+    display: block;
+    overflow-wrap: anywhere;
+    color: var(--blue);
+}
+.target-version .version-pick {
+    width: 100%;
+    height: auto;
+    padding: 5px 8px;
+    text-align: left;
+    white-space: normal;
+    justify-content: space-between;
+}
+.version-pick b {
+    min-width: 0;
+}
+.version-dialog .batch {
+    flex-wrap: wrap;
+}

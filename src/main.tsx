@@ -10,6 +10,7 @@ import {
     BrushCleaning,
     ChartNoAxesColumn,
     Check,
+    ChevronDown,
     ChevronRight,
     CircleArrowUp,
     Clapperboard,
@@ -86,6 +87,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import type { Selection } from "@/components/versions";
 import { trustTarget } from "@/notifications";
 import { initialize, inventory, type OptionName, save, saved } from "@/preferences";
 
@@ -160,6 +162,9 @@ const categoryIcons = {
     other: Shapes,
 } satisfies Record<(typeof categories)[number], typeof Box>;
 const colors = ["graphite", "yellow", "blue", "violet", "green", "rose"] as const;
+const Versions = React.lazy(async () => ({
+    default: (await import("@/components/versions")).Versions,
+}));
 const pageSize = 60;
 const key = (p: Package) => String(p.cask) + ":" + p.id;
 function preference(name: OptionName, limit: number) {
@@ -299,6 +304,31 @@ function App({
     const memberships = useMemo(
         () => new Map(packages.map((p) => [key(p), membership(metadata, p)])),
         [metadata, packages],
+    );
+    const [selection, setSelection] = useState<Selection>();
+    const chooseVersion = useCallback(
+        (target: Package, fromTap: boolean) => setSelection({ item: target, source: fromTap }),
+        [],
+    );
+    const closeVersion = useCallback(() => setSelection(undefined), []);
+    const [preferred, setPreferred] = useState(() => saved("preferredSources"));
+    const preferenceFor = useCallback(
+        (p: Package) =>
+            p.current
+                ? (preferred.find((s) => s.startsWith(key(p) + "="))?.split("=")[1] ?? "")
+                : "",
+        [preferred],
+    );
+    const rememberSource = useCallback(
+        (p: Package, target: string) => {
+            const next = preferred.filter((s) => !s.startsWith(key(p) + "="));
+            if (target) {
+                next.push(key(p) + "=" + target);
+            }
+            save("preferredSources", next);
+            setPreferred(next);
+        },
+        [preferred],
     );
     const [excluded, setExcluded] = useState(() => saved("excluded"));
     const [source, setSource] = useState("");
@@ -637,8 +667,8 @@ function App({
             }
         }
     }
-    const eligible = filtered.filter((p) => p.outdated && !p.pinned);
-    const chosen = updates.filter((p) => picked.includes(key(p)));
+    const eligible = filtered.filter((p) => p.outdated && !p.pinned && !preferenceFor(p));
+    const chosen = updates.filter((p) => picked.includes(key(p)) && !preferenceFor(p));
     const hiddenCount = chosen.filter((p) => !filtered.includes(p)).length;
     const { chooseAll, upgradeSelected } = useBatch(
         eligible,
@@ -686,6 +716,10 @@ function App({
             if (blocked) {
                 return;
             }
+            if (preferenceFor(target)) {
+                chooseVersion(target, true);
+                return;
+            }
             setBusy("updating");
             let failure = "";
             try {
@@ -699,7 +733,7 @@ function App({
             }
             await load(browsing, failure);
         },
-        [blocked, browsing, load],
+        [blocked, browsing, load, preferenceFor, chooseVersion],
     );
     const showApplication = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -712,6 +746,14 @@ function App({
             }).catch((err) => setError(String(err)));
         },
         [item, blocked],
+    );
+    const openVersion = useCallback(
+        () => item && chooseVersion(item, !!preferenceFor(item)),
+        [item, chooseVersion, preferenceFor],
+    );
+    const finishVersion = useCallback(
+        (failure: string) => load(browsing, failure),
+        [browsing, load],
     );
     const primary = useCallback(() => item && execute(item), [execute, item]);
     const excludeSelected = useCallback(() => item && toggleExclude(item), [toggleExclude, item]);
@@ -912,6 +954,7 @@ function App({
             load={load}
             catalog={browsing}
             execute={execute}
+            choose={chooseVersion}
             toggleExclude={toggleExclude}
             excluded={excluded.includes(key(p))}
         />
@@ -937,8 +980,9 @@ function App({
                     <Source item={p} lang={lang} />
                     {p.dependency && <small title={t("dependency")}>↳</small>}
                     {p.pinned && (
-                        <span title={t("pinned")}>
+                        <span className="tag pinned">
                             <Pin />
+                            {t("pinned")}
                         </span>
                     )}
                 </div>
@@ -1221,6 +1265,20 @@ function App({
                             </div>
                         </section>
                     </main>
+                )}
+                {selection && (
+                    <React.Suspense fallback={null}>
+                        <Versions
+                            item={selection.item}
+                            source={selection.source}
+                            preferred={preferenceFor(selection.item)}
+                            lang={lang}
+                            remember={rememberSource}
+                            close={closeVersion}
+                            finish={finishVersion}
+                            setBusy={setBusy}
+                        />
+                    </React.Suspense>
                 )}
                 <main hidden={settings} className={operational ? "tool-page" : undefined}>
                     <nav>
@@ -1657,19 +1715,57 @@ function App({
                                             (!item.current || item.latest !== item.current) && (
                                                 <div className="target-version">
                                                     <small>
-                                                        {t(op ? "targetVersion" : "latest")}
+                                                        {t(
+                                                            op && !preferenceFor(item)
+                                                                ? "targetVersion"
+                                                                : "latest",
+                                                        )}
                                                     </small>
-                                                    <b>{item.latest}</b>
+                                                    {op && !item.pinned && !preferenceFor(item) ? (
+                                                        <Button
+                                                            variant="outline"
+                                                            className="version-pick"
+                                                            onClick={openVersion}
+                                                            disabled={
+                                                                blocked || infoLoading || infoFailed
+                                                            }
+                                                            aria-label={t("selectVersion")}
+                                                        >
+                                                            <b>{item.latest}</b>
+                                                            <ChevronDown />
+                                                        </Button>
+                                                    ) : (
+                                                        <b>{item.latest}</b>
+                                                    )}
                                                 </div>
                                             )}
                                         <div className="primary-actions">
+                                            {!op && !item.path && (
+                                                <Button
+                                                    variant="outline"
+                                                    disabled={
+                                                        blocked ||
+                                                        item.pinned ||
+                                                        infoLoading ||
+                                                        infoFailed
+                                                    }
+                                                    onClick={openVersion}
+                                                >
+                                                    <History />
+                                                    {t(
+                                                        preferenceFor(item)
+                                                            ? "switchSource"
+                                                            : "selectVersion",
+                                                    )}
+                                                </Button>
+                                            )}
                                             {op && (
                                                 <Button
                                                     disabled={blocked || infoLoading || infoFailed}
                                                     onClick={primary}
                                                 >
                                                     <Download />
-                                                    {t(op)}
+                                                    {t(preferenceFor(item) ? "switchSource" : op)}
                                                 </Button>
                                             )}
                                             {item.current && item.path && (
@@ -1695,6 +1791,31 @@ function App({
                                                         <FolderOpen />
                                                     </Button>
                                                 </>
+                                            )}
+                                            {((!op && item.path) || (!item.latest && op)) && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="icon"
+                                                    title={t(
+                                                        preferenceFor(item)
+                                                            ? "switchSource"
+                                                            : "selectVersion",
+                                                    )}
+                                                    aria-label={t(
+                                                        preferenceFor(item)
+                                                            ? "switchSource"
+                                                            : "selectVersion",
+                                                    )}
+                                                    disabled={
+                                                        blocked ||
+                                                        item.pinned ||
+                                                        infoLoading ||
+                                                        infoFailed
+                                                    }
+                                                    onClick={openVersion}
+                                                >
+                                                    <History />
+                                                </Button>
                                             )}
                                             {item.current && (
                                                 <Button
@@ -1722,6 +1843,11 @@ function App({
                                             )}
                                         </div>
                                     </div>
+                                    {preferenceFor(item) && (
+                                        <small className="source-choice">
+                                            {item.tap} → {preferenceFor(item)}
+                                        </small>
+                                    )}
                                     {((item.current && item.path) || repository) && (
                                         <div className="tabs">
                                             {(["overview", "security", "release"] as const).map(

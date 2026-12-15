@@ -356,6 +356,68 @@ export const labels = {
     name: ["Package", "Пакет", "Пакунок"],
     current: ["Installed", "Установлено", "Встановлено"],
     latest: ["Available", "Доступно", "Доступно"],
+    selectVersion: ["Choose version", "Выбрать версию", "Вибрати версію"],
+    switchSource: ["Change source", "Сменить источник", "Змінити джерело"],
+    currentSource: ["Installed from here", "Текущий источник", "Поточне джерело"],
+    latestStable: ["Latest", "Последняя", "Остання"],
+    enterVersion: ["Enter version…", "Указать версию…", "Вказати версію…"],
+    archive: ["History", "Архив", "Архів"],
+    saveSource: ["Save selection", "Сохранить выбор", "Зберегти вибір"],
+    restoreStable: [
+        "Homebrew will reinstall the current official Cask without zap.",
+        "Homebrew переустановит актуальный официальный Cask без zap.",
+        "Homebrew перевстановить актуальний офіційний Cask без zap.",
+    ],
+    archiveHint: [
+        "Creates a local Tap and trusts this archived Homebrew Cask. Reinstallation replaces the app without zap. Older builds may be unsafe or unavailable. Pin manually after installation.",
+        "ToolAtlas создаст локальный Tap. Homebrew доверит выбранному архивному Cask и заменит приложение без zap. Старая сборка может быть уязвима или недоступна. Закрепите версию вручную при необходимости.",
+        "ToolAtlas створить локальний Tap. Homebrew надасть довіру вибраному архівному Cask і замінить програму без zap. Стара збірка може бути вразливою або недоступною. За потреби закріпіть версію вручну.",
+    ],
+    variantHint: [
+        "Homebrew installs this Cask separately. Its commands can differ. Conflicting apps may block installation.",
+        "Homebrew установит отдельный Cask. Его команды могут отличаться. Конфликт с установленным приложением может помешать установке.",
+        "Homebrew встановить окремий Cask. Його команди можуть відрізнятися. Конфлікт зі встановленою програмою може завадити встановленню.",
+    ],
+    formulaHint: [
+        "Homebrew may create a personal Tap and build from source. ToolAtlas switches command links and keeps the previous Formula. Pin manually if needed.",
+        "Homebrew может создать личный Tap и собрать пакет из исходников. ToolAtlas переключит ссылки на команды и сохранит предыдущую Formula. При необходимости закрепите версию вручную.",
+        "Homebrew може створити особистий Tap і зібрати пакунок із джерел. ToolAtlas перемкне посилання на команди та збереже попередню Formula. За потреби закріпіть версію вручну.",
+    ],
+    sourceHint: [
+        "Saving changes only the preferred source in ToolAtlas. Preview checks an upgrade from this Tap. Compare both projects before confirming. An upgrade replaces program files.",
+        "Сохранение меняет только выбор в ToolAtlas. Предпросмотр проверит обновление из выбранного Tap. Сравните проекты перед подтверждением. Обновление заменит файлы программы.",
+        "Збереження змінює лише вибір у ToolAtlas. Перегляд перевірить оновлення з вибраного Tap. Порівняйте проєкти до підтвердження. Оновлення замінить файли програми.",
+    ],
+    noSources: [
+        "No matching package in another trusted Tap.",
+        "В других доверенных Tap нет пакета того же типа и имени.",
+        "В інших довірених Tap немає пакунка з таким самим типом та назвою.",
+    ],
+    historyOffline: [
+        "GitHub history unavailable. Local options still work.",
+        "История GitHub недоступна. Локальные варианты по-прежнему доступны.",
+        "Історія GitHub недоступна. Локальні варіанти й надалі доступні.",
+    ],
+    linkFailed: [
+        "Homebrew did not activate the selected Formula. Check the command links.",
+        "Homebrew не активировал выбранную Formula. Проверьте ссылки на команды.",
+        "Homebrew не активував вибрану Formula. Перевірте посилання на команди.",
+    ],
+    noHistory: [
+        "No other versions found.",
+        "Другие версии не найдены.",
+        "Інших версій не знайдено.",
+    ],
+    sameVersion: [
+        "No version change available. The installed source is unchanged.",
+        "Смена версии недоступна. Источник установки не изменился.",
+        "Зміна версії недоступна. Джерело встановлення не змінилося.",
+    ],
+    sourceUnchanged: [
+        "Homebrew did not confirm the new source. Check the installed package.",
+        "Homebrew не подтвердил переход на новый источник. Проверьте установленный пакет.",
+        "Homebrew не підтвердив перехід на нове джерело. Перевірте встановлений пакунок.",
+    ],
     pinned: ["Pinned", "Закреплено", "Закріплено"],
     install: ["Install", "Установить", "Встановити"],
     upgrade: ["Update", "Обновить", "Оновити"],
@@ -395,6 +457,10 @@ export const labels = {
 
 export function message(text: string, lang: number) {
     if (
+        text === "linkFailed" ||
+        text === "noHistory" ||
+        text === "sameVersion" ||
+        text === "sourceUnchanged" ||
         text === "noZap" ||
         text === "stale" ||
         text === "mismatch" ||
