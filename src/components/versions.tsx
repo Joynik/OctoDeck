@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { labels, message } from "@/i18n";
 import type { Package } from "@/main";
+import { otherName, sourceOptions } from "@/source-options";
 
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -22,7 +23,7 @@ export type Selection = { item: Package; source: boolean };
 type Props = Selection & {
     lang: number;
     preferred: string;
-    remember: (p: Package, target: string) => void;
+    remember: (p: Package, target: string, activated?: boolean) => void;
     close: () => void;
     finish: (error: string) => Promise<void>;
     setBusy: (v: "updating" | null) => void;
@@ -45,6 +46,7 @@ export function Versions({
     const [choice, select] = useState(
         source ? (preferred ? "source:" + preferred : "current") : "latest",
     );
+    const [query, search] = useState("");
     const [typed, write] = useState("");
     const [variants, setVariants] = useState<string[]>();
     const [history, setHistory] = useState<Revision[]>();
@@ -61,9 +63,11 @@ export function Versions({
             .then((list) => {
                 if (active) {
                     setVariants(
-                        (list ?? []).toSorted((a, b) =>
-                            b.localeCompare(a, "en", { numeric: true }),
-                        ),
+                        source
+                            ? (list ?? [])
+                            : (list ?? []).toSorted((a, b) =>
+                                  b.localeCompare(a, "en", { numeric: true }),
+                              ),
                     );
                 }
                 return undefined;
@@ -95,11 +99,34 @@ export function Versions({
     }, [id, cask, source, canReadHistory]);
     const [kind, value = ""] = choice.split(":");
     const target = kind === "custom" ? typed.trim() : value;
+    const manual = source && !cask && !item.dependency;
+    const mapping = manual && kind === "source" && otherName(id, target);
+    const options = React.useMemo(
+        () =>
+            manual
+                ? sourceOptions(id, variants ?? [], query, target)
+                : { exact: variants ?? [], matches: [] },
+        [id, manual, variants, query, target],
+    );
     const change = useCallback((v: string) => {
         select(v);
         preview("");
         fail("");
     }, []);
+    const filter = useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => {
+            search(e.target.value.toLowerCase());
+            change("current");
+        },
+        [change],
+    );
+    const pick = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            change("source:" + e.currentTarget.value);
+            search("");
+        },
+        [change],
+    );
     const enter = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         write(e.target.value);
         preview("");
@@ -125,7 +152,12 @@ export function Versions({
         work(true);
         fail("");
         setBusy("updating");
-        const choiceData = { id, cask, kind: kind === "custom" ? "formula" : kind, target };
+        const choiceData = {
+            id,
+            cask,
+            kind: mapping ? "mapping" : kind === "custom" ? "formula" : kind,
+            target,
+        };
         let failure = "";
         try {
             const result = await invoke<string | null>("apply_version", {
@@ -135,7 +167,7 @@ export function Versions({
             if (!plan && result) {
                 preview(result);
             } else if (plan && result === null && source) {
-                remember(item, "");
+                remember(item, mapping ? target : "", mapping);
             }
         } catch (e) {
             failure = String(e) || "error";
@@ -148,7 +180,21 @@ export function Versions({
             work(false);
             setBusy(null);
         }
-    }, [id, cask, kind, target, plan, working, source, item, remember, close, finish, setBusy]);
+    }, [
+        id,
+        cask,
+        kind,
+        target,
+        mapping,
+        plan,
+        working,
+        source,
+        item,
+        remember,
+        close,
+        finish,
+        setBusy,
+    ]);
     const title = t(source ? "switchSource" : "selectVersion");
     const waiting = !variants || (!source && canReadHistory && !history);
     const missing = source && kind === "source" && !variants?.includes(target);
@@ -183,12 +229,12 @@ export function Versions({
                                         {latest && !archived ? " · " + latest : ""}
                                     </SelectItem>
                                 )}
-                                {source && preferred && !variants?.includes(preferred) && (
+                                {source && preferred && !options.exact.includes(preferred) && (
                                     <SelectItem value={"source:" + preferred} disabled>
                                         {preferred}
                                     </SelectItem>
                                 )}
-                                {variants?.map((v) => (
+                                {options.exact.map((v) => (
                                     <SelectItem
                                         key={v}
                                         value={(source ? "source:" : "variant:") + v}
@@ -221,7 +267,39 @@ export function Versions({
                     )}
                     {historyError && <small>{t("historyOffline")}</small>}
                     {waiting && <small>{t("loading")}</small>}
-                    {source && <p>{t("sourceHint")}</p>}
+                    {manual && !plan && (
+                        <div className="match-target">
+                            <label htmlFor="formula-search">{t("matchFormula")}</label>
+                            <Input
+                                id="formula-search"
+                                type="search"
+                                value={query}
+                                placeholder={t("searchFormula")}
+                                onChange={filter}
+                                disabled={working}
+                            />
+                            {(!mapping || query) && (
+                                <div className="match-list">
+                                    {options.matches.map((full) => (
+                                        <Button
+                                            key={full}
+                                            variant="ghost"
+                                            value={full}
+                                            disabled={working}
+                                            onClick={pick}
+                                        >
+                                            <b>{full.split("/").at(-1)}</b>
+                                            <small>{full.slice(0, full.lastIndexOf("/"))}</small>
+                                        </Button>
+                                    ))}
+                                </div>
+                            )}
+                            {query && !waiting && !options.matches.length && (
+                                <small>{t("empty")}</small>
+                            )}
+                        </div>
+                    )}
+                    {source && <p>{t(mapping ? "mappingHint" : "sourceHint")}</p>}
                     {source && !waiting && !variants.length && <small>{t("noSources")}</small>}
                     {!source &&
                         !waiting &&
@@ -236,16 +314,20 @@ export function Versions({
                     {(kind === "custom" || kind === "formula" || (!cask && kind === "variant")) && (
                         <p>{t("formulaHint")}</p>
                     )}
+                    {mapping && item.linked === false && <small>{t("noCommands")}</small>}
                     {plan && <pre>{plan}</pre>}
                     {error && <p role="alert">{message(error, lang)}</p>}
                     <div className="batch">
-                        {source && !plan && target !== preferred && (
+                        {source && !plan && !query && target !== preferred && (
                             <Button variant="outline" disabled={working || missing} onClick={save}>
                                 {t("saveSource")}
                             </Button>
                         )}
                         {(!source || kind === "source") && (
-                            <Button disabled={working || invalid} onClick={run}>
+                            <Button
+                                disabled={working || invalid || (mapping && item.linked === false)}
+                                onClick={run}
+                            >
                                 {t(working ? "checking" : plan ? "confirm" : "preview")}
                             </Button>
                         )}

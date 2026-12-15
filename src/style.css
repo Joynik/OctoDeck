@@ -1588,3 +1588,29 @@ nav [data-slot="button"] {
 .version-dialog .batch {
     flex-wrap: wrap;
 }
+.match-target {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+}
+.match-target label {
+    font-weight: 550;
+}
+.match-list {
+    max-height: 164px;
+    overflow-y: auto;
+}
+.match-list button {
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+}
+.match-list b,
+.match-list small {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+.match-list small {
+    color: var(--quiet);
+}

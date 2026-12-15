@@ -383,6 +383,32 @@ export const labels = {
         "Homebrew может создать личный Tap и собрать пакет из исходников. ToolAtlas переключит ссылки на команды и сохранит предыдущую Formula. При необходимости закрепите версию вручную.",
         "Homebrew може створити особистий Tap і зібрати пакунок із джерел. ToolAtlas перемкне посилання на команди та збереже попередню Formula. За потреби закріпіть версію вручну.",
     ],
+    matchFormula: [
+        "Match a differently named Formula",
+        "Сопоставить с другой Formula",
+        "Зіставити з іншою Formula",
+    ],
+    searchFormula: [
+        "Package name or owner/tap/name",
+        "Имя пакета или автор/tap/имя",
+        "Назва пакунка або автор/tap/назва",
+    ],
+    mappingHint: [
+        "Saving only records the match. Confirming installs the target if needed and switches command links. The old Formula stays installed. Check both projects and their commands.",
+        "Сохранение запомнит только соответствие. После подтверждения ToolAtlas при необходимости установит вторую Formula и переключит ссылки на команды. Исходная Formula останется на диске. Сверьте оба проекта и команды.",
+        "Збереження лише запам’ятає відповідність. Після підтвердження ToolAtlas за потреби встановить другу Formula та перемкне посилання на команди. Початкова Formula залишиться на диску. Звірте обидва проєкти й команди.",
+    ],
+    noCommands: [
+        "No active command links to switch. Check the active Formula.",
+        "Нет активных ссылок для переключения. Проверьте, какая Formula активна.",
+        "Немає активних посилань для перемикання. Перевірте, яка Formula активна.",
+    ],
+    missingCommands: [
+        "The target lacks required executables. Original links remain. The target may be installed without links.",
+        "У новой Formula нет нужных команд. Старые ссылки сохранены. Новая Formula могла установиться без ссылок.",
+        "У нової Formula немає потрібних команд. Старі посилання збережено. Нову Formula могло бути встановлено без посилань.",
+    ],
+    unlinked: ["Unlinked", "Без ссылок", "Без посилань"],
     sourceHint: [
         "Saving changes only the preferred source in ToolAtlas. Preview checks an upgrade from this Tap. Compare both projects before confirming. An upgrade replaces program files.",
         "Сохранение меняет только выбор в ToolAtlas. Предпросмотр проверит обновление из выбранного Tap. Сравните проекты перед подтверждением. Обновление заменит файлы программы.",
@@ -457,6 +483,8 @@ export const labels = {
 
 export function message(text: string, lang: number) {
     if (
+        text === "noCommands" ||
+        text === "missingCommands" ||
         text === "linkFailed" ||
         text === "noHistory" ||
         text === "sameVersion" ||

@@ -90,6 +90,7 @@ import {
 import type { Selection } from "@/components/versions";
 import { trustTarget } from "@/notifications";
 import { initialize, inventory, type OptionName, save, saved } from "@/preferences";
+import { otherName } from "@/source-options";
 
 import { labels, languages, message } from "./i18n";
 
@@ -107,6 +108,7 @@ export type Package = {
     current: string;
     latest: string;
     pinned: boolean;
+    linked?: boolean;
     outdated: boolean;
     description: string;
     dependencies: [string, boolean][];
@@ -320,8 +322,16 @@ function App({
         [preferred],
     );
     const rememberSource = useCallback(
-        (p: Package, target: string) => {
-            const next = preferred.filter((s) => !s.startsWith(key(p) + "="));
+        (p: Package, target: string, activated = false) => {
+            const origin = p.tap + "/" + p.id.split("/").at(-1);
+            const reverse = target.startsWith("homebrew/core/")
+                ? target.slice("homebrew/core/".length)
+                : target;
+            const next = preferred.filter(
+                (s) =>
+                    !s.startsWith(key(p) + "=") &&
+                    !(activated && s === "false:" + reverse + "=" + origin),
+            );
             if (target) {
                 next.push(key(p) + "=" + target);
             }
@@ -967,8 +977,8 @@ function App({
             {tab === 1 && (
                 <UpdateCheck
                     item={p}
-                    disabled={!!busy}
-                    checked={picked.includes(key(p))}
+                    disabled={!!busy || !!preferenceFor(p)}
+                    checked={!preferenceFor(p) && picked.includes(key(p))}
                     toggle={togglePackage}
                 />
             )}
@@ -978,6 +988,11 @@ function App({
                     <b title={p.name}>{p.name}</b>
                     {badge(p)}
                     <Source item={p} lang={lang} />
+                    {!p.cask && p.linked === false && otherName(p.id, preferenceFor(p)) && (
+                        <span className="tag" title={preferenceFor(p)}>
+                            {t("unlinked")}
+                        </span>
+                    )}
                     {p.dependency && <small title={t("dependency")}>↳</small>}
                     {p.pinned && (
                         <span className="tag pinned">
