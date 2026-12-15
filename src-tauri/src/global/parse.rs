@@ -9,6 +9,7 @@ pub(crate) struct Item {
     pub name: String,
     pub(super) current: String,
     pub(super) pinned: bool,
+    pub(super) origin: String,
     pub(super) latest: String,
     pub(super) detail: String,
     pub(super) path: String,
@@ -84,6 +85,31 @@ pub(super) fn tools(text: &str) -> Vec<Item> {
                 name,
                 version.split_whitespace().next().unwrap_or_default(),
             );
+            if let Some((_, value)) = version.split_once("[required:") {
+                let spec = value.trim().trim_end_matches(']').trim();
+                if spec.contains("://") || spec.starts_with('/') || spec.starts_with("git+") {
+                    // Never expose credentials, query parameters or local source paths.
+                    p.upgradable = false;
+                    let git = spec.starts_with("git+");
+                    let url = tauri::Url::parse(spec.trim_start_matches("git+")).ok();
+                    p.origin = url
+                        .as_ref()
+                        .and_then(|u| {
+                            u.host_str().map(|h| {
+                                format!("{}{}{}", if git { "Git · " } else { "" }, h, u.path())
+                            })
+                        })
+                        .unwrap_or_else(|| "URL".into());
+                    if git && let Some((_, rev)) = p.origin.rsplit_once('@') {
+                        p.pinned = rev.trim_start_matches('v') == p.current
+                            || (rev.len() >= 7 && rev.bytes().all(|b| b.is_ascii_hexdigit()));
+                    }
+                } else if spec.starts_with("==") && !spec.contains('*') {
+                    p.pinned = true;
+                    p.upgradable = false;
+                    p.origin = spec.into();
+                }
+            }
             if let Some((_, latest)) = version.split_once("[latest: ") {
                 p.latest = latest.trim_end_matches(']').into();
             }
@@ -233,7 +259,7 @@ pub(super) fn updates(manager: Manager, items: &mut [Item], text: &str) -> Resul
     }
     if manager == Uv {
         for item in tools(text) {
-            if let Some(p) = items.iter_mut().find(|p| p.id == item.id) {
+            if let Some(p) = items.iter_mut().find(|p| p.id == item.id && p.upgradable) {
                 p.latest = item.latest;
             }
         }
@@ -367,6 +393,25 @@ mod tests {
             && p.managed
             && p.detail == "flowkit-labs/skills"));
         assert!(items.iter().any(|p| p.id == "local" && !p.managed));
+    }
+    #[test]
+    fn uv_respects_direct_sources_and_exact_versions() {
+        let mut rows = tools(
+            "blender-mcp v1.0.3 [required:  git+https://user:secret@projects.blender.org/lab/blender_mcp.git@v1.0.3#subdirectory=mcp\n]\n- blender-mcp\nfoo v1 [required: ==1]\nruff v1",
+        );
+        updates(
+            Uv,
+            &mut rows,
+            "blender-mcp v1.0.3 [latest: 2.0.0]\nfoo v1 [latest: 2]\nruff v1 [latest: 2]",
+        )
+        .unwrap();
+        assert_eq!(
+            rows[0].origin,
+            "Git · projects.blender.org/lab/blender_mcp.git@v1.0.3"
+        );
+        assert!(rows[0].pinned && !rows[0].upgradable && rows[0].latest.is_empty());
+        assert!(rows[1].pinned && rows[1].latest.is_empty());
+        assert_eq!(rows[2].latest, "2");
     }
     #[test]
     fn native_formats() {

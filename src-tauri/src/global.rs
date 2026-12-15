@@ -109,7 +109,13 @@ fn list(manager: Manager) -> Result<Vec<Item>, String> {
         Cargo => parse::cargo(&storage::home().map_err(|e| e.to_string())?),
         Uv => Ok(parse::tools(&read(
             "uv",
-            &["tool", "list", "--color", "never"],
+            &[
+                "tool",
+                "list",
+                "--show-version-specifiers",
+                "--color",
+                "never",
+            ],
         )?)),
         Npx => npx::list(),
         Npm => parse::npm(&read("npm", &["list", "--global", "--depth=0", "--json"])?),
