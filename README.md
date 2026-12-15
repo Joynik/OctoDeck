@@ -14,6 +14,8 @@ ToolAtlas requires a Mac with Apple silicon running macOS 15 Sequoia or later.
 brew install --cask joynik/tap/toolatlas
 ```
 
+The Homebrew cask removes the macOS quarantine attribute from ToolAtlas.app after installation.
+
 You can also [download the DMG](https://github.com/Joynik/ToolAtlas/releases/latest) and drag
 ToolAtlas into Applications. ToolAtlas uses an ad hoc signature and has not been notarized by Apple.
 macOS may ask for confirmation the first time you open it.

@@ -39,6 +39,10 @@ cask.write_text(f'''cask "toolatlas" do
   depends_on macos: ">= :sequoia"
 
   app "ToolAtlas.app"
+
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{{{appdir}}}}/ToolAtlas.app"]
+  end
 end
 ''')
 
