@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
+    Archive,
     Beer,
     Box,
     Boxes,
@@ -8,6 +9,8 @@ import {
     History,
     Package,
     PackagePlus,
+    Pin,
+    PinOff,
     RefreshCw,
     Search,
     Star,
@@ -41,6 +44,7 @@ const managers = {
     uv: ["uv tool", Terminal],
     bun: ["Bun", Package],
     npm: ["npm", Boxes],
+    npx: ["npx", Archive],
     mas: ["Mac App Store", Store],
     skills: ["skills.sh", WandSparkles],
 } as const;
@@ -94,7 +98,8 @@ export function Managers({ lang, manager, view, busy, choose, go }: Nav) {
                     <small>{labels.globalScope[lang]}</small>
                     {(Object.keys(views) as View[]).map((v) => {
                         const SymbolIcon = views[v];
-                        const name = labels[v][lang];
+                        const name =
+                            labels[manager === "npx" && v === "installed" ? "npxCache" : v][lang];
                         return (
                             <Button
                                 key={v}
@@ -125,9 +130,10 @@ type Entry = {
     path: string;
     managed: boolean;
     upgradable: boolean;
+    pinned?: boolean;
 };
 type Inventory = { items: Entry[]; notice: string };
-type Operation = "install" | "upgrade" | "remove" | "check";
+type Operation = "pin" | "unpin" | "install" | "upgrade" | "remove" | "check";
 type Plan = { op: Operation; id: string; agent: string; command: string };
 type Info = {
     developerName?: string;
@@ -179,13 +185,16 @@ function StoreInfo({ id, lang }: { id: string } & Locale) {
     );
 }
 function identity(m: Manager, p: Entry) {
+    if (m === "npx") {
+        return p.name;
+    }
     if (m === "skills" && !p.id.startsWith("https://") && p.detail.split("/").length === 2) {
         return "https://skills.sh/" + p.detail + "/" + p.id;
     }
     return p.id;
 }
 const keyFor = (m: Manager, p: Entry) => m + ":" + identity(m, p);
-function bookmarked(m: Manager, stars: string[], items: Entry[]) {
+function bookmarked(m: Manager, stars: string[], items: Entry[]): Entry[] {
     return stars
         .filter((k) => k.startsWith(m + ":"))
         .map((k) => {
@@ -231,8 +240,10 @@ export function GlobalPackages({
     const [message, report] = useState("");
     const [error, fail] = useState("");
     const [pending, wait] = useState(true);
+    const [checking, markChecking] = useState(false);
     const [stars, setStars] = useState(() => saved("globalFavorites"));
     const [checked, setChecked] = useState(false);
+    const npx = manager === "npx";
     const skills = manager === "skills";
     const direct = skills && query.trim().startsWith("https://");
     const store = manager === "mas";
@@ -255,6 +266,8 @@ export function GlobalPackages({
                 receive(first);
                 fail(first.notice);
                 if (check && !updates && first.items.length) {
+                    wait(false);
+                    markChecking(true);
                     const fresh = await invoke<Inventory>("inventory_global", {
                         manager,
                         updates: true,
@@ -272,6 +285,7 @@ export function GlobalPackages({
                 }
             } finally {
                 if (ticket === generation.current) {
+                    markChecking(false);
                     wait(false);
                 }
             }
@@ -369,6 +383,7 @@ export function GlobalPackages({
     const begin = useCallback(
         async (e: React.MouseEvent<HTMLButtonElement>) => {
             generation.current++;
+            markChecking(false);
             const op = e.currentTarget.value as Operation;
             const id =
                 op === "check"
@@ -441,7 +456,7 @@ export function GlobalPackages({
         <>
             <section className="global-packages">
                 <div className="bar">
-                    <h1>{t(view)}</h1>
+                    <h1>{t(npx && view === "installed" ? "npxCache" : view)}</h1>
                     <small>{rows.length}</small>
                     {!browse && (
                         <Button
@@ -450,9 +465,9 @@ export function GlobalPackages({
                             title={t("refresh")}
                             aria-label={t("refresh")}
                             onClick={refresh}
-                            disabled={disabled}
+                            disabled={disabled || checking}
                         >
-                            <RefreshCw className={pending ? "animate-spin" : ""} />
+                            <RefreshCw className={pending || checking ? "animate-spin" : ""} />
                         </Button>
                     )}
                 </div>
@@ -533,6 +548,7 @@ export function GlobalPackages({
                         )}
                     </div>
                 )}
+                {npx && <p>{t("cacheHint")}</p>}
                 {skills && browse && <p>{t("skillHint")}</p>}
                 {skills && updates && !checked && <p>{t("skillCheck")}</p>}
                 {store && <p>{t("storeHint")}</p>}
@@ -547,7 +563,7 @@ export function GlobalPackages({
                                 : error}
                     </pre>
                 )}
-                {pending && <output>{t("checking")}</output>}
+                {(pending || checking) && <output>{t("checking")}</output>}
                 {!rows.length &&
                     !pending &&
                     !error &&
@@ -589,6 +605,12 @@ export function GlobalPackages({
                                                             >
                                                                 {p.name}
                                                             </Button>
+                                                            {p.pinned && (
+                                                                <span className="tag pinned">
+                                                                    <Pin />
+                                                                    {t("pinned")}
+                                                                </span>
+                                                            )}
                                                         </div>
                                                         <small>
                                                             {p.detail ||
@@ -637,6 +659,9 @@ export function GlobalPackages({
                             <div className="plan">
                                 <h2>{t("preview")}</h2>
                                 <pre>{plan.command}</pre>
+                                {npx && (plan.op === "pin" || plan.op === "unpin") && (
+                                    <p>{t("cacheSwitch")}</p>
+                                )}
                                 {skills && <p>{t("npxHint")}</p>}
                                 {skills && plan.op === "remove" && <p>{t("skillRemoval")}</p>}
                                 <div className="batch">
@@ -674,7 +699,7 @@ export function GlobalPackages({
                                                     onClick={begin}
                                                     disabled={disabled}
                                                 >
-                                                    {t("install")}
+                                                    {t(npx ? "cacheAdd" : "install")}
                                                 </Button>
                                             ) : (
                                                 <>
@@ -697,11 +722,23 @@ export function GlobalPackages({
                                                         disabled={disabled}
                                                     >
                                                         <Trash2 className="danger" />
-                                                        {t("remove")}
+                                                        {t(npx ? "evict" : "remove")}
                                                     </Button>
                                                 </>
                                             )}
                                         </div>
+                                        {npx && item.managed && item.current && (
+                                            <Button
+                                                variant="outline"
+                                                value={item.pinned ? "unpin" : "pin"}
+                                                data-id={item.id}
+                                                onClick={begin}
+                                                disabled={disabled}
+                                            >
+                                                {item.pinned ? <PinOff /> : <Pin />}
+                                                {t(item.pinned ? "unpin" : "pin")}
+                                            </Button>
+                                        )}
                                         <dl>
                                             <dt>ID</dt>
                                             <dd>{item.id}</dd>

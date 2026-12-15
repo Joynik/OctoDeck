@@ -1,3 +1,4 @@
+mod npx;
 mod parse;
 use crate::{brew::journal, storage};
 use parse::Item;
@@ -10,6 +11,7 @@ pub(crate) enum Manager {
     Cargo,
     Uv,
     Npm,
+    Npx,
     Bun,
     Mas,
     Skills,
@@ -109,6 +111,7 @@ fn list(manager: Manager) -> Result<Vec<Item>, String> {
             "uv",
             &["tool", "list", "--color", "never"],
         )?)),
+        Npx => npx::list(),
         Npm => parse::npm(&read("npm", &["list", "--global", "--depth=0", "--json"])?),
         Bun => Ok(parse::bun(&read("bun", &["pm", "ls", "-g"])?)),
         Mas => parse::apps(&read("mas", &["list", "--json"])?),
@@ -119,6 +122,7 @@ fn check(manager: Manager, items: &mut [Item]) -> Result<(), String> {
     let output = match manager {
         Cargo => read("cargo", &["install-update", "--list"])?,
         Uv => read("uv", &["tool", "list", "--outdated", "--color", "never"])?,
+        Npx => return npx::check(items),
         Npm => read("npm", &["outdated", "-g", "--json"])?,
         Bun => read("bun", &["outdated", "-g"])?,
         Mas => read("mas", &["outdated", "--inaccurate"])?,
@@ -239,6 +243,9 @@ pub(crate) async fn global_action(
     confirmed: Option<String>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        if manager == Npx {
+            return npx::action(&op, &id, confirmed.as_deref());
+        }
         let display = plan(manager, &op, &id, &agent)?;
         let mut args = display.split_ascii_whitespace();
         let mut cmd = program(args.next().ok_or("invalid")?)?;

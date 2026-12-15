@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Show update availability in installed global package lists and discover skills across agent
+  directories.
 - Keep navigation icons matched to their sections when the menu order changes.
 
 ### Changed
@@ -37,6 +39,7 @@
 
 ### Added
 
+- Inspect and manage single-package npx cache entries, including exact version pins.
 - Switch between Homebrew, Cargo, uv tool, Bun, npm, Mac App Store and skills.sh.
 - Browse global packages, check updates and preview changes. Manage tracked global skills, search
   skills.sh or paste a skill URL. Use mas for App Store metadata and links.

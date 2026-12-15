@@ -1,5 +1,18 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    npxCache: ["npx cache", "Кэш npx", "Кеш npx"],
+    evict: ["Remove from cache", "Удалить из кэша", "Вилучити з кешу"],
+    cacheAdd: ["Add to cache", "Добавить в кэш", "Додати до кешу"],
+    cacheHint: [
+        "npx caches separate requests. Exact versions stay pinned. Refreshing a cache entry does not edit MCP settings.",
+        "npx хранит отдельные записи для разных запросов. Точная версия закреплена. Изменения кэша не меняют настройки MCP.",
+        "npx зберігає окремі записи для різних запитів. Точна версія закріплена. Зміни кешу не змінюють налаштування MCP.",
+    ],
+    cacheSwitch: [
+        "After checking the new entry, ToolAtlas removes the previous cache key. An unchanged launch command can recreate it.",
+        "После проверки новой записи ToolAtlas удалит старую из кэша. Прежняя команда запуска может создать её снова.",
+        "Після перевірки нового запису ToolAtlas видалить старий з кешу. Попередня команда запуску може створити його знову.",
+    ],
     skillCheck: [
         "Check tracked global skills with the skills CLI.",
         "Для проверки глобальных скиллов запустите проверку через CLI skills.",

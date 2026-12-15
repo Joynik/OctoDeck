@@ -7,10 +7,11 @@ use std::{fs, path::Path};
 pub(crate) struct Item {
     pub id: String,
     pub name: String,
-    current: String,
-    latest: String,
-    detail: String,
-    path: String,
+    pub(super) current: String,
+    pub(super) pinned: bool,
+    pub(super) latest: String,
+    pub(super) detail: String,
+    pub(super) path: String,
     pub managed: bool,
     pub upgradable: bool,
 }
@@ -307,13 +308,17 @@ pub(super) fn catalog(m: Manager, q: &str) -> Result<Vec<Item>, String> {
                 Some(p)
             })
             .collect(),
-        Bun | Npm => {
+        Bun | Npm | Npx => {
             let data = json(&read("npm", &["search", "--json", "--searchlimit=25", q])?)?;
             data.as_array()
                 .into_iter()
                 .flatten()
                 .map(|v| {
-                    let mut p = row(m, field(v, "name"), field(v, "version"));
+                    let mut p = row(
+                        if m == Npx { Npm } else { m },
+                        field(v, "name"),
+                        field(v, "version"),
+                    );
                     p.detail = field(v, "description").into();
                     p
                 })
