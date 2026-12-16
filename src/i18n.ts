@@ -266,6 +266,8 @@ export const labels = {
         "Остання успішна перевірка",
     ],
     excluded: ["Excluded", "Исключено", "Виключено"],
+    updatesIncluded: ["Included in updates", "Участвует в обновлениях", "Бере участь в оновленнях"],
+    updatesExcluded: ["Excluded from updates", "Исключено из обновлений", "Виключено з оновлень"],
     include: ["Include in updates", "Вернуть в обновления", "Повернути до оновлень"],
     exclude: ["Exclude from updates", "Исключить из обновлений", "Виключити з оновлень"],
     dependency: ["Dependency", "Зависимость", "Залежність"],

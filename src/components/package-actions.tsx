@@ -4,7 +4,6 @@ import {
     Download,
     Ellipsis,
     Eye,
-    EyeOff,
     GitFork,
     History,
     Pin,
@@ -20,6 +19,20 @@ import { labels } from "@/i18n";
 import type { Package } from "@/main";
 
 import { DropdownMenu, DropdownMenuItem as Entry, DropdownMenuLabel } from "./ui/dropdown-menu";
+
+export function UpdateEye({ excluded, lang }: { excluded: boolean; lang?: number }) {
+    const icon = <Eye className={excluded ? "danger" : "good"} aria-hidden="true" />;
+    if (lang === undefined) {
+        return icon;
+    }
+    const label = labels[excluded ? "updatesExcluded" : "updatesIncluded"][lang];
+    return (
+        <span className="update-eye" title={label}>
+            {icon}
+            <span className="sr-only">{label}</span>
+        </span>
+    );
+}
 
 type Item = Package;
 type Props = {
@@ -137,7 +150,7 @@ export function PackageActions({
                 {item.current && (
                     <>
                         <Entry onSelect={exclude} disabled={busy}>
-                            {excluded ? <Eye /> : <EyeOff />}
+                            <UpdateEye excluded={excluded} />
                             {t(excluded ? "include" : "exclude")}
                         </Entry>
                         <Entry onSelect={togglePin} disabled={busy}>

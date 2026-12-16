@@ -19,8 +19,6 @@ import {
     CodeXml,
     Download,
     ExternalLink,
-    Eye,
-    EyeOff,
     Files,
     FileText,
     FolderOpen,
@@ -68,7 +66,7 @@ import { Artwork, RowIcon } from "@/components/media";
 import { Notifications } from "@/components/notifications";
 import type { Tap } from "@/components/operations";
 import { Overview, Source } from "@/components/overview";
-import { PackageActions } from "@/components/package-actions";
+import { PackageActions, UpdateEye } from "@/components/package-actions";
 import { Protection } from "@/components/protection";
 import { Side } from "@/components/side";
 import { Button } from "@/components/ui/button";
@@ -1062,6 +1060,9 @@ function App({
                     <b title={p.name}>{p.name}</b>
                     {badge(p)}
                     <Source item={p} lang={lang} />
+                    {p.current && (
+                        <UpdateEye excluded={excluded.includes(key(p))} lang={lang} />
+                    )}
                     {!p.cask && p.linked === false && otherName(p.id, preferenceFor(p)) && (
                         <span className="tag" title={preferenceFor(p)}>
                             {t("unlinked")}
@@ -1820,6 +1821,9 @@ function App({
                                         <div className="identity">
                                             <h2 title={item.name}>{item.name}</h2>
                                             {badge(item)} <Source item={item} lang={lang} />
+                                            {item.current && (
+                                                <UpdateEye excluded={excluded.includes(key(item))} lang={lang} />
+                                            )}
                                         </div>
                                         {star(item)}
                                         {menu(item)}
@@ -1955,11 +1959,7 @@ function App({
                                                     disabled={!!busy}
                                                     onClick={excludeSelected}
                                                 >
-                                                    {excluded.includes(key(item)) ? (
-                                                        <Eye />
-                                                    ) : (
-                                                        <EyeOff />
-                                                    )}
+                                                    <UpdateEye excluded={excluded.includes(key(item))} />
                                                 </Button>
                                             )}
                                         </div>

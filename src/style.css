@@ -552,6 +552,15 @@ h2 {
 .identity > div {
     gap: 6px;
 }
+.update-eye {
+    display: inline-flex;
+    flex: none;
+    vertical-align: middle;
+}
+.identity .update-eye svg {
+    width: 15px;
+    height: 15px;
+}
 .identity svg {
     width: 12px;
 }
