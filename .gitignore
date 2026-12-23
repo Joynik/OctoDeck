@@ -29,6 +29,9 @@ graphify-out/
 .beads-credential-key
 *.gate.lock*
 
+#Codegraph
+.codegraph/
+
 # Agents settings
 .agents/
 .codex/
@@ -39,6 +42,10 @@ AGENTS.md
 PROJECT.md
 TOOLS.md
 STANDARDS.md
+SKILLS.md
+TEST.md
+ARCHITECTURE.md
+.deps-check
 
 # JavaScript and TypeScript
 node_modules/
@@ -65,10 +72,4 @@ src-tauri/gen/
 # Rules in the kitflow block are replaced automatically during updates.
 /src-tauri/build/
 CONCEPT.md
-ARCHITECTURE.md
-REVIEW.md
-# Keep development notes local. Publish only the user docs.
-*.[mM][dD]
-!/README.md
-!/CHANGELOG.md
 # </user>
