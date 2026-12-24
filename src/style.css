@@ -2045,15 +2045,15 @@ main nav [data-slot="button"] {
     cursor: grabbing;
 }
 .order-preview {
-    position: fixed;
-    left: 0;
+    position: absolute;
+    inset-inline: 4px;
     top: 0;
-    z-index: 1000;
+    z-index: 1;
     pointer-events: none;
     background: var(--bg);
     color: var(--fg);
     padding: 10px 8px;
-    min-height: 49px;
+    overflow: hidden;
     border-radius: 10px;
     border: 1px solid var(--primary);
     box-shadow:
@@ -2074,7 +2074,7 @@ main nav [data-slot="button"] {
     border-radius: 3px;
     background: var(--primary);
     pointer-events: none;
-    z-index: 1;
+    z-index: 2;
 }
 .order-row[data-insert="after"]::after {
     top: auto;
@@ -2085,7 +2085,7 @@ main nav [data-slot="button"] {
         grid-template-columns: 1fr;
     }
     .order-panel {
-        position: static;
+        position: relative;
     }
 }
 .theme-options {

@@ -429,12 +429,23 @@ function OrderGrip({
         const panel = source.parentElement!;
         const rect = source.getBoundingClientRect();
         const card = preview.current!;
-        card.style.width = rect.width + "px";
+        const rows = panel.querySelectorAll<HTMLElement>(".order-row");
+        const first = rows[0],
+            last = rows[rows.length - 1];
+        const offset = clientY - rect.top;
+        card.style.height = rect.height - 8 + "px";
         const controller = new AbortController();
         const options = { signal: controller.signal };
         let target: HTMLElement | null = null;
         function position(x: number, y: number) {
-            card.style.transform = `translate3d(${Math.max(4, rect.left + x - clientX - rect.width * 0.84)}px,${rect.top + y - clientY - 9}px,0) scale(1.025)`;
+            const viewport = panel.getBoundingClientRect();
+            const top = Math.max(first.getBoundingClientRect().top, viewport.top + panel.clientTop);
+            const bottom = Math.min(
+                last.getBoundingClientRect().bottom,
+                viewport.bottom - panel.clientTop,
+            );
+            const clamped = Math.max(top, Math.min(y - offset, bottom - rect.height));
+            card.style.transform = `translateY(${clamped - viewport.top - panel.clientTop + panel.scrollTop + 4}px)`;
             const row = document.elementFromPoint(x, y)?.closest<HTMLElement>(".order-row");
             if (!row || row.parentElement !== panel || row === source) {
                 target?.removeAttribute("data-insert");
@@ -476,6 +487,7 @@ function OrderGrip({
         handle.addEventListener("lostpointercapture", cancel, options);
         handle.addEventListener("pointercancel", cancel, options);
         window.addEventListener("blur", cancel, options);
+        window.addEventListener("resize", cancel, options);
         window.addEventListener(
             "keydown",
             (e) => {
@@ -511,7 +523,7 @@ function OrderGrip({
                     <div ref={preview} aria-hidden="true" className="order-preview">
                         {content}
                     </div>,
-                    document.body,
+                    drag.handle.closest<HTMLElement>(".order-panel")!,
                 )}
         </>
     );
