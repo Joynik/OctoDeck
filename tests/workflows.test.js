@@ -91,6 +91,11 @@ const extra = {
 mock.module("@tauri-apps/api/core", () => ({
     invoke: (cmd, args = {}) => {
         calls.push([cmd, args]);
+        if (cmd === "global_action" && args.manager === "skills") {
+            return Promise.resolve(
+                args.confirmed ? "↑ test-package has an update" : "skills check",
+            );
+        }
         if (cmd === "global_action" && args.confirmed && delayedModel) {
             return delayedModel.promise;
         }
@@ -139,6 +144,8 @@ mock.module("@tauri-apps/api/core", () => ({
             ollamaRunning = true;
         }
         const values = {
+            remote_inventory: [],
+            remote_action: "brew install --formula demo",
             manager_offers: args.missing?.includes("pnpm")
                 ? [
                       {
@@ -1262,5 +1269,85 @@ test("aborted automatic checks do not consume the next package or catalog interv
     } finally {
         delayedMas = undefined;
         saveSettings(previous);
+    }
+});
+
+test("a remote category change invalidates the proposed command", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { createElement } = await import("react");
+    const { default: Remote } = await import("../src/components/remote");
+    const { saved, save } = await import("../src/preferences");
+    const previous = saved("remoteHosts");
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    try {
+        save("remoteHosts", ["test.invalid"]);
+        root.render(createElement(Remote, { lang: 0 }));
+        const find = (text) =>
+            [...box.querySelectorAll("button")].find((b) => b.textContent.startsWith(text));
+        await waitFor(() => find("Connect"));
+        find("Connect").click();
+        await waitFor(() => box.querySelector('input[type="search"]'));
+        const input = box.querySelector('input[type="search"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+            input,
+            "demo",
+        );
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await waitFor(() => !find("Preview").disabled);
+        find("Preview").click();
+        await waitFor(() => box.querySelector(".plan"));
+        const choice = box.querySelector('[role="combobox"]');
+        choice.dispatchEvent(new win.KeyboardEvent("keydown", { key: "c", bubbles: true }));
+        await waitFor(() => choice.textContent.includes("Cask"));
+        expect(box.querySelector(".plan")).toBeNull();
+    } finally {
+        root.unmount();
+        box.remove();
+        save("remoteHosts", previous);
+    }
+});
+
+test("a queued skill check survives leaving and reopening the page", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { createElement } = await import("react");
+    const { GlobalPackages } = await import("../src/components/global");
+    const { forgetInventory } = await import("../src/global-inventory");
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    let job;
+    const props = {
+        manager: "skills",
+        view: "updates",
+        lang: 0,
+        side: true,
+        reserved: new Set(),
+        siblings: [],
+        following: [],
+        reveal: () => {},
+        reportUpdates: () => {},
+        submit: (v) => {
+            job = v;
+        },
+    };
+    const find = (text) =>
+        [...box.querySelectorAll("button")].find((b) => b.textContent.trim() === text);
+    try {
+        root.render(createElement(GlobalPackages, props));
+        await waitFor(() => find("Check for updates") && !find("Check for updates").disabled);
+        find("Check for updates").click();
+        await waitFor(() => find("Confirm"));
+        find("Confirm").click();
+        await waitFor(() => job);
+        root.render(null);
+        await waitFor(() => !box.firstChild);
+        await job.run();
+        root.render(createElement(GlobalPackages, props));
+        await waitFor(() => find("Check for updates") && !find("Check for updates").disabled);
+        expect(box.querySelector("tbody")?.textContent).toContain("Test package");
+    } finally {
+        root.unmount();
+        box.remove();
+        forgetInventory("skills");
     }
 });

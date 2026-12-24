@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { useMemo, useSyncExternalStore } from "react";
 
 import type { Manager } from "./components/managers";
 import { InventoryCache } from "./inventory-cache";
@@ -21,6 +22,46 @@ export type Inventory = {
     notice: string;
     python?: { paths: string[]; selected: string; writable: boolean };
 };
+// A check can finish after its page unmounts. Reuse it only for the same installed revisions.
+let skillCheck: Map<string, boolean> | undefined;
+const listeners = new Set<() => void>();
+const skillKey = (entry: Entry) =>
+    JSON.stringify([entry.id, entry.current, entry.detail, entry.path]);
+export function recordSkillCheck(items?: Entry[], output = "") {
+    skillCheck =
+        items &&
+        new Map(items.map((p) => [skillKey(p), output.includes("↑ " + p.id + " has an update")]));
+    for (const notify of listeners) {
+        notify();
+    }
+}
+function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+}
+const latestCheck = () => skillCheck;
+export function useSkillCheck(inventory?: Inventory) {
+    const check = useSyncExternalStore(subscribe, latestCheck);
+    return useMemo(() => {
+        if (
+            !inventory ||
+            !check ||
+            check.size !== inventory.items.length ||
+            !inventory.items.every((p) => check.has(skillKey(p)))
+        ) {
+            return undefined;
+        }
+        return {
+            ...inventory,
+            items: inventory.items.map((p) => ({
+                ...p,
+                latest: check.get(skillKey(p)) ? "↑" : "",
+            })),
+        };
+    }, [inventory, check]);
+}
 // Cache reads only. A late response can populate its own cache entry, never another page.
 
 const inventories = new InventoryCache<Inventory>();
@@ -38,6 +79,9 @@ export function readInventory(manager: Manager, python: string | undefined, upda
     );
 }
 export function forgetInventory(manager: Manager, python?: string) {
+    if (manager === "skills") {
+        recordSkillCheck();
+    }
     for (const updates of [false, true]) {
         inventories.invalidate(idFor(manager, python, updates));
     }

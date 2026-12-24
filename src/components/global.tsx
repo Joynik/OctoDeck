@@ -13,6 +13,8 @@ import {
     keyFor,
     matchesEntry,
     readInventory,
+    recordSkillCheck,
+    useSkillCheck,
 } from "@/global-inventory";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
@@ -135,7 +137,9 @@ export function GlobalPackages({
         view: View;
     }) {
     const t = (k: keyof typeof labels) => labels[k][lang];
-    const [data, receive] = useState<Inventory | undefined>(() => cachedInventory(manager, python));
+    const [inventory, receive] = useState<Inventory | undefined>(() =>
+        cachedInventory(manager, python),
+    );
     const [verified, verify] = useState(false);
     const pageKey = JSON.stringify([manager, python, view]);
     const [catalog, results] = useState<Entry[] | undefined>(() => pages.get(pageKey)?.catalog);
@@ -153,10 +157,13 @@ export function GlobalPackages({
 
     const bunx = manager === "bunx";
 
-    const [checked, setChecked] = useState(false);
+    const [autoChecked, setChecked] = useState(false);
     const npx = manager === "npx";
     const uvx = manager === "uvx";
     const skills = manager === "skills";
+    const checkedSkills = useSkillCheck(skills ? inventory : undefined);
+    const data = checkedSkills ?? inventory;
+    const checked = skills ? !!checkedSkills : autoChecked;
 
     const store = manager === "mas";
     const ollama = manager === "ollama";
@@ -338,9 +345,14 @@ export function GlobalPackages({
                     confirmed: null,
                 });
                 if (selected === selection.current) {
-                    const item =
+                    const reviewed =
                         op === "upgrade" ? data?.items.find((p) => p.id === id) : undefined;
-                    preview({ op, id, command, versions: item && [item.current, item.latest] });
+                    preview({
+                        op,
+                        id,
+                        command,
+                        versions: reviewed && [reviewed.current, reviewed.latest],
+                    });
                 }
             } catch (err) {
                 if (selected === selection.current) {
@@ -389,19 +401,7 @@ export function GlobalPackages({
                 });
                 report(output || labels.done[lang]);
                 if (plan.op === "check") {
-                    receive(
-                        (prev) =>
-                            prev && {
-                                ...prev,
-                                items: prev.items.map((p) => ({
-                                    ...p,
-                                    latest: output.includes("↑ " + p.id + " has an update")
-                                        ? "↑"
-                                        : "",
-                                })),
-                            },
-                    );
-                    setChecked(true);
+                    recordSkillCheck(data?.items, output);
                 } else {
                     forgetInventory(manager, python);
                     invalidateManager(manager);

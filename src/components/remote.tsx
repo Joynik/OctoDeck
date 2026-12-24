@@ -58,6 +58,12 @@ export default function Remote({
         (e: React.MouseEvent<HTMLButtonElement>) => reset(e.currentTarget.value),
         [reset],
     );
+    const changeKind = React.useCallback((value: number) => {
+        generation.current++;
+        wait(false);
+        preview(undefined);
+        setKind(value);
+    }, []);
     const filter = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         search(e.currentTarget.value);
         preview(undefined);
@@ -201,7 +207,7 @@ export default function Remote({
                             <Choice
                                 label={t("category")}
                                 options={options}
-                                change={setKind}
+                                change={changeKind}
                                 value={kind}
                             />
                             <Button
