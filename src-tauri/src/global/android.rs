@@ -158,8 +158,17 @@ fn plan(packages: &Packages, op: &str, id: &str) -> Result<&'static str, String>
         _ => Err("stale".into()),
     }
 }
-pub(super) fn action(op: &str, id: &str, confirmed: Option<&str>) -> Result<String, String> {
-    let flag = plan(&query(op != "remove")?, op, id)?;
+pub(super) fn action(
+    op: &str,
+    id: &str,
+    confirmed: Option<&str>,
+    versions: Option<&[String; 2]>,
+) -> Result<String, String> {
+    let packages = query(op != "remove")?;
+    let flag = plan(&packages, op, id)?;
+    if op == "upgrade" && confirmed.is_some() {
+        super::verify_upgrade(&packages.installed, id, versions)?;
+    }
     let display = format!("sdkmanager {flag} \"{id}\"");
     let Some(expected) = confirmed else {
         return Ok(display);

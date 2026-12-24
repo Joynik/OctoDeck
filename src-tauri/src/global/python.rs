@@ -221,8 +221,16 @@ fn args(op: &str, id: &str, rows: &[Item]) -> Result<Vec<String>, String> {
     Ok(args)
 }
 
-pub(super) fn action(path: &str, op: &str, id: &str) -> Result<(String, Command), String> {
-    let snapshot = inventory(Some(path), false)?;
+pub(super) fn action(
+    path: &str,
+    op: &str,
+    id: &str,
+    expected: Option<&[String; 2]>,
+) -> Result<(String, Command), String> {
+    let snapshot = inventory(Some(path), expected.is_some_and(|pair| !pair[1].is_empty()))?;
+    if expected.is_some() {
+        super::verify_upgrade(&snapshot.items, id, expected)?;
+    }
     if !snapshot.notice.is_empty() || !snapshot.python.is_some_and(|p| p.writable) {
         return Err("stale".into());
     }

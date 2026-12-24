@@ -321,6 +321,19 @@ fn plan(m: Manager, op: &str, id: &str) -> Result<String, String> {
     Ok(format!("{prefix} {id}"))
 }
 
+fn verify_upgrade(items: &[Item], id: &str, versions: Option<&[String; 2]>) -> Result<(), String> {
+    let [current, latest] = versions.ok_or("stale")?;
+    if !current.is_empty()
+        && items
+            .iter()
+            .any(|row| row.id == id && row.current == *current && row.latest == *latest)
+    {
+        Ok(())
+    } else {
+        Err("stale".into())
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn global_action(
     manager: Manager,
@@ -328,8 +341,17 @@ pub(crate) async fn global_action(
     id: String,
     confirmed: Option<String>,
     python: Option<String>,
+    versions: Option<[String; 2]>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let expected = if op == "upgrade"
+            && confirmed.is_some()
+            && matches!(manager, Mas | Android | Pip | Go | Pnpm | Pipx | Dart)
+        {
+            Some(versions.as_ref().ok_or("stale")?)
+        } else {
+            None
+        };
         if op == "remove" && confirmed.is_some() {
             crate::auth::check("removal")?;
         }
@@ -338,6 +360,9 @@ pub(crate) async fn global_action(
             let display = store_plan(&op, &id, items.iter().any(|p| p.id == id))?;
             if op == "upgrade" {
                 check(Mas, &mut items)?;
+                if expected.is_some() {
+                    verify_upgrade(&items, &id, expected)?;
+                }
                 if !items.iter().any(|p| p.id == id && !p.latest.is_empty()) {
                     return Err("stale".into());
                 }
@@ -358,7 +383,7 @@ pub(crate) async fn global_action(
             return ollama::action(&op, &id, confirmed.as_deref());
         }
         if manager == Android {
-            return android::action(&op, &id, confirmed.as_deref());
+            return android::action(&op, &id, confirmed.as_deref(), expected);
         }
         if manager == Mise {
             let display = mise::plan(&op, &id)?;
@@ -373,11 +398,12 @@ pub(crate) async fn global_action(
             return npx::action(&op, &id, confirmed.as_deref());
         }
         if manager == Pip {
-            let (display, cmd) = python::action(python.as_deref().ok_or("invalid")?, &op, &id)?;
+            let (display, cmd) =
+                python::action(python.as_deref().ok_or("invalid")?, &op, &id, expected)?;
             return execute(cmd, display, confirmed);
         }
         if manager == Go {
-            let (display, cmd) = go::action(&op, &id)?;
+            let (display, cmd) = go::action(&op, &id, expected)?;
             return execute(cmd, display, confirmed);
         }
         let display = plan(manager, &op, &id)?;
@@ -413,13 +439,17 @@ pub(crate) async fn global_action(
         let mut args = display.split_ascii_whitespace();
         let mut cmd = program(args.next().ok_or("invalid")?)?;
         cmd.args(args);
-        if op != "install"
-            && op != "check"
-            && !list(manager)?
-                .iter()
-                .any(|p| p.id == id && p.managed && (op != "upgrade" || p.upgradable))
-        {
-            return Err("stale".into());
+        if op != "install" && op != "check" {
+            let mut item = list(manager)?
+                .into_iter()
+                .find(|p| p.id == id && p.managed && (op != "upgrade" || p.upgradable))
+                .ok_or("stale")?;
+            if let Some(pair) = expected {
+                if !pair[1].is_empty() {
+                    check(manager, std::slice::from_mut(&mut item))?;
+                }
+                verify_upgrade(&[item], &id, expected)?;
+            }
         }
         execute(cmd, display, confirmed)
     })
@@ -485,6 +515,22 @@ pub(crate) async fn search_global(manager: Manager, query: String) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn queued_upgrades_require_the_reviewed_versions() {
+        let items = [Item {
+            id: "tool".into(),
+            current: "1".into(),
+            latest: "2".into(),
+            ..Item::default()
+        }];
+        let verify = |current: &str, latest: &str| {
+            verify_upgrade(&items, "tool", Some(&[current.into(), latest.into()]))
+        };
+        assert!(verify("1", "2").is_ok());
+        assert!(verify("0", "2").is_err());
+        assert!(verify("1", "3").is_err());
+        assert!(verify_upgrade(&items, "tool", None).is_err());
+    }
     #[test]
     fn store_operations_are_scoped() {
         assert_eq!(store_plan("upgrade", "42", true).unwrap(), "mas update 42");

@@ -39,7 +39,7 @@ import { Table, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { useGlobalRows } from "./use-global-rows";
 // Keep navigation state in this window only. Never restore a pending command or confirmation.
 const pages = new Map<string, { query: string; focus: string; catalog?: Entry[] }>();
-type Plan = { op: Operation; id: string; command: string };
+type Plan = { versions?: string[]; op: Operation; id: string; command: string };
 
 type Scope = {
     siblings: Manager[];
@@ -338,7 +338,9 @@ export function GlobalPackages({
                     confirmed: null,
                 });
                 if (selected === selection.current) {
-                    preview({ op, id, command });
+                    const item =
+                        op === "upgrade" ? data?.items.find((p) => p.id === id) : undefined;
+                    preview({ op, id, command, versions: item && [item.current, item.latest] });
                 }
             } catch (err) {
                 if (selected === selection.current) {
@@ -383,6 +385,7 @@ export function GlobalPackages({
                     op: plan.op,
                     id: plan.id,
                     confirmed: plan.command,
+                    versions: plan.versions,
                 });
                 report(output || labels.done[lang]);
                 if (plan.op === "check") {

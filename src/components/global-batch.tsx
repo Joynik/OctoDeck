@@ -71,11 +71,12 @@ export function GlobalBatch({
                 item.latest === selected[i].latest,
         );
     const execute = React.useCallback(
-        async (id: string, command: string) => {
+        async (item: Entry, command: string) => {
             await invoke("global_action", {
                 manager,
                 python,
-                id,
+                id: item.id,
+                versions: [item.current, item.latest],
                 op: "upgrade",
                 confirmed: command,
             }).finally(() => {
@@ -119,7 +120,7 @@ export function GlobalBatch({
                 guard: "globalBatch" as const,
                 title: command,
                 keys: [jobKey(item.id)],
-                run: () => execute(item.id, command),
+                run: () => execute(item, command),
             })),
         );
         set([]);

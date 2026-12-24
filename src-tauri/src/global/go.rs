@@ -129,11 +129,25 @@ pub(super) fn catalog(id: &str) -> Result<Vec<Item>, String> {
     }])
 }
 
-pub(super) fn action(op: &str, id: &str) -> Result<(String, Command), String> {
+pub(super) fn action(
+    op: &str,
+    id: &str,
+    expected: Option<&[String; 2]>,
+) -> Result<(String, Command), String> {
     let path = access::directory(Go)?.join(executable(id).ok_or("invalid")?);
     match op {
         "install" if !path.try_exists().map_err(|e| e.to_string())? && !path.is_symlink() => {}
-        "upgrade" | "remove" if inspect(&path).is_some_and(|p| p.id == id && p.managed) => {}
+        "upgrade" | "remove" => {
+            let mut item = inspect(&path)
+                .filter(|p| p.id == id && p.managed)
+                .ok_or("stale")?;
+            if let Some(pair) = expected {
+                if !pair[1].is_empty() {
+                    item.latest = check(&item)?;
+                }
+                super::verify_upgrade(&[item], id, expected)?;
+            }
+        }
         _ => return Err("stale".into()),
     }
     if op == "remove" {
