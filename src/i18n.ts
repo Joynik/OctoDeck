@@ -1,5 +1,12 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    fullHistory: ["View history", "Вся история", "Вся історія"],
+    dashboard: ["Dashboard", "Сводка", "Зведення"],
+    partialTotals: [
+        "Totals include checked sources only. A dash means no data.",
+        "В итогах только проверенные источники. Прочерк означает, что данных нет.",
+        "Підсумки лише для перевірених джерел. Риска означає відсутність даних.",
+    ],
     settingsSearch: ["Search settings", "Поиск настроек", "Пошук налаштувань"],
     aboutApp: ["About ToolAtlas", "О приложении", "Про програму"],
     feedback: ["Report an issue", "Сообщить об ошибке", "Повідомити про помилку"],

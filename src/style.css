@@ -1948,3 +1948,74 @@ main nav [data-slot="button"] {
     border-radius: 6px;
     font-size: 12px;
 }
+.dashboard {
+    padding: 0 clamp(24px, 5vw, 80px);
+}
+.dashboard-inner {
+    width: 100%;
+    max-width: 1000px;
+    margin: 28px auto;
+    padding-bottom: 28px;
+}
+.dashboard h1 {
+    font-size: 26px;
+}
+.dashboard h2 {
+    font-size: 16px;
+    margin: 0;
+}
+.summary-totals {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border: 1px solid var(--line);
+    background: var(--sub);
+    margin: 22px 0 28px;
+    border-radius: 14px;
+    padding: 18px 0;
+}
+.summary-totals div {
+    padding-inline: 22px;
+}
+.summary-totals div + div {
+    border-left: 1px solid var(--line);
+}
+.summary-totals strong {
+    display: block;
+    font-size: 30px;
+    font-variant-numeric: tabular-nums;
+    margin-top: 5px;
+}
+.summary-row {
+    display: grid;
+    grid-template-columns: minmax(155px, 1fr) 1fr 120px;
+    justify-items: end;
+    align-items: center;
+    gap: 16px;
+    min-height: 50px;
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+}
+.summary-row > :first-child {
+    justify-self: start;
+}
+.summary-row meter {
+    width: clamp(70px, 18vw, 220px);
+    margin-right: 20px;
+}
+.dashboard p {
+    margin: 12px 0 28px;
+}
+.summary-history {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    gap: 18px;
+}
+.summary-history code {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.summary-history small {
+    flex: none;
+}

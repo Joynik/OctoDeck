@@ -10,6 +10,7 @@ import {
     FolderOpen,
     History,
     Laptop,
+    LayoutDashboard,
     LayoutGrid,
     List,
     PanelLeft,
@@ -81,6 +82,7 @@ const Console = React.lazy(async () => ({
 }));
 
 const CategoryGrid = React.lazy(() => import("./components/category-grid"));
+const Dashboard = React.lazy(() => import("./components/dashboard"));
 const SettingsPage = React.lazy(() => import("./components/settings"));
 const FilterPanel = React.lazy(() => import("./components/brew-filters"));
 const UpdateCheck = React.lazy(async () => ({
@@ -166,6 +168,8 @@ function App({
     const [layout, setLayout] = usePreference("view", 2);
     const toggleLayout = useCallback(() => setLayout(1 - layout), [layout, setLayout]);
 
+    const [dashboard, showDashboard] = useState(true);
+    const openDashboard = useCallback(() => showDashboard(true), []);
     const [view, setView] = useState<View>("installed");
     const globalPage = manager !== "brew";
     const [python, setPython] = useState<string>();
@@ -487,12 +491,14 @@ function App({
     const navigate = useCallback(
         (i: number, reset = false) => {
             restore(i, reset);
+            showDashboard(false);
             showSettings(false);
         },
         [showSettings, restore],
     );
     const switchManager = useCallback(
         (destination: Manager, next: View) => {
+            showDashboard(false);
             showSettings(false);
             chooseManager(destination);
             setView(next);
@@ -712,9 +718,10 @@ function App({
     );
     const goUpdates = useCallback(() => navigate(1), [navigate]);
     const title = pages[tab];
-    const historyActive = (globalPage ? view : title) === "history";
+    const historyActive = !dashboard && (globalPage ? view : title) === "history";
     const previousPage = React.useRef({ tab, view });
     const toggleHistory = useCallback(() => {
+        showDashboard(false);
         if (!historyActive) {
             previousPage.current = { tab, view };
         }
@@ -878,7 +885,7 @@ function App({
                     <Button
                         size="icon"
                         variant="ghost"
-                        hidden={settings}
+                        hidden={settings || dashboard}
                         onClick={collapse}
                         aria-label={t("navigation")}
                         title={t("navigation")}
@@ -886,6 +893,17 @@ function App({
                         <PanelLeft />
                     </Button>
 
+                    {!settings && (
+                        <Button
+                            size="icon"
+                            variant={dashboard ? "secondary" : "ghost"}
+                            aria-pressed={dashboard}
+                            title={t("dashboard")}
+                            onClick={openDashboard}
+                        >
+                            <LayoutDashboard />
+                        </Button>
+                    )}
                     {!settings && (
                         <Button
                             size="icon"
@@ -912,7 +930,7 @@ function App({
                         />
                     )}
                     <QueueBar queue={queue} lang={lang} hidden={settings} />
-                    {!settings && !operational && (
+                    {!settings && !dashboard && !operational && (
                         <Button
                             size="icon"
                             variant="ghost"
@@ -944,7 +962,7 @@ function App({
                             >
                                 <Settings />
                             </Button>
-                            {(globalPage || (!changes && !overview)) && (
+                            {!dashboard && (globalPage || (!changes && !overview)) && (
                                 <Button
                                     variant="ghost"
                                     size="icon"
@@ -959,6 +977,7 @@ function App({
                     )}
                 </header>
                 <ManagerRail
+                    dashboard={dashboard}
                     hidden={settings}
                     status={availability}
                     enabled={enabled}
@@ -1007,7 +1026,27 @@ function App({
                         />
                     </React.Suspense>
                 )}
-                <main hidden={settings} className={operational ? "tool-page" : undefined}>
+                {dashboard && !settings && (
+                    <React.Suspense fallback={t("loading")}>
+                        <Dashboard
+                            lang={lang}
+                            enabled={enabled}
+                            status={availability}
+                            installed={installed}
+                            updateCount={updates.length}
+                            choose={switchManager}
+                            report={reportUpdates}
+                            busy={!!busy}
+                            showHistory={toggleHistory}
+                            original={!managerIcons}
+                            python={python}
+                        />
+                    </React.Suspense>
+                )}
+                <main
+                    hidden={settings || dashboard}
+                    className={operational ? "tool-page" : undefined}
+                >
                     <nav>
                         {!left && <div className="grip" data-side="0" onPointerDown={drag} />}
                         <Managers

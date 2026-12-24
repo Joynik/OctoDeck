@@ -178,10 +178,12 @@ export function ManagerRail({
     counts,
     active,
     original,
+    dashboard,
     hidden,
 }: Nav & {
     active: Manager | null;
     enabled: Group[];
+    dashboard: boolean;
     hidden: boolean;
     original: boolean;
     showLabels: boolean;
@@ -198,7 +200,7 @@ export function ManagerRail({
         >
             {enabled.map((source) => {
                 const members = membersFor(source, status);
-                const selected = groupFor(manager) === source;
+                const selected = !dashboard && groupFor(manager) === source;
                 const running =
                     active && groupFor(active) === source
                         ? managers[active][0] + " · " + labels.running[lang]

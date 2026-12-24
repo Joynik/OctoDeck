@@ -240,6 +240,11 @@ async function click(name) {
 }
 test("a slow startup refresh allows navigation and does not enqueue abandoned catalog pages", async () => {
     await import("../src/main.tsx");
+    await waitFor(() => document.querySelector(".dashboard h1")?.textContent === "Dashboard");
+    expect(document.querySelector(".dashboard").textContent).toContain("Homebrew");
+    expect(document.querySelector(".dashboard").textContent).toContain("Mac App Store");
+    expect(document.querySelector(".dashboard").textContent).toContain("—");
+    await click("Homebrew");
     await waitFor(() => document.querySelector("tbody")?.textContent.includes("Cached Alpha"));
     await click("Updates");
     await click("Select filtered");
