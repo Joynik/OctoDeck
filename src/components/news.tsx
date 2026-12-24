@@ -106,7 +106,8 @@ export function News({
             active = false;
         };
     }, [current, epoch]);
-    const data = result?.repo === current && result.epoch === epoch ? result.data : undefined;
+    const data =
+        result && result.repo === current && result.epoch === epoch ? result.data : undefined;
     useIssue("GitHub · " + current, data === null ? labels.offlineFeed[lang] : "");
     const source = (repo: string) =>
         packages.find((p) => p.repository === repo || p.homepage === "https://github.com/" + repo);

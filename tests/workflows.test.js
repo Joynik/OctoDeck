@@ -497,6 +497,9 @@ test("tap contents, version-specific notes and local subscriptions", async () =>
     expect(document.querySelector(".news-reader details").textContent).toContain("newest changes");
     await click("Unfollow");
     expect(document.querySelectorAll(".news-reader details")).toHaveLength(0);
+    await click("Installed");
+    await click("News");
+    await waitFor(() => document.body.textContent.includes("follow its GitHub releases"));
 });
 
 test("portable preferences preserve subscriptions and exclude the inventory", async () => {
