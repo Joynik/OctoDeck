@@ -45,6 +45,8 @@ function Button({
     variant = "default",
     size = "default",
     asChild = false,
+    title,
+    "aria-label": label,
     ...props
 }: React.ComponentProps<"button"> &
     VariantProps<typeof buttonVariants> & {
@@ -54,6 +56,8 @@ function Button({
 
     return (
         <Comp
+            title={title ?? (size?.startsWith("icon") ? label : undefined)}
+            aria-label={label ?? (size?.startsWith("icon") ? title : undefined)}
             data-slot="button"
             data-variant={variant}
             data-size={size}

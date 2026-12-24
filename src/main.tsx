@@ -66,6 +66,7 @@ import { useBrewSources } from "./brew-sources";
 import type { FilterChange } from "./components/brew-filters";
 import { BrewSidebar, pages } from "./components/brew-sidebar";
 import { PackagePanels } from "./components/package-panels";
+import { KeyboardHint } from "./components/ui/keyboard-hint";
 import { labels, message } from "./i18n";
 import { useManagerAccess } from "./manager-access";
 import { usePanelLayout, usePanelWidths } from "./panel-layout";
@@ -867,6 +868,7 @@ function App({
     const periods = useMemo(() => [30, 90, 365].map((n) => n + " " + labels.days[lang]), [lang]);
     return (
         <CatalogContext.Provider value={metadata}>
+            <KeyboardHint />
             <div className={left ? "shell collapsed" : "shell"} style={variableWidths}>
                 <header>
                     <strong>

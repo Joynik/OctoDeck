@@ -1936,3 +1936,15 @@ main nav [data-slot="button"] {
 .scroll:has(.inventory) {
     overflow-anchor: none;
 }
+.keyboard-hint {
+    position: fixed;
+    z-index: 10000;
+    max-width: min(290px, 95vw);
+    pointer-events: none;
+    overflow-wrap: anywhere;
+    background: var(--fg);
+    color: var(--bg);
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+}

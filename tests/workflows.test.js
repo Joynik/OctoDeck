@@ -917,3 +917,19 @@ test("windowed tables render the full viewport including the last package", asyn
     expect(end - start).toBeLessThan(30);
     expect(rowRange(10000, 539460, 540, 54)[1]).toBe(10000);
 });
+
+test("icon actions expose names, hover titles and dismissible keyboard hints", async () => {
+    const queue = document.querySelector("header .queue-trigger");
+    expect(queue.title).toBe("Queue");
+    for (const item of document.querySelectorAll("header button[data-size^=icon]")) {
+        expect(item.title).toBeTruthy();
+        expect(item.getAttribute("aria-label")).toBeTruthy();
+    }
+    queue.blur();
+    document.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    queue.focus();
+    await waitFor(() => document.querySelector('[role="tooltip"]')?.textContent === "Queue", 15);
+    document.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await waitFor(() => !document.querySelector('[role="tooltip"]'), 15);
+    queue.blur();
+});
