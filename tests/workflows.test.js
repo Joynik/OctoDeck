@@ -1029,3 +1029,68 @@ test("tap addresses normalize GitHub repository URLs without trusting other host
         expect(tapName(input)).toBe("");
     }
 });
+
+test("restore authorization runs once per group and denial cancels its remaining jobs", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { createElement } = await import("react");
+    const { useOperationQueue } = await import("../src/components/operation-queue.tsx");
+    const root = createRoot(document.createElement("div"));
+    let queue;
+    let allowed = false;
+    const callsMade = [];
+    const check = async () => {
+        callsMade.push("check");
+        if (!allowed) {
+            throw new Error("denied");
+        }
+    };
+    function Probe() {
+        queue = useOperationQueue(false, check);
+        return null;
+    }
+    root.render(createElement(Probe));
+    await waitFor(() => queue);
+    function submit() {
+        const group = {};
+        queue.submit(
+            ["one", "two"].map((id) => ({
+                manager: "brew",
+                guard: "restore",
+                keys: [id],
+                group,
+                title: id,
+                run: async () => callsMade.push(id),
+            })),
+        );
+    }
+    submit();
+    await waitFor(() => queue.state.recent.length === 1);
+    expect(callsMade).toEqual(["check"]);
+    expect(queue.state.jobs).toHaveLength(0);
+    allowed = true;
+    submit();
+    await waitFor(() => queue.state.recent.length === 3);
+    expect(callsMade).toEqual(["check", "check", "one", "two"]);
+    root.unmount();
+});
+
+test("restore previews construct one data-only Brewfile directive without running commands", async () => {
+    const { preview } = await import("../src/restore.ts");
+    const available = new Set(["brew"]);
+    const demo = {
+        manager: "brew",
+        id: "demo",
+        source: "homebrew/cask",
+        cask: true,
+        version: "1.0",
+    };
+    const index = calls.length;
+    expect(await preview([demo], { items: [], available })).toMatchObject([
+        { input: 'cask "demo"', command: "brew install --cask demo" },
+    ]);
+    expect(await preview([demo], { items: [demo], available })).toEqual([]);
+    expect(await preview([{ ...demo, source: "untrusted/tap" }], { items: [], available })).toEqual(
+        [],
+    );
+    expect(calls.slice(index).some(([cmd]) => cmd === "tool")).toBe(false);
+});

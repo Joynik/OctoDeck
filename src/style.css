@@ -2121,3 +2121,16 @@ main nav [data-slot="button"] {
 [data-hidden~="packageBadges"] :is(.inventory, .card-entry) :is(.tag, .source-tag) {
     display: none;
 }
+.library-grid {
+    display: grid;
+    grid-template-columns: clamp(160px, 22%, 250px) minmax(0, 1fr);
+    gap: 20px;
+    margin-top: 16px;
+}
+.library-grid fieldset {
+    min-width: 0;
+}
+.library-grid pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

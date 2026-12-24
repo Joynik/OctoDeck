@@ -113,6 +113,7 @@ export function PackageActions({
                       : action;
             submit({
                 manager: "brew",
+                guard: action === "uninstall" || action === "purge" ? "removal" : undefined,
                 keys: [String(cask) + ":" + id],
                 title: labels[label][lang] + " · " + name,
                 run: async () => {

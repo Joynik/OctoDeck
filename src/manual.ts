@@ -1,5 +1,10 @@
 import type { Manager } from "./components/managers";
-const commands = {
+export const commands = {
+    uvx: "",
+    bunx: "",
+    npx: "",
+    android: "sdkmanager",
+    skills: "npx",
     brew: "brew install --formula",
     cargo: "cargo install --locked",
     go: "go install",
@@ -13,7 +18,7 @@ const commands = {
     mise: "mise install",
     ollama: "ollama pull",
     mas: "mas install",
-} as const;
+} as const satisfies Record<Manager, string>;
 export function manualCommand(manager: Manager, id: string, cask = false) {
     if (!id || id.length > 512 || id.includes("..")) {
         return "";

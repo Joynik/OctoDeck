@@ -1,0 +1,179 @@
+import { invoke } from "@tauri-apps/api/core";
+
+import type { Package } from "./brew-package";
+import type { Manager } from "./components/managers";
+import { forgetInventory, identity, readInventory } from "./global-inventory";
+import { compare, makeSet, type PackageSet, parseSet, type Target, targetKey } from "./package-set";
+import { save, saved } from "./preferences";
+import type { Job } from "./queue";
+
+// Avoid spawning every enabled CLI at once.
+async function serial<T>(items: T[], run: (item: T) => Promise<void>) {
+    let index = 0;
+    async function step(): Promise<void> {
+        if (index < items.length) {
+            await run(items[index++]);
+            await step();
+        }
+    }
+    await step();
+}
+export function saveSet(value: PackageSet) {
+    const data = parseSet(value);
+    const sets = [data, ...saved("packageSets").filter((s) => s.name !== data.name)];
+    save("packageSets", sets);
+    return sets;
+}
+export type Capture = { items: Target[]; available: Set<Manager>; python?: string };
+export async function capture(
+    ids: Manager[],
+    installed: Package[],
+    python?: string,
+    signal?: AbortSignal,
+) {
+    const out: Capture = { items: [], available: new Set() };
+    await serial(ids, async (manager) => {
+        if (signal?.aborted) {
+            return;
+        }
+        if (manager === "brew") {
+            out.items.push(
+                ...installed.map((p) => ({
+                    manager,
+                    id: p.id,
+                    cask: p.cask,
+                    version: p.current,
+                    source: p.tap || (p.cask ? "homebrew/cask" : "homebrew/core"),
+                })),
+            );
+        } else {
+            try {
+                const data = await readInventory(
+                    manager,
+                    manager === "pip" ? python : undefined,
+                    false,
+                );
+                if (manager === "pip") {
+                    out.python = data.python?.selected;
+                }
+                out.items.push(
+                    ...data.items.map((p) => ({
+                        manager,
+                        id: identity(manager, p),
+                        cask: false,
+                        version: p.current,
+                        source: manager,
+                    })),
+                );
+            } catch {
+                return;
+            }
+        }
+        out.available.add(manager);
+    });
+    out.items = [...new Map(out.items.map((p) => [targetKey(p), p])).values()];
+    return out;
+}
+export function automaticSnapshot(data: Capture) {
+    const name = "ToolAtlas · " + new Date().toISOString();
+    const next = makeSet(name, "snapshot", data.items);
+    const previous = saved("packageSets")
+        .filter((s) => s.name.startsWith("ToolAtlas · "))
+        .slice(0, 4);
+    save("packageSets", [
+        parseSet(next),
+        ...previous,
+        ...saved("packageSets").filter((s) => !s.name.startsWith("ToolAtlas · ")),
+    ]);
+}
+export type Preview = { item: Target; command: string; python?: string; input?: string };
+export async function preview(items: Target[], state: Capture) {
+    const plans: Preview[] = [];
+    await serial(compare(items, state.items, state.available), async ({ item, state: status }) => {
+        if (status !== "absent") {
+            return;
+        }
+        const { manager, id, cask, source } = item;
+        const python = manager === "pip" ? state.python : undefined;
+        try {
+            if (manager === "brew") {
+                const official = cask ? "homebrew/cask" : "homebrew/core";
+                if (
+                    source !== official &&
+                    !state.items.some((p) => p.manager === "brew" && p.source === source)
+                ) {
+                    return;
+                }
+                const token = source === official ? id : source + "/" + id.split("/").at(-1);
+                if (source === official && id.includes("/") && !id.startsWith(official + "/")) {
+                    return;
+                }
+                const input = (cask ? "cask" : "brew") + ' "' + token + '"';
+                const command = "brew install " + (cask ? "--cask " : "--formula ") + token;
+                plans.push({ item, input, command });
+            } else {
+                const command = await invoke<string>("global_action", {
+                    manager,
+                    id,
+                    python,
+                    op: "install",
+                    confirmed: null,
+                });
+                if (command) {
+                    plans.push({ item, command, python });
+                }
+            }
+        } catch {
+            return;
+        }
+    });
+    return plans;
+}
+export type Refresh = (manager: Manager) => Promise<void>;
+export function jobs(plans: Preview[], refresh: Refresh): Job[] {
+    const group = {};
+    return plans.map(({ item, command, python, input }) => {
+        const { manager, id, cask } = item;
+        return {
+            manager,
+            keys: [
+                manager === "brew"
+                    ? String(cask) + ":" + id
+                    : JSON.stringify([manager, python, id]),
+            ],
+            guard: "restore",
+            group,
+            title: command,
+            attempts: 1,
+            run: async () => {
+                try {
+                    if (manager === "brew") {
+                        await invoke("tool", {
+                            tool: "import",
+                            input,
+                            confirmed: command,
+                            trace: command,
+                        });
+                    } else {
+                        const data = await readInventory(manager, python, false);
+                        if (data.items.some((p) => identity(manager, p) === id)) {
+                            return;
+                        }
+                        await invoke("global_action", {
+                            manager,
+                            id,
+                            python,
+                            op: "install",
+                            confirmed: command,
+                        });
+                    }
+                } finally {
+                    if (manager !== "brew") {
+                        forgetInventory(manager, python);
+                    }
+                    await refresh(manager);
+                }
+            },
+        };
+    });
+}

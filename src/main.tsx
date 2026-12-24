@@ -51,7 +51,7 @@ import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components
 import { UpdateEye } from "@/components/update-eye";
 import { useIssue } from "@/issues";
 import { tools } from "@/operation-types";
-import { initialize, inventory, save, saved } from "@/preferences";
+import { initialize, inventory, persisted, save, saved } from "@/preferences";
 import { otherName } from "@/source-options";
 
 import { useAppearance, usePreference } from "./appearance";
@@ -247,7 +247,24 @@ function App({
     const [baseBusy, setBusy] = useState<"loading" | "updating" | null>(
         brewEnabled ? "loading" : null,
     );
-    const queue = useOperationQueue(!!baseBusy);
+    const snapshotRows = React.useRef<Package[]>([]);
+    const before = useCallback(
+        async (guard: import("./queue").Guard) => {
+            if (!saved("autoSnapshot") || guard === "quarantine") {
+                return;
+            }
+            const { automaticSnapshot, capture } = await import("./restore");
+            const ids = enabled.flatMap((g) => membersFor(g, availability));
+            const data = await capture(ids, snapshotRows.current, python);
+            if (data.available.size !== ids.length) {
+                throw new Error(labels.partialTotals[lang]);
+            }
+            automaticSnapshot(data);
+            await persisted();
+        },
+        [enabled, availability, python, lang],
+    );
+    const queue = useOperationQueue(!!baseBusy, before);
     const { submit } = queue;
     const owner = baseBusy === "updating" ? "brew" : (queue.current?.manager ?? null);
     const busy = baseBusy ?? (owner ? "updating" : null);
@@ -341,6 +358,9 @@ function App({
         [setEnabled, submit, lang, scan, brewEnabled, load, catalog, chosenGroups, enabled],
     );
     const installed = useMemo(() => packages.filter((p) => p.current), [packages]);
+    React.useLayoutEffect(() => {
+        snapshotRows.current = installed;
+    }, [installed]);
     const { updates, exclusions, toggleExclude: changeExclusion } = useUpdatePolicy(installed);
     const currentSource = useMemo(
         () => (source && packages.some((p) => p.tap === source) ? source : ""),
@@ -571,6 +591,16 @@ function App({
             select("");
         },
         [select, setPage],
+    );
+    const refreshRestored = useCallback(
+        async (m: Manager) => {
+            if (m === "brew") {
+                await load(catalog);
+            } else {
+                invalidateManager(m);
+            }
+        },
+        [load, catalog, invalidateManager],
     );
     const openBrew = useCallback(
         (destination: "adopt" | "diagnostics" | "clean" | "problems" | "pinned") => {
@@ -1114,6 +1144,8 @@ function App({
                 {dashboard && !settings && (
                     <React.Suspense fallback={t("loading")}>
                         <Dashboard
+                            submit={submit}
+                            refresh={refreshRestored}
                             openBrew={openBrew}
                             hidden={hidden}
                             lastCheck={lastCheck}
@@ -1217,6 +1249,7 @@ function App({
                                 />
                             ) : operational ? (
                                 <Operations
+                                    before={before}
                                     key={globalPage ? "shared-history" : title}
 
                                     side={side && (globalPage || !taps || !item)}

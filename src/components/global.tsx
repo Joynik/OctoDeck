@@ -311,6 +311,7 @@ export function GlobalPackages({
         preview(undefined);
         submit({
             manager,
+            guard: plan.op === "remove" ? "removal" : undefined,
             keys: [jobKey(plan.id)],
             title: plan.command,
             run: async () => {

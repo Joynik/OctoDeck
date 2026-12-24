@@ -23,7 +23,10 @@ import {
 import { Button } from "./ui/button";
 
 type Summary = { installed: number; pinned: number; updates?: number };
+const PackageLibrary = React.lazy(() => import("./package-library"));
 type Props = {
+    submit: import("./operation-queue").Submit;
+    refresh: import("@/restore").Refresh;
     lang: number;
     enabled: Group[];
     status: ManagerStatus;
@@ -104,6 +107,8 @@ export default function Dashboard({
     lastCheck,
     hidden,
     openBrew,
+    submit,
+    refresh,
     choose,
     report,
     busy,
@@ -148,8 +153,24 @@ export default function Dashboard({
             openBrew(e.currentTarget.value as Parameters<Props["openBrew"]>[0]),
         [openBrew],
     );
+    const [library, display] = React.useState(false);
+    const toggleLibrary = React.useCallback(() => display((prev) => !prev), []);
     const hasBrew = ids.includes("brew");
     const issues = React.useMemo(() => installed.filter((p) => p.lifecycle).length, [installed]);
+    if (library) {
+        return (
+            <PackageLibrary
+                lang={lang}
+                ids={ids}
+                installed={installed}
+                python={python}
+                submit={submit}
+                refresh={refresh}
+                busy={busy}
+                back={toggleLibrary}
+            />
+        );
+    }
     const rows = ids.map((id) => ({
         id,
         stats:
@@ -174,6 +195,9 @@ export default function Dashboard({
         <section className="dashboard">
             <div className="dashboard-inner">
                 <PageHeader title={t("dashboard")}>
+                    <Button variant="ghost" size="sm" onClick={toggleLibrary}>
+                        {t("snapshots")}
+                    </Button>
                     {hasBrew &&
                         (["diagnostics", "clean"] as const)
                             .filter((k) => !hidden.includes(k))

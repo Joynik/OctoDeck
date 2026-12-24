@@ -1,5 +1,8 @@
 import type { Manager } from "./components/managers";
+export type Guard = "removal" | "batch" | "cleanup" | "restore" | "quarantine";
 export type Job = {
+    group?: object;
+    guard?: Guard;
     manager: Manager;
     keys: string[];
     title: string;

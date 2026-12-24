@@ -47,6 +47,7 @@ function isLabel(value: string): value is Key {
 const noMembers: Package[] = [];
 type Plan = { command: string; input: string; preview: string };
 type Props = SideProps & {
+    before: (guard: import("@/queue").Guard) => Promise<void>;
     inspect: (id: string) => void;
     selected: string;
 
@@ -90,6 +91,7 @@ function candidates(packages: Package[], apps: string[]) {
         );
 }
 export function Operations({
+    before,
     page,
     lang,
     busy,
@@ -213,6 +215,12 @@ export function Operations({
             setError("");
             setOutput("");
             try {
+                if (
+                    confirmed !== null &&
+                    ["prune", "cleanup", "autoremove", "import"].includes(command)
+                ) {
+                    await before(command === "import" ? "batch" : "cleanup");
+                }
                 const id = hasConsole(page) ? crypto.randomUUID() : null;
                 setTrace(id ?? "");
                 setRunning(!!id);
@@ -258,7 +266,20 @@ export function Operations({
                 setBusy(null);
             }
         },
-        [busy, loading, setBusy, cancel, lang, refresh, page, reload, reveal, inspect, applyTrust],
+        [
+            before,
+            busy,
+            loading,
+            setBusy,
+            cancel,
+            lang,
+            refresh,
+            page,
+            reload,
+            reveal,
+            inspect,
+            applyTrust,
+        ],
     );
     const confirm = useCallback(() => {
         if (plan) {

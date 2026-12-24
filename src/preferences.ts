@@ -3,8 +3,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { emptyAnnotations, validAnnotations } from "./annotations";
 import { isPackage } from "./brew-data";
 import type { Package } from "./brew-package";
+import { type PackageSet, parseSet } from "./package-set";
 
 const defaults = {
+    packageSets: [] as PackageSet[],
+    autoSnapshot: 0,
     annotations: emptyAnnotations,
     githubCli: 0,
     historyLimit: 100,
@@ -38,6 +41,7 @@ const defaults = {
 type Settings = typeof defaults;
 export type OptionName = Exclude<
     keyof Settings,
+    | "packageSets"
     | "annotations"
     | "hiddenSections"
     | "managerOrder"
@@ -57,6 +61,20 @@ const names = Object.keys(defaults).filter((name): name is keyof Settings =>
 let settings = defaults;
 let writable = false;
 let writes = Promise.resolve();
+let failedWrite: string | undefined;
+export async function persisted() {
+    if (!writable) {
+        throw new Error("settings.json");
+    }
+    const pending = writes;
+    await pending;
+    if (pending !== writes) {
+        await persisted();
+    }
+    if (failedWrite) {
+        throw new Error(failedWrite);
+    }
+}
 export function decodeSettings(raw: unknown): Settings {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
         throw new Error("Invalid settings.json");
@@ -64,7 +82,12 @@ export function decodeSettings(raw: unknown): Settings {
     const result = { ...defaults, ...raw };
     for (const name of names) {
         const value = result[name];
-        if (name === "annotations") {
+        if (name === "packageSets") {
+            if (!Array.isArray(value)) {
+                throw new Error(name);
+            }
+            result.packageSets = value.map(parseSet);
+        } else if (name === "annotations") {
             if (!validAnnotations(value)) {
                 throw new Error(name);
             }
@@ -146,8 +169,14 @@ export function saveSettings(patch: Partial<Settings>) {
         .then(() =>
             snapshot === settings ? invoke<void>("persist", { settings: snapshot }) : undefined,
         )
-        .then(() => report(""))
-        .catch((e: unknown) => report(String(e)));
+        .then(() => {
+            failedWrite = undefined;
+            return report("");
+        })
+        .catch((e: unknown) => {
+            failedWrite = String(e);
+            report(failedWrite);
+        });
 }
 
 type Inventory = { time: number; rows: Package[] };

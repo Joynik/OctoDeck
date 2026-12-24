@@ -1,6 +1,5 @@
 import type { Manager } from "./components/managers";
-import { managers } from "./components/managers";
-import { manualCommand } from "./manual";
+import { commands, manualCommand } from "./manual";
 
 export type Target = {
     manager: Manager;
@@ -29,7 +28,7 @@ function valid(p: Target) {
         typeof p !== "object" ||
         Object.keys(p).length !== 5 ||
         typeof p.manager !== "string" ||
-        !Object.hasOwn(managers, p.manager) ||
+        !Object.hasOwn(commands, p.manager) ||
         !text(p.version) ||
         !text(p.source) ||
         !text(p.id) ||

@@ -26,6 +26,7 @@ export function useBatch(
         }
         submit({
             manager: "brew",
+            guard: "batch",
             keys: chosen.map(key),
             title: title + " · " + chosen.map((p) => p.name).join(", "),
             run: async () => {

@@ -12,11 +12,15 @@ import { Button } from "./ui/button";
 export type Submit = (job: Job | Job[]) => void;
 type Result = Pick<Job, "manager" | "title"> & { error: string; id: number };
 type State = { running?: Job; jobs: Job[]; prompt?: Job[]; recent: Result[] };
-export function useOperationQueue(held: boolean) {
+export function useOperationQueue(
+    held: boolean,
+    before: (guard: import("@/queue").Guard) => Promise<void>,
+) {
     const [state, set] = React.useState<State>({ jobs: [], recent: [] });
     const head = state.jobs[0];
     const started = React.useRef(new WeakSet<Job>());
     const current = held ? state.running : head;
+    const authorized = React.useRef(new WeakSet<object>());
     const serial = React.useRef(0);
     const submit = React.useCallback<Submit>(
         (job) => {
@@ -61,23 +65,33 @@ export function useOperationQueue(held: boolean) {
         const execute = async () => {
             const { manager, title } = current;
             let error = "";
+            let rejected = false;
             try {
-                const task = current.run();
                 set((prev) => ({ ...prev, running: current }));
-                await task;
+                if (current.guard && (!current.group || !authorized.current.has(current.group))) {
+                    rejected = true;
+                    await before(current.guard);
+                    if (current.group) {
+                        authorized.current.add(current.group);
+                    }
+                    rejected = false;
+                }
+                await current.run();
             } catch (e) {
                 error = (e instanceof Error ? e.message : String(e)) || "error";
             }
             const result = { manager, title, id, error };
             set((prev) => ({
                 ...prev,
-                jobs: finish(prev.jobs, error),
+                jobs: rejected
+                    ? prev.jobs.slice(1).filter((j) => !current.group || j.group !== current.group)
+                    : finish(prev.jobs, error),
                 running: undefined,
                 recent: [result, ...prev.recent].slice(0, 10),
             }));
         };
         void execute();
-    }, [current, held]);
+    }, [current, held, before]);
     return { state, current, submit, accept, cancel, remove };
 }
 type Queue = ReturnType<typeof useOperationQueue>;

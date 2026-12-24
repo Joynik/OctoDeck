@@ -52,7 +52,7 @@ const sections = [
     ["sidebarSections", PanelsTopLeft, optionalSections],
     ["tags", Tags, ["newTag"]],
     ["github", GitBranch, ["githubCli"]],
-    ["history", History, ["historyLimit", "historyDays"]],
+    ["history", History, ["historyLimit", "historyDays", "autoSnapshot"]],
     ["localPaths", FolderOpen, ["appFolder"]],
     ["diskAccess", HardDrive, ["diskAuto"]],
     ["aboutApp", Info, ["feedback", "version"]],
