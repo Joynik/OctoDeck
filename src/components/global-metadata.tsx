@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { type Entry, identity, keyFor } from "@/global-inventory";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
+import { canReinstall } from "@/package-set";
 
 import { AnnotationEditor } from "./annotations";
 import { type Locale, type Manager } from "./managers";
@@ -151,6 +152,7 @@ export const GlobalMetadata = React.memo(function Metadata({
                 manager={manager}
                 id={identity(manager, item)}
                 path={item.path}
+                showCommand={!item.current || canReinstall(manager, item)}
             />
             {store && <StoreInfo key={item.id} id={item.id} lang={lang} />}
         </>

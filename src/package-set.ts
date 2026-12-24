@@ -23,9 +23,18 @@ function text(v: unknown, max = 512) {
     return typeof v === "string" && v.length <= max && !/\p{Cc}/u.test(v);
 }
 export function registrySource(manager: Manager) {
-    return manager === "pip" || manager === "pipx" || manager === "dart"
+    return ["pip", "pipx", "dart", "uv", "cargo", "npm", "pnpm"].includes(manager)
         ? manager + ":registry"
         : manager;
+}
+export function canReinstall(
+    manager: Manager,
+    item: { id: string; name: string; upgradable: boolean },
+) {
+    return (
+        registrySource(manager) === manager ||
+        (item.upgradable && (manager !== "pipx" || item.id === item.name))
+    );
 }
 function valid(p: Target) {
     if (

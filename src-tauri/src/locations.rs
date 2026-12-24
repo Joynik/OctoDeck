@@ -53,6 +53,14 @@ fn allowed(home: &Path, path: &Path) -> bool {
             "Library/Python",
             ".config",
             ".agents",
+            ".codex/skills",
+            ".claude/skills",
+            ".cursor/skills",
+            ".gemini/skills",
+            ".pi/agent/skills",
+            ".skills-manager/skills",
+            ".pyenv/versions",
+            "Library/pnpm",
         ]
         .iter()
         .any(|base| path.starts_with(home.join(base)))
@@ -109,5 +117,20 @@ mod tests {
         assert!(local(&home, &dir.join("starship.toml")).is_none());
         assert!(local(&home, Path::new("relative")).is_none());
         std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn allows_only_manager_subtrees() {
+        let home = Path::new("/Users/example");
+        for path in [
+            ".codex/skills/example",
+            "Library/pnpm/global",
+            ".pyenv/versions/3.14",
+        ] {
+            assert!(allowed(home, &home.join(path)));
+        }
+        for path in [".codex/auth.json", "Library/Keychains", ".pyenv/plugins"] {
+            assert!(!allowed(home, &home.join(path)));
+        }
     }
 }

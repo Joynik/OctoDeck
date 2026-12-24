@@ -1198,3 +1198,28 @@ test("reopening the library keeps the saved version of the built-in collection",
         save("packageSets", previous);
     }
 });
+
+test("each skills location has its own Finder control", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { createElement } = await import("react");
+    const { PackageReference } = await import("../src/components/package-reference");
+    const box = document.createElement("div");
+    const root = createRoot(box);
+    try {
+        const paths = ["/home/.agents/skills/example", "/home/.codex/skills/example"];
+        root.render(
+            createElement(PackageReference, {
+                manager: "skills",
+                id: "example",
+                lang: 0,
+                path: paths.join("\n"),
+            }),
+        );
+        await waitFor(() => box.querySelector("code"));
+        expect(
+            [...box.querySelectorAll('[data-reference="path"] code')].map((el) => el.textContent),
+        ).toEqual(paths);
+    } finally {
+        root.unmount();
+    }
+});

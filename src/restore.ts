@@ -4,6 +4,7 @@ import type { Package } from "./brew-package";
 import type { Manager } from "./components/managers";
 import { type Entry, forgetInventory, identity, readInventory } from "./global-inventory";
 import {
+    canReinstall,
     compare,
     makeSet,
     type PackageSet,
@@ -34,7 +35,7 @@ export function saveSet(value: PackageSet) {
 }
 export type Capture = { items: Target[]; available: Set<Manager>; python?: string };
 export function snapshotTarget(manager: Manager, p: Entry): Target {
-    const registry = p.upgradable && (manager !== "pipx" || p.id === p.name);
+    const registry = canReinstall(manager, p);
     return {
         manager,
         id: identity(manager, p),

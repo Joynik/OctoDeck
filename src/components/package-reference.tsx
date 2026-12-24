@@ -52,9 +52,16 @@ export function Reference({
         </div>
     );
 }
-type Props = { manager: Manager; id: string; lang: number; cask?: boolean; path?: string | null };
-export function PackageReference({ manager, id, lang, cask, path }: Props) {
-    const command = manualCommand(manager, id, cask);
+type Props = {
+    manager: Manager;
+    id: string;
+    lang: number;
+    cask?: boolean;
+    showCommand?: boolean;
+    path?: string | null;
+};
+export function PackageReference({ manager, id, lang, cask, path, showCommand = true }: Props) {
+    const command = showCommand && manualCommand(manager, id, cask);
     const [config, set] = React.useState<{ id: string; file: string }>();
     React.useEffect(() => {
         if (manager !== "brew" || !path) {
@@ -89,7 +96,17 @@ export function PackageReference({ manager, id, lang, cask, path }: Props) {
             {command && (
                 <Reference command lang={lang} text={command} title={labels.installCommand[lang]} />
             )}
-            {path && <Reference lang={lang} text={path} title={labels.location[lang]} />}
+            {path &&
+                [...new Set(manager === "skills" ? path.split("\n").filter(Boolean) : [path])].map(
+                    (location) => (
+                        <Reference
+                            key={location}
+                            lang={lang}
+                            text={location}
+                            title={labels.location[lang]}
+                        />
+                    ),
+                )}
             {path && config?.id === id && (
                 <Reference
                     configId={id}

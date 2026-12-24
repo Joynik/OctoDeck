@@ -32,8 +32,8 @@ test("stale inventory differs from a fresh empty Homebrew list", async () => {
     expect((await capture(["brew"], [])).available.has("brew")).toBe(true);
 });
 
-test("restore requires a verified registry source for pip, pipx and Dart", () => {
-    for (const manager of ["pip", "pipx", "dart"]) {
+test("restore requires a registry source for packages that can be local or linked", () => {
+    for (const manager of ["pip", "pipx", "dart", "cargo", "npm", "uv", "pnpm"]) {
         const entry = { id: "ruff", name: "ruff", current: "1", managed: true, upgradable: true };
         const available = new Set([manager]);
         const state = (item) =>
