@@ -1805,22 +1805,37 @@ main nav [data-slot="button"] {
     overflow: auto;
 }
 
+.settings .manager-options-heading h2 {
+    margin: 0;
+}
 .manager-options-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    margin-bottom: 6px;
+    gap: 8px;
+}
+.manager-option {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
     background: var(--bg);
     border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 8px;
-    margin-bottom: 6px;
+    border-radius: 12px;
 }
 .manager-options-grid label {
     display: flex;
+    flex: 1 0 auto;
     align-items: center;
     gap: 10px;
-    padding: 12px;
-    border-radius: 8px;
+    padding: 10px 14px;
+    border-radius: inherit;
     cursor: pointer;
+}
+.manager-options-grid label > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .manager-options-grid label:hover {
     background: var(--sub);
@@ -1842,15 +1857,13 @@ main nav [data-slot="button"] {
     filter: grayscale(1);
     opacity: 0.55;
 }
-.manager-option {
-    min-width: 0;
-}
 .manager-option > button,
 .manager-option > small {
     display: flex;
     justify-content: flex-start;
-    margin: -6px 8px 8px 34px;
-    max-width: calc(100% - 42px);
+    align-self: flex-start;
+    margin: 0 14px 10px;
+    max-width: calc(100% - 28px);
     height: auto;
     white-space: normal;
     overflow-wrap: anywhere;

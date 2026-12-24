@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Beer } from "lucide-react";
+import { Beer, RefreshCw } from "lucide-react";
 import { Dialog } from "radix-ui";
 import * as React from "react";
 
@@ -164,14 +164,18 @@ export function ManagerSettings({
     );
     return (
         <>
-            <div className="bar">
+            <div className="bar manager-options-heading">
                 <h2>{labels.managerSections[lang]}</h2>
-                <Button variant="ghost" disabled={writing || scanning} onClick={refresh}>
-                    {scanning ? labels.checking[lang] : labels.checkManagers[lang]}
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    title={labels.checkManagers[lang]}
+                    aria-busy={scanning}
+                    disabled={writing || scanning}
+                    onClick={refresh}
+                >
+                    <RefreshCw className={scanning ? "animate-spin" : undefined} />
                 </Button>
-                {!scanning && status.installed.includes("ollama") && !status.running && (
-                    <StartOllama lang={lang} ready={refresh} />
-                )}
             </div>
             <div className="manager-options-grid">
                 {sources.map((source) => {
@@ -250,6 +254,9 @@ export function ManagerSettings({
                                     aria-label={name}
                                 />
                             </label>
+                            {source === "ollama" && !scanning && !absent && !status.running && (
+                                <StartOllama lang={lang} ready={refresh} />
+                            )}
                             {offers
                                 .filter(
                                     (offer, index) =>

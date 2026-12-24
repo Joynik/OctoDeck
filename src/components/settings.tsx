@@ -7,7 +7,6 @@ import {
     HardDrive,
     History,
     Info,
-    ListOrdered,
     Palette,
     PanelsTopLeft,
     Shield,
@@ -34,8 +33,7 @@ import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 
 const sections = [
-    ["managerSections", Boxes, ["checkManagers"]],
-    ["managerOrder", ListOrdered, []],
+    ["managerSections", Boxes, ["checkManagers", "managerOrder"]],
     ["appearance", Palette, ["theme", "accent"]],
     [
         "interface",
@@ -284,8 +282,9 @@ export default function Settings({
                         ))}
                     </>
                 )}
-                {page === "managerOrder" && (
+                {page === "managerSections" && (
                     <>
+                        <ManagerSettings {...managers} lang={lang} />
                         <h2>{t("managerOrder")}</h2>
                         {order.map((group, index) => (
                             <div key={group} className="setting">
@@ -328,7 +327,6 @@ export default function Settings({
                         busy={managers.busy || managers.reserved.size > 0}
                     />
                 )}
-                {page === "managerSections" && <ManagerSettings {...managers} lang={lang} />}
                 {page === "updates" && <CheckSettings lang={lang} />}
                 {page === "history" && <HistorySettings lang={lang} />}
                 {page === "diskAccess" && <DiskAccess lang={lang} enabled={managers.enabled} />}

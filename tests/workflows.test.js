@@ -747,7 +747,26 @@ appTest("ecosystem order survives missing members, toggles and duplicates", asyn
     expect(active).toEqual(["pip", "uv", "npm", "bun", "brew", "dart", "android"]);
     expect(ecosystems(active)).toEqual(["pip", "npm", "brew", "android"]);
     await click("Settings");
-    await click("Manager order");
+    const pane = document.querySelector(".settings section");
+    expect(document.querySelector('.settings-nav [value="managerOrder"]')).toBeNull();
+    expect([...pane.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+        "Package managers",
+        "Manager order",
+    ]);
+    expect(pane.querySelectorAll("[data-step]")).toHaveLength(4);
+    const refresh = pane.querySelector('button[title="Check again"]');
+    expect(refresh.textContent).toBe("");
+    expect(refresh.getAttribute("aria-label")).toBe("Check again");
+    await waitFor(() => !refresh.disabled);
+    const offset = calls.length;
+    refresh.click();
+    await waitFor(() => calls.slice(offset).some(([cmd]) => cmd === "manager_status"));
+    const go = pane.querySelector('.manager-options-grid button[value="go"]');
+    await waitFor(() => !go.disabled);
+    go.click();
+    await waitFor(() => button("Move up · Go"));
+    go.click();
+    await waitFor(() => !button("Move up · Go"));
     await click("Move up · Mac App Store");
     await waitFor(() => document.querySelector(".manager-rail button").value === "mas");
     await click("Move up · Homebrew");
