@@ -2090,3 +2090,17 @@ main nav [data-slot="button"] {
 .page-header > small {
     font-variant-numeric: tabular-nums;
 }
+.package-notes {
+    margin-block: 12px;
+    overflow-wrap: anywhere;
+}
+.package-notes summary {
+    cursor: pointer;
+    color: var(--quiet);
+}
+.package-notes summary svg {
+    display: inline;
+}
+.package-notes[open] > * + * {
+    margin-top: 8px;
+}

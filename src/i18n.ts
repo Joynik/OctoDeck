@@ -1,6 +1,12 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
     sidebarSections: ["Sidebar sections", "Разделы меню", "Розділи меню"],
+    tags: ["Tags", "Теги", "Теги"],
+    notes: ["Note", "Заметка", "Нотатка"],
+    newTag: ["New tag", "Новый тег", "Новий тег"],
+    saveTag: ["Save tag", "Сохранить тег", "Зберегти тег"],
+    deleteTag: ["Delete tag everywhere", "Удалить тег везде", "Видалити тег всюди"],
+    allTags: ["All tags", "Все теги", "Усі теги"],
     fullHistory: ["View history", "Вся история", "Вся історія"],
     managerOrder: ["Manager order", "Порядок менеджеров", "Порядок менеджерів"],
     moveUp: ["Move up", "Переместить выше", "Перемістити вище"],

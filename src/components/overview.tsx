@@ -10,12 +10,14 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
-import type { Package } from "@/brew-package";
+import { key, type Package } from "@/brew-package";
 import { LocalInfo } from "@/components/media";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 import { relations } from "@/package-status";
+
+import { AnnotationEditor } from "./annotations";
 
 export function Source({ item, lang }: { item: Package; lang: number }) {
     if (!item.cask || !item.host) {
@@ -109,6 +111,7 @@ export function Overview({
                     </>
                 )}
             </dl>
+            <AnnotationEditor id={"brew:" + key(item)} lang={lang} />
             {location && (
                 <div className="location">
                     <h3>

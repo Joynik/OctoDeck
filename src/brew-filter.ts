@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import { key, type Package } from "./brew-package";
 import { categories, membership } from "./catalog";
+import { useTagFilter } from "./components/annotations";
 import { installationMatches, problem } from "./package-status";
 type Filter = {
     globalPage: boolean;
@@ -49,6 +50,8 @@ export function useBrewFilter({
     groupFavorites,
     metadata,
 }: Filter) {
+    const tagFilter = useTagFilter();
+    const { ids } = tagFilter;
     const term = query.trim().toLowerCase();
     const grouped = tab === 11 || (tab === 10 && groupFavorites);
     const overview = grouped && !group && (!term || tab === 10);
@@ -85,6 +88,7 @@ export function useBrewFilter({
 
         const matches = scope.filter(
             (p) =>
+                (!ids || ids.has("brew:" + key(p))) &&
                 (tab !== 0 || installationMatches(p, installMode)) &&
                 (!currentSource || p.tap === currentSource) &&
                 (!group || memberships.get(key(p))?.includes(group)) &&
@@ -125,6 +129,7 @@ export function useBrewFilter({
         hideInstalled,
         kind,
         term,
+        ids,
         sort,
     ]);
     const totals = useMemo(() => {
@@ -139,5 +144,5 @@ export function useBrewFilter({
         return counts;
     }, [overview, filtered, memberships]);
 
-    return { filtered, grouped, overview, totals };
+    return { tagFilter, filtered, grouped, overview, totals };
 }

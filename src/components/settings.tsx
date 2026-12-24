@@ -8,6 +8,7 @@ import {
     ListOrdered,
     Palette,
     PanelsTopLeft,
+    Tags,
 } from "lucide-react";
 import * as React from "react";
 
@@ -15,6 +16,7 @@ import { colors, optionalSections, type useAppearance } from "@/appearance";
 import { labels, languages } from "@/i18n";
 
 import { About } from "./about";
+import { TagSettings } from "./annotations";
 import Choice from "./choice";
 import { DiskAccess } from "./disk-access";
 import { HistorySettings } from "./history-settings";
@@ -43,6 +45,7 @@ const sections = [
         ],
     ],
     ["sidebarSections", PanelsTopLeft, optionalSections],
+    ["tags", Tags, ["newTag"]],
     ["history", History, ["historyLimit", "historyDays"]],
     ["diskAccess", HardDrive, ["diskAuto"]],
     ["aboutApp", Info, ["feedback", "version"]],
@@ -245,6 +248,7 @@ export default function Settings({ appearance, changeSection, reorder, ...manage
                         </div>
                     </>
                 )}
+                {page === "tags" && <TagSettings lang={lang} />}
                 {page === "sidebarSections" && (
                     <>
                         <h2>{t("sidebarSections")}</h2>

@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 
+import { emptyAnnotations, validAnnotations } from "./annotations";
 import { isPackage } from "./brew-data";
 import type { Package } from "./brew-package";
 
 const defaults = {
+    annotations: emptyAnnotations,
     historyLimit: 100,
     historyDays: 0,
     language: 0,
@@ -35,6 +37,7 @@ const defaults = {
 type Settings = typeof defaults;
 export type OptionName = Exclude<
     keyof Settings,
+    | "annotations"
     | "hiddenSections"
     | "managerOrder"
     | "enabledManagers"
@@ -60,7 +63,11 @@ export function decodeSettings(raw: unknown): Settings {
     const result = { ...defaults, ...raw };
     for (const name of names) {
         const value = result[name];
-        if (name === "widths") {
+        if (name === "annotations") {
+            if (!validAnnotations(value)) {
+                throw new Error(name);
+            }
+        } else if (name === "widths") {
             if (
                 !Array.isArray(value) ||
                 value.length !== 2 ||

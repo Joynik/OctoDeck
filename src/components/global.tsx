@@ -16,6 +16,7 @@ import {
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
+import { TagFilter } from "./annotations";
 import { CachedVersions, type Operation, PackageControls, type RunAction } from "./global-controls";
 import { GlobalMetadata } from "./global-metadata";
 import { type Locale, type Manager, ManagerIcon, managers, type View, viewLabel } from "./managers";
@@ -202,7 +203,7 @@ export function GlobalPackages({
         },
         [manager, query, pending, reveal],
     );
-    const { rows, resolve, installedEntries, updateCount, starred, star, pinVersion } =
+    const { tagFilter, rows, resolve, installedEntries, updateCount, starred, star, pinVersion } =
         useGlobalRows(manager, view, data, catalog, query);
     useEffect(() => {
         if (checked) {
@@ -460,6 +461,7 @@ export function GlobalPackages({
                                 onChange={edit}
                             />
                         </div>
+                        <TagFilter lang={lang} filter={tagFilter} />
                         {skills && updates && (
                             <Button
                                 value="check"

@@ -65,6 +65,7 @@ import { useBrewInventory } from "./brew-inventory";
 import { useBrewNavigation } from "./brew-navigation";
 import { key, type Package } from "./brew-package";
 import { useBrewSources } from "./brew-sources";
+import { TagFilter } from "./components/annotations";
 import type { FilterChange } from "./components/brew-filters";
 import { BrewSidebar, pages } from "./components/brew-sidebar";
 import { PackagePanels } from "./components/package-panels";
@@ -361,7 +362,7 @@ function App({
         globalPage ? -1 : tab,
         windowDays,
     );
-    const { filtered, grouped, overview, totals } = useBrewFilter({
+    const { tagFilter, filtered, grouped, overview, totals } = useBrewFilter({
         globalPage,
         changes,
         news,
@@ -1243,6 +1244,7 @@ function App({
                                                 onChange={search}
                                             />
                                         </div>
+                                        <TagFilter filter={tagFilter} lang={lang} />
                                         <Button
                                             variant={filterOpen ? "secondary" : "outline"}
                                             onClick={toggleFilters}

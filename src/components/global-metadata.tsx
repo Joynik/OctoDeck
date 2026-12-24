@@ -3,10 +3,11 @@ import { Info } from "lucide-react";
 import * as React from "react";
 import { useEffect, useState } from "react";
 
-import { type Entry, identity } from "@/global-inventory";
+import { type Entry, identity, keyFor } from "@/global-inventory";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
+import { AnnotationEditor } from "./annotations";
 import { type Locale, type Manager } from "./managers";
 import { RegistryInfo } from "./registry-info";
 import { SkillInfo } from "./skill-info";
@@ -143,6 +144,7 @@ export const GlobalMetadata = React.memo(function Metadata({
             {skillId.startsWith("https://skills.sh/") && (
                 <SkillInfo key={skillId} id={skillId} lang={lang} />
             )}
+            <AnnotationEditor id={keyFor(manager, item)} lang={lang} />{" "}
             {item.path && <pre>{item.path}</pre>}
             {store && <StoreInfo key={item.id} id={item.id} lang={lang} />}
         </>

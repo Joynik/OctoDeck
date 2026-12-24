@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { bookmarked, type Entry, type Inventory, keyFor } from "@/global-inventory";
 import { save, saved } from "@/preferences";
 
+import { useTagFilter } from "./annotations";
 import { type Manager, type View } from "./managers";
 
 export function useGlobalRows(
@@ -81,6 +82,8 @@ export function useGlobalRows(
         }
         return entries;
     }, [favorites, browse, inventory, manager]);
+    const tagFilter = useTagFilter();
+    const { ids } = tagFilter;
     const term = query.trim().toLowerCase();
     const rows = React.useMemo(
         () =>
@@ -93,12 +96,25 @@ export function useGlobalRows(
                   : inventory
             ).filter(
                 (p) =>
+                    (browse || !ids || ids.has(keyFor(manager, p))) &&
                     (!updates || p.latest) &&
                     (browse ||
                         !term ||
                         [p.id, p.name, p.detail].join(" ").toLowerCase().includes(term)),
             ),
-        [browse, ollama, inventory, catalog, favorites, manager, stars, indexed, updates, term],
+        [
+            browse,
+            ollama,
+            inventory,
+            catalog,
+            favorites,
+            manager,
+            stars,
+            indexed,
+            updates,
+            term,
+            ids,
+        ],
     );
     const resolve = (p: Entry) => {
         const entry = browse ? (indexed.get(keyFor(manager, p)) ?? p) : p;
@@ -118,5 +134,5 @@ export function useGlobalRows(
     );
 
     const starred = React.useMemo(() => new Set(stars), [stars]);
-    return { rows, resolve, installedEntries, updateCount, starred, star, pinVersion };
+    return { tagFilter, rows, resolve, installedEntries, updateCount, starred, star, pinVersion };
 }
