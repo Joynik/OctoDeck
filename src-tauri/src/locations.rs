@@ -30,9 +30,14 @@ fn local(home: &Path, path: &Path) -> Option<PathBuf> {
     allowed(home, &path).then_some(path)
 }
 fn allowed(home: &Path, path: &Path) -> bool {
-    ["/opt/homebrew", "/Applications", "/usr/local"]
-        .iter()
-        .any(|base| path.starts_with(base))
+    [
+        "/System/Applications",
+        "/opt/homebrew",
+        "/Applications",
+        "/usr/local",
+    ]
+    .iter()
+    .any(|base| path.starts_with(base))
         || [
             "Applications",
             ".cargo",

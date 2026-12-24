@@ -174,6 +174,14 @@ mock.module("@tauri-apps/api/core", () => ({
             },
             catalog_metadata: { beta: { groups: ["productivity", "ai"], icon: null } },
             discovery: args.cask ? { beta: "150" } : { alpha: "95" },
+            mac_apps: ["intel", "universal"].map((architecture, i) => ({
+                path: "/Applications/Editor" + i + ".app",
+                name: "Editor" + i,
+                bundle: "org.example.editor",
+                version: "1",
+                architecture,
+                receipt: false,
+            })),
             preferences: args.initial,
             global_action: args.confirmed ? "done" : "ollama pull " + args.id,
             inventory_global: {
@@ -447,6 +455,16 @@ test("sidebar icons match their sections", async () => {
             document.querySelector('nav [title="' + section + '"] .lucide-' + icon),
         ).toBeTruthy();
     }
+});
+
+test("Mac apps compares physical copies without offering removal", async () => {
+    await click("Mac apps");
+    await waitFor(() => document.querySelector("tbody")?.textContent.includes("Intel only"));
+    const body = document.querySelector("tbody");
+    expect(body.textContent).toContain("arm64 + Intel");
+    expect(body.textContent.match(/Duplicates/gu)).toHaveLength(2);
+    expect(body.querySelector("button")).toBeNull();
+    await click("Favorites");
 });
 
 test("tap contents, version-specific notes and local subscriptions", async () => {

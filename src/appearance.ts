@@ -27,6 +27,7 @@ export const optionalSections = [
     "changes",
     "bundle",
     "services",
+    "macApps",
     "adopt",
     "taps",
     "clean",

@@ -10,7 +10,7 @@ import type { Manager } from "./managers";
 import { Button } from "./ui/button";
 import { CopyButton } from "./ui/copy-button";
 
-function Reference({
+export function Reference({
     lang,
     text,
     title,

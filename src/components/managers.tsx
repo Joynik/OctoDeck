@@ -1,4 +1,5 @@
 import {
+    AppWindow,
     Archive,
     Beer,
     Blocks,
@@ -47,6 +48,7 @@ export const managers = {
 } as const;
 export type Manager = keyof typeof managers;
 const views = {
+    macApps: AppWindow,
     installed: Box,
     updates: CircleArrowUp,
     catalog: PackagePlus,
@@ -319,7 +321,11 @@ export function Managers({
             <fieldset key={source} className="group-nav" aria-label={name}>
                 <strong className="manager-heading">{name}</strong>
                 {viewNames.map((v) => {
-                    if (hidden.includes(v) || (source === "ollama" && v === "updates")) {
+                    if (
+                        (v === "macApps" && source !== "mas") ||
+                        hidden.includes(v) ||
+                        (source === "ollama" && v === "updates")
+                    ) {
                         return null;
                     }
                     const Icon = views[v];

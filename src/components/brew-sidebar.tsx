@@ -1,4 +1,5 @@
 import {
+    AppWindow,
     Box,
     Boxes,
     BrushCleaning,
@@ -32,8 +33,10 @@ export const pages = [
     "recent",
     "news",
     "changes",
+    "macApps",
 ] as const;
 const navIcons = {
+    macApps: AppWindow,
     installed: Box,
     updates: CircleArrowUp,
     all: Boxes,
@@ -70,7 +73,7 @@ export function BrewSidebar({
         [
             ["brewCatalog", [11, 12, 13, 2]],
             ["library", [0, 1, 10, 14]],
-            ["manageGroup", [3, 4, 5]],
+            ["manageGroup", [3, 4, 16, 5]],
             ["toolGroup", [6, 7, 8, 15]],
         ] as const
     ).map(([name, indices]) => {

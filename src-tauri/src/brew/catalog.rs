@@ -59,7 +59,7 @@ fn bundle(path: &Path, key: &str) -> Option<String> {
     let value = String::from_utf8(out.stdout).ok()?.trim().to_string();
     (out.status.success() && !value.is_empty()).then_some(value)
 }
-fn roots() -> Vec<PathBuf> {
+pub(crate) fn roots() -> Vec<PathBuf> {
     let mut roots = vec![PathBuf::from("/Applications")];
     if let Some(home) = std::env::var_os("HOME") {
         roots.push(PathBuf::from(home).join("Applications"))

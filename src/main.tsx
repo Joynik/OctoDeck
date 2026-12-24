@@ -99,6 +99,7 @@ const Choice = React.lazy(() => import("./components/choice"));
 const ChangeLog = React.lazy(async () => ({
     default: (await import("./components/changes")).ChangeLog,
 }));
+const MacApps = React.lazy(() => import("./components/mac-apps"));
 const News = React.lazy(async () => ({ default: (await import("./components/news")).News }));
 
 const GlobalPackages = React.lazy(async () => ({
@@ -198,6 +199,7 @@ function App({
     const { selection, chooseVersion, closeVersion, preferenceFor, rememberSource } =
         useBrewSources();
 
+    const macApps = (globalPage ? view : pages[tab]) === "macApps";
     const news = pages[tab] === "news";
     const [following, follow] = useState(() => saved("following"));
     const toggleFollow = useCallback(
@@ -212,8 +214,8 @@ function App({
     );
     const taps = pages[tab] === "taps";
     const changes = pages[tab] === "changes";
-    const operational = globalPage || changes || news || (tab >= 3 && tab < 10);
-    const browsing = taps || (!changes && !news && (tab === 2 || tab >= 10));
+    const operational = macApps || globalPage || changes || news || (tab >= 3 && tab < 10);
+    const browsing = taps || (!macApps && !changes && !news && (tab === 2 || tab >= 10));
     const [favorites, saveFavorites] = useState(() => saved("favorites"));
     const { left, hideRight, setRight, drag, collapse, toggleDetails, widths } = usePanelLayout();
 
@@ -1130,7 +1132,15 @@ function App({
                         </footer>
                     </nav>
                     <React.Suspense fallback={t("loading")}>
-                        {globalPage && view !== "history" && view !== "news" ? (
+                        {macApps ? (
+                            <MacApps
+                                lang={lang}
+                                installed={installed}
+                                side={side}
+                                drag={drag}
+                                reveal={revealSide}
+                            />
+                        ) : globalPage && view !== "history" && view !== "news" ? (
                             <GlobalPackages
                                 key={
                                     manager +
