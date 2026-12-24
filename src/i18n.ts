@@ -95,6 +95,44 @@ export const labels = {
         "Продолжайте, только если доверяете приложению и его источнику.",
         "Продовжуйте, лише якщо довіряєте програмі та її джерелу.",
     ],
+    backup: [
+        "Private GitHub backup",
+        "Копия в закрытом репозитории GitHub",
+        "Копія в закритому репозиторії GitHub",
+    ],
+    inspect: ["Check repository", "Проверить репозиторий", "Перевірити репозиторій"],
+    create: [
+        "Create private repository",
+        "Создать закрытый репозиторий",
+        "Створити закритий репозиторій",
+    ],
+    push: ["Save to GitHub", "Сохранить на GitHub", "Зберегти на GitHub"],
+    pull: [
+        "Replace settings and reload",
+        "Заменить настройки и перезагрузить",
+        "Замінити налаштування й перезавантажити",
+    ],
+    backupHint: [
+        "Includes notes, subscriptions, favorites and snapshots. Check the preview for secrets. Machine paths and login rules stay local.",
+        "Копия включает заметки, подписки, избранное и снимки. Проверьте, нет ли секретов в предпросмотре. Локальные пути и правила входа останутся на Mac.",
+        "Копія містить нотатки, підписки, обране та знімки. Перевірте попередній перегляд на наявність секретів. Локальні шляхи й правила входу залишаться на Mac.",
+    ],
+    backupError: [
+        "Check access and the backup format",
+        "Проверьте доступ и формат копии",
+        "Перевірте доступ і формат копії",
+    ],
+    privateRequired: [
+        "Use your own private repository",
+        "Укажите свой закрытый репозиторий",
+        "Укажіть власний закритий репозиторій",
+    ],
+    backupSize: ["Backup exceeds 700 KB", "Копия превышает 700 КБ", "Копія перевищує 700 КБ"],
+    backupSecret: [
+        "Possible secret or personal path. Check notes and settings.",
+        "Возможен секрет или личный путь. Проверьте заметки и настройки.",
+        "Можливий секрет або особистий шлях. Перевірте нотатки й налаштування.",
+    ],
     fullHistory: ["View history", "Вся история", "Вся історія"],
     managerOrder: ["Manager order", "Порядок менеджеров", "Порядок менеджерів"],
     moveUp: ["Move up", "Переместить выше", "Перемістити вище"],
@@ -921,6 +959,10 @@ export const labels = {
 
 export function message(text: string, lang: number) {
     if (
+        text === "backupError" ||
+        text === "privateRequired" ||
+        text === "backupSize" ||
+        text === "backupSecret" ||
         text === "authDenied" ||
         text === "authUnavailable" ||
         text === "noCommands" ||

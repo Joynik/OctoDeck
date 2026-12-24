@@ -192,3 +192,23 @@ export async function inventory(): Promise<Inventory> {
     }
     return { time: 0, rows: [] };
 }
+
+export function portable(input: unknown = settings) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+        throw new Error("backupError");
+    }
+    const fields = Object.fromEntries(
+        names
+            .filter((k) => k !== "githubCli" && Object.hasOwn(input, k))
+            .map((k) => [k, Reflect.get(input, k)]),
+    );
+    decodeSettings(fields);
+    if (
+        /(?:gh[pousr]_|github_pat_|sk-[a-z0-9_-]{16}|BEGIN [^"]*PRIVATE KEY|(?:bearer\s+|(?:password|passwd|token|secret|api[_-]?key)\s*[:=])|https?:\/\/[^/" ]+@|\/Users\/)/iu.test(
+            JSON.stringify(fields),
+        )
+    ) {
+        throw new Error("backupSecret");
+    }
+    return fields;
+}

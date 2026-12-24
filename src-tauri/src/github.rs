@@ -14,7 +14,7 @@ pub(crate) fn configure(settings: &Value) {
         PAUSE.store(0, Ordering::Relaxed);
     }
 }
-fn cli() -> Result<Command, String> {
+pub(crate) fn cli() -> Result<Command, String> {
     let mut cmd = crate::global::program("gh")?;
     cmd.env("GH_PROMPT_DISABLED", "1")
         .env("GH_NO_UPDATE_NOTIFIER", "1")

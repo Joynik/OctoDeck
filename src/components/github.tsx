@@ -6,6 +6,7 @@ import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
 import { cached } from "../cached-request";
+import { Backup } from "./backup";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { CopyButton } from "./ui/copy-button";
@@ -100,6 +101,7 @@ export function GitHubSettings({ lang }: { lang: number }) {
                 <code>{login}</code>
                 <CopyButton text={login} lang={lang} />
             </div>
+            {!!mode && status === "ghConnected" && <Backup lang={lang} />}{" "}
         </>
     );
 }
