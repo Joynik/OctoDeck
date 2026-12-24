@@ -4,7 +4,6 @@ import {
     Clock3,
     Download,
     Ellipsis,
-    Eye,
     GitFork,
     History,
     Pin,
@@ -22,20 +21,7 @@ import { labels } from "@/i18n";
 
 import type { Submit } from "./operation-queue";
 import { DropdownMenu, DropdownMenuItem as Entry, DropdownMenuLabel } from "./ui/dropdown-menu";
-
-export function UpdateEye({ excluded, lang }: { excluded: boolean; lang?: number }) {
-    const icon = <Eye className={excluded ? "danger" : "good"} aria-hidden="true" />;
-    if (lang === undefined) {
-        return icon;
-    }
-    const label = labels[excluded ? "updatesExcluded" : "updatesIncluded"][lang];
-    return (
-        <span className="update-eye" title={label}>
-            {icon}
-            <span className="sr-only">{label}</span>
-        </span>
-    );
-}
+import { UpdateEye } from "./update-eye";
 
 type Item = Package;
 type Props = {

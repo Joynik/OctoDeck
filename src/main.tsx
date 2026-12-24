@@ -41,16 +41,14 @@ import {
     providerKey,
     type View,
 } from "@/components/managers";
-import { Artwork, RowIcon } from "@/components/media";
-import { Notifications } from "@/components/notifications";
+import { Artwork, RowIcon, Source } from "@/components/media";
 import { QueueBar, useOperationQueue } from "@/components/operation-queue";
-import { Source } from "@/components/overview";
-import { PackageActions, UpdateEye } from "@/components/package-actions";
 import { Side } from "@/components/side";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { UpdateEye } from "@/components/update-eye";
 import { useIssue } from "@/issues";
 import { tools } from "@/operation-types";
 import { initialize, inventory, save, saved } from "@/preferences";
@@ -68,7 +66,6 @@ import { useBrewSources } from "./brew-sources";
 import { TagFilter } from "./components/annotations";
 import type { FilterChange } from "./components/brew-filters";
 import { BrewSidebar, pages } from "./components/brew-sidebar";
-import { PackagePanels } from "./components/package-panels";
 import { KeyboardHint } from "./components/ui/keyboard-hint";
 import { labels, message } from "./i18n";
 import { useManagerAccess } from "./manager-access";
@@ -94,6 +91,16 @@ const UpdateCheck = React.lazy(async () => ({
 }));
 const BatchSummary = React.lazy(async () => ({
     default: (await import("./components/update-selection")).BatchSummary,
+}));
+const PackageActions = React.lazy(async () => ({
+    default: (await import("./components/package-actions")).PackageActions,
+}));
+const notificationSpace = <span className="size-8" />;
+const Notifications = React.lazy(async () => ({
+    default: (await import("./components/notifications")).Notifications,
+}));
+const PackagePanels = React.lazy(async () => ({
+    default: (await import("./components/package-panels")).PackagePanels,
 }));
 const Choice = React.lazy(() => import("./components/choice"));
 const ChangeLog = React.lazy(async () => ({
@@ -185,8 +192,10 @@ function App({
     const [layout, setLayout] = usePreference("view", 2);
     const toggleLayout = useCallback(() => setLayout(1 - layout), [layout, setLayout]);
 
-    const [dashboard, showDashboard] = useState(true);
-    const openDashboard = useCallback(() => showDashboard(true), []);
+    const [screen, setScreen] = useState<"startup" | "dashboard" | "workspace">("startup");
+    const dashboard = screen !== "workspace";
+    const openWorkspace = useCallback(() => setScreen("workspace"), []);
+    const openDashboard = useCallback(() => setScreen("dashboard"), []);
     const [view, setView] = useState<View>("installed");
     const globalPage = manager !== "brew";
     const [python, setPython] = useState<string>();
@@ -508,14 +517,14 @@ function App({
     const navigate = useCallback(
         (i: number, reset = false) => {
             restore(i, reset);
-            showDashboard(false);
+            openWorkspace();
             showSettings(false);
         },
-        [showSettings, restore],
+        [openWorkspace, showSettings, restore],
     );
     const switchManager = useCallback(
         (destination: Manager, next: View) => {
-            showDashboard(false);
+            openWorkspace();
             showSettings(false);
             chooseManager(destination);
             setView(next);
@@ -523,7 +532,7 @@ function App({
                 navigate(next === "updates" ? 1 : 0);
             }
         },
-        [chooseManager, showSettings, navigate],
+        [openWorkspace, chooseManager, showSettings, navigate],
     );
     const changeManagers = useCallback(
         (next: Group[]) => {
@@ -767,7 +776,7 @@ function App({
     const historyActive = !dashboard && (globalPage ? view : title) === "history";
     const previousPage = React.useRef({ tab, view });
     const toggleHistory = useCallback(() => {
-        showDashboard(false);
+        openWorkspace();
         if (!historyActive) {
             previousPage.current = { tab, view };
         }
@@ -788,7 +797,7 @@ function App({
                     : pages.indexOf("history"),
             );
         }
-    }, [hidden, historyActive, tab, view, globalPage, navigate]);
+    }, [openWorkspace, hidden, historyActive, tab, view, globalPage, navigate]);
     useIssue(
         "ToolAtlas",
         problem.includes("settings.previous.json")
@@ -825,22 +834,24 @@ function App({
         );
     };
     const menu = (p: Package) => (
-        <PackageActions
-            key={"actions:" + key(p) + ":" + p.current}
-            item={p}
-            installed={installed}
-            lang={lang}
-            busy={blocked}
-            canSubmit={!stale && !reserved.has(key(p))}
-            submit={submit}
-            setBusy={setBusy}
-            load={load}
-            catalog={catalog}
-            execute={execute}
-            choose={chooseVersion}
-            toggleExclude={toggleExclude}
-            excluded={exclusions.has(key(p))}
-        />
+        <React.Suspense fallback={null}>
+            <PackageActions
+                key={"actions:" + key(p) + ":" + p.current}
+                item={p}
+                installed={installed}
+                lang={lang}
+                busy={blocked}
+                canSubmit={!stale && !reserved.has(key(p))}
+                submit={submit}
+                setBusy={setBusy}
+                load={load}
+                catalog={catalog}
+                execute={execute}
+                choose={chooseVersion}
+                toggleExclude={toggleExclude}
+                excluded={exclusions.has(key(p))}
+            />
+        </React.Suspense>
     );
     const summary = (p: Package) => (
         <div className="pkg">
@@ -988,16 +999,18 @@ function App({
                     )}
                     <div className="grow" />
                     {!settings && (
-                        <Notifications
-                            lang={lang}
-                            warning={warning}
-                            error={error}
-                            busy={!!busy}
-                            updates={globalPage ? undefined : updates.length}
-                            goUpdates={goUpdates}
-                            setBusy={setBusy}
-                            refresh={applyTrust}
-                        />
+                        <React.Suspense fallback={notificationSpace}>
+                            <Notifications
+                                lang={lang}
+                                warning={warning}
+                                error={error}
+                                busy={!!busy}
+                                updates={globalPage ? undefined : updates.length}
+                                goUpdates={goUpdates}
+                                setBusy={setBusy}
+                                refresh={applyTrust}
+                            />
+                        </React.Suspense>
                     )}
                     <QueueBar queue={queue} lang={lang} hidden={settings} />
                     {!settings && !dashboard && !operational && (
@@ -1118,609 +1131,645 @@ function App({
                         />
                     </React.Suspense>
                 )}
-                <main
-                    hidden={settings || dashboard}
-                    className={operational ? "tool-page" : undefined}
-                >
-                    <nav>
-                        {!left && <div className="grip" data-side="0" onPointerDown={drag} />}
-                        <Managers
-                            hidden={hidden}
-                            enabled={enabled}
-                            status={availability}
-                            lang={lang}
-                            manager={manager}
-                            choose={switchManager}
-                            counts={globalCounts}
-                            view={view}
-                        />
-                        {!globalPage && (
-                            <BrewSidebar
+                {screen !== "startup" && (
+                    <main
+                        hidden={settings || dashboard}
+                        className={operational ? "tool-page" : undefined}
+                    >
+                        <nav>
+                            {!left && <div className="grip" data-side="0" onPointerDown={drag} />}
+                            <Managers
                                 hidden={hidden}
+                                enabled={enabled}
+                                status={availability}
                                 lang={lang}
-                                tab={tab}
-                                counts={counts}
-                                switchTab={switchTab}
-                            />
-                        )}
-                        <footer>
-                            <Laptop />
-                            <span>{t("thisMac")} · arm64</span>
-                        </footer>
-                    </nav>
-                    <React.Suspense fallback={t("loading")}>
-                        {macApps ? (
-                            <MacApps
-                                adopt={
-                                    brewEnabled && !hidden.includes("adopt") ? adoptApps : undefined
-                                }
-                                lang={lang}
-                                installed={installed}
-                                side={side}
-                                drag={drag}
-                                reveal={revealSide}
-                            />
-                        ) : globalPage && view !== "history" && view !== "news" ? (
-                            <GlobalPackages
-                                key={
-                                    manager +
-                                    view +
-                                    (manager === "ollama" ? String(availability.running) : "") +
-                                    (manager === "pip" ? (python ?? "") : "")
-                                }
-                                python={manager === "pip" ? python : undefined}
-                                selectPython={setPython}
-                                original={!managerIcons}
-                                reportUpdates={reportUpdates}
-                                following={following}
-                                toggle={toggleFollow}
                                 manager={manager}
+                                choose={switchManager}
+                                counts={globalCounts}
                                 view={view}
-                                lang={lang}
-                                side={side}
-                                reveal={revealSide}
-                                drag={drag}
-                                submit={submit}
-                                reserved={reserved}
-                                invalidateManager={invalidateManager}
-                                revision={revisions[manager] ?? 0}
                             />
-                        ) : !globalPage && changes ? (
-                            <ChangeLog kind={kind} lang={lang} badge={badge}>
-                                {kindTabs}
-                            </ChangeLog>
-                        ) : (globalPage ? view === "news" : news) ? (
-                            <News
-                                lang={lang}
-                                following={following}
-                                toggle={toggleFollow}
-                                packages={packages}
-                                side={side}
-                                drag={drag}
-                                reveal={revealSide}
-                            />
-                        ) : operational ? (
-                            <Operations
-                                key={globalPage ? "shared-history" : title}
+                            {!globalPage && (
+                                <BrewSidebar
+                                    hidden={hidden}
+                                    lang={lang}
+                                    tab={tab}
+                                    counts={counts}
+                                    switchTab={switchTab}
+                                />
+                            )}
+                            <footer>
+                                <Laptop />
+                                <span>{t("thisMac")} · arm64</span>
+                            </footer>
+                        </nav>
+                        <React.Suspense fallback={t("loading")}>
+                            {macApps ? (
+                                <MacApps
+                                    adopt={
+                                        brewEnabled && !hidden.includes("adopt")
+                                            ? adoptApps
+                                            : undefined
+                                    }
+                                    lang={lang}
+                                    installed={installed}
+                                    side={side}
+                                    drag={drag}
+                                    reveal={revealSide}
+                                />
+                            ) : globalPage && view !== "history" && view !== "news" ? (
+                                <GlobalPackages
+                                    key={
+                                        manager +
+                                        view +
+                                        (manager === "ollama" ? String(availability.running) : "") +
+                                        (manager === "pip" ? (python ?? "") : "")
+                                    }
+                                    python={manager === "pip" ? python : undefined}
+                                    selectPython={setPython}
+                                    original={!managerIcons}
+                                    reportUpdates={reportUpdates}
+                                    following={following}
+                                    toggle={toggleFollow}
+                                    manager={manager}
+                                    view={view}
+                                    lang={lang}
+                                    side={side}
+                                    reveal={revealSide}
+                                    drag={drag}
+                                    submit={submit}
+                                    reserved={reserved}
+                                    invalidateManager={invalidateManager}
+                                    revision={revisions[manager] ?? 0}
+                                />
+                            ) : !globalPage && changes ? (
+                                <ChangeLog kind={kind} lang={lang} badge={badge}>
+                                    {kindTabs}
+                                </ChangeLog>
+                            ) : (globalPage ? view === "news" : news) ? (
+                                <News
+                                    lang={lang}
+                                    following={following}
+                                    toggle={toggleFollow}
+                                    packages={packages}
+                                    side={side}
+                                    drag={drag}
+                                    reveal={revealSide}
+                                />
+                            ) : operational ? (
+                                <Operations
+                                    key={globalPage ? "shared-history" : title}
 
-                                side={side && (globalPage || !taps || !item)}
-                                drag={drag}
-                                reveal={revealSide}
-                                inspect={inspectTap}
-                                selected={selected}
-                                page={globalPage ? "history" : tools[tab - 3]}
-                                lang={lang}
-                                busy={
-                                    !globalPage &&
-                                    title !== "history" &&
-                                    (!!busy || (awaitingCatalog && !(stale && error)))
-                                }
-                                setBusy={setBusy}
-                                refresh={load}
-                                taps={tapRows}
-                                setTaps={setTapRows}
-                                applyTrust={applyTrust}
-                                packages={packages}
-                            />
-                        ) : (
-                            <>
-                                <section>
-                                    <PageHeader
-                                        title={
-                                            t(title) +
-                                            (grouped && group ? " / " + t(categories[group]) : "")
-                                        }
-                                        count={filtered.length}
-                                    >
-                                        {tab === 10 && (
-                                            <fieldset
-                                                className="tabs package-kinds"
-                                                aria-label={t("favorites")}
-                                            >
-                                                <Button
-                                                    variant="ghost"
-                                                    value="list"
-                                                    aria-pressed={!groupFavorites}
-                                                    onClick={favoriteMode}
-                                                >
-                                                    <List />
-                                                    {t("allFavorites")}
-                                                </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    value="categories"
-                                                    aria-pressed={groupFavorites}
-                                                    onClick={favoriteMode}
-                                                >
-                                                    {groupFavorites && group ? (
-                                                        <ArrowLeft />
-                                                    ) : (
-                                                        <LayoutGrid />
-                                                    )}
-                                                    {t("byCategory")}
-                                                </Button>
-                                            </fieldset>
-                                        )}
-                                        {(tab === 12 || tab === 13) && (
-                                            <Choice
-                                                label={t("period")}
-                                                value={tab === 13 ? recentPeriod : period}
-                                                change={changePeriod}
-                                                options={periods}
-                                            />
-                                        )}
-                                    </PageHeader>
-                                    <div className="bar">
-                                        <div className="search">
-                                            <Search />
-                                            <Input
-                                                type="search"
-                                                value={query}
-                                                aria-label={t("search")}
-                                                placeholder={t("search")}
-                                                onChange={search}
-                                            />
-                                        </div>
-                                        <TagFilter filter={tagFilter} lang={lang} />
-                                        <Button
-                                            variant={filterOpen ? "secondary" : "outline"}
-                                            onClick={toggleFilters}
-                                        >
-                                            <SlidersHorizontal />
-                                            {t("filters")}
-                                            {currentSource || group || status || hideInstalled
-                                                ? " •"
-                                                : ""}
-                                        </Button>
-                                        <Button
-                                            size="icon"
-                                            variant={sort ? "secondary" : "ghost"}
+                                    side={side && (globalPage || !taps || !item)}
+                                    drag={drag}
+                                    reveal={revealSide}
+                                    inspect={inspectTap}
+                                    selected={selected}
+                                    page={globalPage ? "history" : tools[tab - 3]}
+                                    lang={lang}
+                                    busy={
+                                        !globalPage &&
+                                        title !== "history" &&
+                                        (!!busy || (awaitingCatalog && !(stale && error)))
+                                    }
+                                    setBusy={setBusy}
+                                    refresh={load}
+                                    taps={tapRows}
+                                    setTaps={setTapRows}
+                                    applyTrust={applyTrust}
+                                    packages={packages}
+                                />
+                            ) : (
+                                <>
+                                    <section>
+                                        <PageHeader
                                             title={
-                                                sort === 2 ? "Z → A" : sort ? "A → Z" : t("name")
+                                                t(title) +
+                                                (grouped && group
+                                                    ? " / " + t(categories[group])
+                                                    : "")
                                             }
-                                            onClick={toggleSort}
+                                            count={filtered.length}
                                         >
-                                            <ArrowUpDown />
-                                        </Button>
-                                        {!overview && (
+                                            {tab === 10 && (
+                                                <fieldset
+                                                    className="tabs package-kinds"
+                                                    aria-label={t("favorites")}
+                                                >
+                                                    <Button
+                                                        variant="ghost"
+                                                        value="list"
+                                                        aria-pressed={!groupFavorites}
+                                                        onClick={favoriteMode}
+                                                    >
+                                                        <List />
+                                                        {t("allFavorites")}
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        value="categories"
+                                                        aria-pressed={groupFavorites}
+                                                        onClick={favoriteMode}
+                                                    >
+                                                        {groupFavorites && group ? (
+                                                            <ArrowLeft />
+                                                        ) : (
+                                                            <LayoutGrid />
+                                                        )}
+                                                        {t("byCategory")}
+                                                    </Button>
+                                                </fieldset>
+                                            )}
+                                            {(tab === 12 || tab === 13) && (
+                                                <Choice
+                                                    label={t("period")}
+                                                    value={tab === 13 ? recentPeriod : period}
+                                                    change={changePeriod}
+                                                    options={periods}
+                                                />
+                                            )}
+                                        </PageHeader>
+                                        <div className="bar">
+                                            <div className="search">
+                                                <Search />
+                                                <Input
+                                                    type="search"
+                                                    value={query}
+                                                    aria-label={t("search")}
+                                                    placeholder={t("search")}
+                                                    onChange={search}
+                                                />
+                                            </div>
+                                            <TagFilter filter={tagFilter} lang={lang} />
                                             <Button
-                                                variant="ghost"
-                                                size="icon"
-
-                                                onClick={toggleLayout}
-                                                title={t(layout ? "showList" : "showCards")}
-                                                aria-label={t(layout ? "showList" : "showCards")}
+                                                variant={filterOpen ? "secondary" : "outline"}
+                                                onClick={toggleFilters}
                                             >
-                                                {layout ? <List /> : <LayoutGrid />}
+                                                <SlidersHorizontal />
+                                                {t("filters")}
+                                                {currentSource || group || status || hideInstalled
+                                                    ? " •"
+                                                    : ""}
+                                            </Button>
+                                            <Button
+                                                size="icon"
+                                                variant={sort ? "secondary" : "ghost"}
+                                                title={
+                                                    sort === 2
+                                                        ? "Z → A"
+                                                        : sort
+                                                          ? "A → Z"
+                                                          : t("name")
+                                                }
+                                                onClick={toggleSort}
+                                            >
+                                                <ArrowUpDown />
+                                            </Button>
+                                            {!overview && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+
+                                                    onClick={toggleLayout}
+                                                    title={t(layout ? "showList" : "showCards")}
+                                                    aria-label={t(
+                                                        layout ? "showList" : "showCards",
+                                                    )}
+                                                >
+                                                    {layout ? <List /> : <LayoutGrid />}
+                                                </Button>
+                                            )}
+                                        </div>
+                                        {filterOpen && (
+                                            <FilterPanel
+                                                installMode={tab === 0 ? installMode : undefined}
+                                                setInstallMode={chooseMode}
+                                                lang={lang}
+                                                packages={packages}
+                                                currentSource={currentSource}
+                                                group={group}
+                                                status={status}
+                                                hideInstalled={browsing ? hideInstalled : undefined}
+                                                change={changeFilter}
+                                            />
+                                        )}
+                                        {tab === 1 && (
+                                            <>
+                                                {!!updates.length && (
+                                                    <div className="batch">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            disabled={!eligible.length}
+                                                            onClick={chooseAll}
+                                                        >
+                                                            {t("pickAll")} · {eligible.length}
+                                                        </Button>
+                                                        {!!chosen.length && (
+                                                            <>
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="ghost"
+                                                                    onClick={clearPicked}
+                                                                >
+                                                                    {t("clear")}
+                                                                </Button>
+                                                                <Button
+                                                                    size="sm"
+                                                                    disabled={
+                                                                        stale ||
+                                                                        chosen.some((p) =>
+                                                                            reserved.has(key(p)),
+                                                                        )
+                                                                    }
+                                                                    onClick={upgradeSelected}
+                                                                >
+                                                                    {t("upgradeSelected")} ·{" "}
+                                                                    {chosen.length}
+                                                                </Button>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                )}
+                                                <BatchSummary
+                                                    chosen={chosen}
+                                                    filtered={filtered}
+                                                    outcomes={outcomes}
+                                                    lang={lang}
+                                                />
+                                            </>
+                                        )}
+                                        {tab === 1 && outcomes.some((o) => o[2] !== null) && (
+                                            <Button
+                                                disabled={blocked}
+                                                variant="outline"
+                                                onClick={retryFailed}
+                                            >
+                                                {t("retryFailed")}
                                             </Button>
                                         )}
-                                    </div>
-                                    {filterOpen && (
-                                        <FilterPanel
-                                            installMode={tab === 0 ? installMode : undefined}
-                                            setInstallMode={chooseMode}
-                                            lang={lang}
-                                            packages={packages}
-                                            currentSource={currentSource}
-                                            group={group}
-                                            status={status}
-                                            hideInstalled={browsing ? hideInstalled : undefined}
-                                            change={changeFilter}
-                                        />
-                                    )}
-                                    {tab === 1 && (
-                                        <>
-                                            {!!updates.length && (
-                                                <div className="batch">
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        disabled={!eligible.length}
-                                                        onClick={chooseAll}
-                                                    >
-                                                        {t("pickAll")} · {eligible.length}
-                                                    </Button>
-                                                    {!!chosen.length && (
-                                                        <>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="ghost"
-                                                                onClick={clearPicked}
-                                                            >
-                                                                {t("clear")}
-                                                            </Button>
-                                                            <Button
-                                                                size="sm"
-                                                                disabled={
-                                                                    stale ||
-                                                                    chosen.some((p) =>
-                                                                        reserved.has(key(p)),
-                                                                    )
-                                                                }
-                                                                onClick={upgradeSelected}
-                                                            >
-                                                                {t("upgradeSelected")} ·{" "}
-                                                                {chosen.length}
-                                                            </Button>
-                                                        </>
-                                                    )}
-                                                </div>
-                                            )}
-                                            <BatchSummary
-                                                chosen={chosen}
-                                                filtered={filtered}
-                                                outcomes={outcomes}
-                                                lang={lang}
-                                            />
-                                        </>
-                                    )}
-                                    {tab === 1 && outcomes.some((o) => o[2] !== null) && (
-                                        <Button
-                                            disabled={blocked}
-                                            variant="outline"
-                                            onClick={retryFailed}
+                                        {tab !== 13 && kindTabs}
+                                        {((baseBusy === "loading" && !owner) ||
+                                            feedState === "loading") && (
+                                            <output className="pending">{t("loading")}</output>
+                                        )}
+                                        {error === "missing" && (
+                                            <div>
+                                                <h2>{t("missing")}</h2>
+                                                <p>{t("terminal")}</p>
+                                                <Button onClick={bootstrap}>{t("setup")}</Button>
+                                            </div>
+                                        )}
+                                        {!brewOccupied && !feedState && !error && !rows.length && (
+                                            <p>
+                                                {t(
+                                                    tab === 1 && !updates.length
+                                                        ? "fresh"
+                                                        : "empty",
+                                                )}
+                                            </p>
+                                        )}
+                                        <InventoryScroll
+                                            ready={overview || rows.length > 0}
+                                            route={"brew:" + tab}
+                                            filter={JSON.stringify([
+                                                index,
+                                                query,
+                                                kind,
+                                                source,
+                                                installMode,
+                                                status,
+                                                group,
+                                                sort,
+                                                hideInstalled,
+                                                layout,
+                                                overview,
+                                            ])}
+                                            key={tab}
                                         >
-                                            {t("retryFailed")}
-                                        </Button>
-                                    )}
-                                    {tab !== 13 && kindTabs}
-                                    {((baseBusy === "loading" && !owner) ||
-                                        feedState === "loading") && (
-                                        <output className="pending">{t("loading")}</output>
-                                    )}
-                                    {error === "missing" && (
-                                        <div>
-                                            <h2>{t("missing")}</h2>
-                                            <p>{t("terminal")}</p>
-                                            <Button onClick={bootstrap}>{t("setup")}</Button>
-                                        </div>
-                                    )}
-                                    {!brewOccupied && !feedState && !error && !rows.length && (
-                                        <p>{t(tab === 1 && !updates.length ? "fresh" : "empty")}</p>
-                                    )}
-                                    <InventoryScroll
-                                        ready={overview || rows.length > 0}
-                                        route={"brew:" + tab}
-                                        filter={JSON.stringify([
-                                            index,
-                                            query,
-                                            kind,
-                                            source,
-                                            installMode,
-                                            status,
-                                            group,
-                                            sort,
-                                            hideInstalled,
-                                            layout,
-                                            overview,
-                                        ])}
-                                        key={tab}
-                                    >
-                                        {overview ? (
-                                            <CategoryGrid
-                                                lang={lang}
-                                                totals={totals}
-                                                kind={kind}
-                                                tab={tab}
-                                                chooseCategory={chooseCategory}
-                                            />
-                                        ) : (
-                                            rows.length > 0 &&
-                                            (layout === 0 ? (
-                                                <Table className="inventory">
-                                                    <TableHeader>
-                                                        <TableRow>
-                                                            <TableHead>{t("name")}</TableHead>
-                                                            <TableHead>
-                                                                {t(
-                                                                    tab === 12
-                                                                        ? "installs"
-                                                                        : tab === 13
-                                                                          ? "added"
-                                                                          : "version",
-                                                                )}
-                                                                {tab === 13 && (
-                                                                    <small className="block">
-                                                                        {t("installs") +
-                                                                            " · " +
-                                                                            windowDays +
-                                                                            " " +
-                                                                            t("days")}
-                                                                    </small>
-                                                                )}
-                                                            </TableHead>
-                                                            <TableHead aria-label={t("actions")} />
-                                                        </TableRow>
-                                                    </TableHeader>
-                                                    <InventoryBody items={rows}>
-                                                        {(p) => (
-                                                            <TableRow
+                                            {overview ? (
+                                                <CategoryGrid
+                                                    lang={lang}
+                                                    totals={totals}
+                                                    kind={kind}
+                                                    tab={tab}
+                                                    chooseCategory={chooseCategory}
+                                                />
+                                            ) : (
+                                                rows.length > 0 &&
+                                                (layout === 0 ? (
+                                                    <Table className="inventory">
+                                                        <TableHeader>
+                                                            <TableRow>
+                                                                <TableHead>{t("name")}</TableHead>
+                                                                <TableHead>
+                                                                    {t(
+                                                                        tab === 12
+                                                                            ? "installs"
+                                                                            : tab === 13
+                                                                              ? "added"
+                                                                              : "version",
+                                                                    )}
+                                                                    {tab === 13 && (
+                                                                        <small className="block">
+                                                                            {t("installs") +
+                                                                                " · " +
+                                                                                windowDays +
+                                                                                " " +
+                                                                                t("days")}
+                                                                        </small>
+                                                                    )}
+                                                                </TableHead>
+                                                                <TableHead
+                                                                    aria-label={t("actions")}
+                                                                />
+                                                            </TableRow>
+                                                        </TableHeader>
+                                                        <InventoryBody items={rows}>
+                                                            {(p) => (
+                                                                <TableRow
+                                                                    key={key(p)}
+                                                                    data-state={
+                                                                        row === p && side
+                                                                            ? "selected"
+                                                                            : undefined
+                                                                    }
+                                                                    tabIndex={0}
+                                                                    onKeyDown={handleKey}
+                                                                    data-id={key(p)}
+                                                                    onClick={chooseRow}
+                                                                >
+                                                                    <TableCell>
+                                                                        {summary(p)}
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        {version(p)}
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        {actions(p)}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )}
+                                                        </InventoryBody>
+                                                    </Table>
+                                                ) : (
+                                                    <div className="cards">
+                                                        {rows.map((p) => (
+                                                            <div
                                                                 key={key(p)}
+                                                                className="card-entry"
+
                                                                 data-state={
                                                                     row === p && side
                                                                         ? "selected"
                                                                         : undefined
                                                                 }
-                                                                tabIndex={0}
-                                                                onKeyDown={handleKey}
-                                                                data-id={key(p)}
-                                                                onClick={chooseRow}
                                                             >
-                                                                <TableCell>{summary(p)}</TableCell>
-                                                                <TableCell>{version(p)}</TableCell>
-                                                                <TableCell>{actions(p)}</TableCell>
-                                                            </TableRow>
-                                                        )}
-                                                    </InventoryBody>
-                                                </Table>
-                                            ) : (
-                                                <div className="cards">
-                                                    {rows.map((p) => (
-                                                        <div
-                                                            key={key(p)}
-                                                            className="card-entry"
-
-                                                            data-state={
-                                                                row === p && side
-                                                                    ? "selected"
-                                                                    : undefined
-                                                            }
-                                                        >
-                                                            <Button
-                                                                className="card-target"
-                                                                variant="ghost"
-                                                                aria-label={p.name}
-                                                                data-id={key(p)}
-                                                                onClick={chooseRow}
-                                                            />
-                                                            {summary(p)}
-                                                            {version(p)}
-                                                            {actions(p)}
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            ))
+                                                                <Button
+                                                                    className="card-target"
+                                                                    variant="ghost"
+                                                                    aria-label={p.name}
+                                                                    data-id={key(p)}
+                                                                    onClick={chooseRow}
+                                                                />
+                                                                {summary(p)}
+                                                                {version(p)}
+                                                                {actions(p)}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                ))
+                                            )}
+                                        </InventoryScroll>
+                                        {!overview && last === 0 && !!lastCheck && (
+                                            <footer>
+                                                {t("lastCheck")} ·{" "}
+                                                {new Date(lastCheck).toLocaleTimeString()}
+                                            </footer>
                                         )}
-                                    </InventoryScroll>
-                                    {!overview && last === 0 && !!lastCheck && (
-                                        <footer>
-                                            {t("lastCheck")} ·{" "}
-                                            {new Date(lastCheck).toLocaleTimeString()}
-                                        </footer>
-                                    )}
-                                    {!overview && last > 0 && (
-                                        <footer>
-                                            <Button
-                                                variant="outline"
-                                                disabled={!index}
-                                                onClick={previous}
-                                            >
-                                                {t("prev")}
-                                            </Button>
-                                            {index + 1} / {last + 1} · {filtered.length}
-                                            <Button
-                                                variant="outline"
-                                                disabled={index === last}
-                                                onClick={next}
-                                            >
-                                                {t("next")}
-                                            </Button>
-                                        </footer>
-                                    )}
-                                </section>
-                            </>
-                        )}
-                    </React.Suspense>
-                    {!globalPage && side && (!operational || (taps && item)) && (
-                        <Side drag={drag} label={t("details")}>
-                            {item ? (
-                                <div className="inspector" key={key(item)}>
-                                    <div className="hero">
-                                        <Artwork
-                                            key={key(item)}
-                                            item={item}
-                                            label={t("screenshot")}
-                                        />
-                                        <div className="identity">
-                                            <h2 title={item.name}>{item.name}</h2>
-                                            {badge(item)} <Source item={item} lang={lang} />
-                                            {item.current && (
-                                                <UpdateEye
-                                                    excluded={exclusions.has(key(item))}
-                                                    lang={lang}
-                                                />
-                                            )}
-                                        </div>
-                                        {star(item)}
-                                        {menu(item)}
-                                    </div>
-                                    <p>
-                                        {infoLoading
-                                            ? t("loading")
-                                            : infoFailed
-                                              ? t("retry")
-                                              : item.description}
-                                    </p>
-                                    <div className={op ? "install-block" : undefined}>
-                                        {item.latest &&
-                                            (!item.current || item.latest !== item.current) && (
-                                                <div className="target-version">
-                                                    <small>
-                                                        {t(
-                                                            op && !preferenceFor(item)
-                                                                ? "targetVersion"
-                                                                : "latest",
-                                                        )}
-                                                    </small>
-                                                    {op && !item.pinned && !preferenceFor(item) ? (
-                                                        <Button
-                                                            variant="outline"
-                                                            className="version-pick"
-                                                            onClick={openVersion}
-                                                            disabled={
-                                                                blocked || infoLoading || infoFailed
-                                                            }
-                                                            aria-label={t("selectVersion")}
-                                                        >
-                                                            <b>{item.latest}</b>
-                                                            <ChevronDown />
-                                                        </Button>
-                                                    ) : (
-                                                        <b>{item.latest}</b>
-                                                    )}
-                                                </div>
-                                            )}
-                                        <div className="primary-actions">
-                                            {!op && !item.path && (
+                                        {!overview && last > 0 && (
+                                            <footer>
                                                 <Button
                                                     variant="outline"
-                                                    disabled={
-                                                        blocked ||
-                                                        item.pinned ||
-                                                        infoLoading ||
-                                                        infoFailed
-                                                    }
-                                                    onClick={openVersion}
+                                                    disabled={!index}
+                                                    onClick={previous}
                                                 >
-                                                    <History />
-                                                    {t(
-                                                        preferenceFor(item)
-                                                            ? "switchSource"
-                                                            : "selectVersion",
-                                                    )}
+                                                    {t("prev")}
                                                 </Button>
-                                            )}
-                                            {op && (
-                                                <Button
-                                                    disabled={
-                                                        stale ||
-                                                        reserved.has(key(item)) ||
-                                                        (blocked && !!preferenceFor(item)) ||
-                                                        (!queue.current &&
-                                                            (infoLoading || infoFailed))
-                                                    }
-                                                    onClick={primary}
-                                                >
-                                                    <Download />
-                                                    {t(preferenceFor(item) ? "switchSource" : op)}
-                                                </Button>
-                                            )}
-                                            {item.current && item.path && (
-                                                <>
-                                                    {!op && (
-                                                        <Button
-                                                            disabled={blockRead}
-                                                            onClick={showApplication}
-                                                        >
-                                                            <ExternalLink />
-                                                            {t("launchApp")}
-                                                        </Button>
-                                                    )}
-                                                    <Button
-                                                        disabled={blockRead}
-                                                        size="icon"
-                                                        variant="outline"
-                                                        value="finder"
-                                                        title={t("finder")}
-                                                        aria-label={t("finder")}
-                                                        onClick={showApplication}
-                                                    >
-                                                        <FolderOpen />
-                                                    </Button>
-                                                </>
-                                            )}
-                                            {((!op && item.path) || (!item.latest && op)) && (
+                                                {index + 1} / {last + 1} · {filtered.length}
                                                 <Button
                                                     variant="outline"
-                                                    size="icon"
-                                                    title={t(
-                                                        preferenceFor(item)
-                                                            ? "switchSource"
-                                                            : "selectVersion",
-                                                    )}
-                                                    aria-label={t(
-                                                        preferenceFor(item)
-                                                            ? "switchSource"
-                                                            : "selectVersion",
-                                                    )}
-                                                    disabled={
-                                                        blocked ||
-                                                        item.pinned ||
-                                                        infoLoading ||
-                                                        infoFailed
-                                                    }
-                                                    onClick={openVersion}
+                                                    disabled={index === last}
+                                                    onClick={next}
                                                 >
-                                                    <History />
+                                                    {t("next")}
                                                 </Button>
-                                            )}
-                                            {item.current && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="icon"
-                                                    aria-label={t(
-                                                        exclusions.has(key(item))
-                                                            ? "include"
-                                                            : "exclude",
-                                                    )}
-                                                    title={t(
-                                                        exclusions.has(key(item))
-                                                            ? "include"
-                                                            : "exclude",
-                                                    )}
-                                                    disabled={!!busy}
-                                                    onClick={excludeSelected}
-                                                >
+                                            </footer>
+                                        )}
+                                    </section>
+                                </>
+                            )}
+                        </React.Suspense>
+                        {!globalPage && side && (!operational || (taps && item)) && (
+                            <Side drag={drag} label={t("details")}>
+                                {item ? (
+                                    <div className="inspector" key={key(item)}>
+                                        <div className="hero">
+                                            <Artwork
+                                                key={key(item)}
+                                                item={item}
+                                                label={t("screenshot")}
+                                            />
+                                            <div className="identity">
+                                                <h2 title={item.name}>{item.name}</h2>
+                                                {badge(item)} <Source item={item} lang={lang} />
+                                                {item.current && (
                                                     <UpdateEye
                                                         excluded={exclusions.has(key(item))}
+                                                        lang={lang}
                                                     />
-                                                </Button>
-                                            )}
+                                                )}
+                                            </div>
+                                            {star(item)}
+                                            {menu(item)}
                                         </div>
+                                        <p>
+                                            {infoLoading
+                                                ? t("loading")
+                                                : infoFailed
+                                                  ? t("retry")
+                                                  : item.description}
+                                        </p>
+                                        <div className={op ? "install-block" : undefined}>
+                                            {item.latest &&
+                                                (!item.current || item.latest !== item.current) && (
+                                                    <div className="target-version">
+                                                        <small>
+                                                            {t(
+                                                                op && !preferenceFor(item)
+                                                                    ? "targetVersion"
+                                                                    : "latest",
+                                                            )}
+                                                        </small>
+                                                        {op &&
+                                                        !item.pinned &&
+                                                        !preferenceFor(item) ? (
+                                                            <Button
+                                                                variant="outline"
+                                                                className="version-pick"
+                                                                onClick={openVersion}
+                                                                disabled={
+                                                                    blocked ||
+                                                                    infoLoading ||
+                                                                    infoFailed
+                                                                }
+                                                                aria-label={t("selectVersion")}
+                                                            >
+                                                                <b>{item.latest}</b>
+                                                                <ChevronDown />
+                                                            </Button>
+                                                        ) : (
+                                                            <b>{item.latest}</b>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            <div className="primary-actions">
+                                                {!op && !item.path && (
+                                                    <Button
+                                                        variant="outline"
+                                                        disabled={
+                                                            blocked ||
+                                                            item.pinned ||
+                                                            infoLoading ||
+                                                            infoFailed
+                                                        }
+                                                        onClick={openVersion}
+                                                    >
+                                                        <History />
+                                                        {t(
+                                                            preferenceFor(item)
+                                                                ? "switchSource"
+                                                                : "selectVersion",
+                                                        )}
+                                                    </Button>
+                                                )}
+                                                {op && (
+                                                    <Button
+                                                        disabled={
+                                                            stale ||
+                                                            reserved.has(key(item)) ||
+                                                            (blocked && !!preferenceFor(item)) ||
+                                                            (!queue.current &&
+                                                                (infoLoading || infoFailed))
+                                                        }
+                                                        onClick={primary}
+                                                    >
+                                                        <Download />
+                                                        {t(
+                                                            preferenceFor(item)
+                                                                ? "switchSource"
+                                                                : op,
+                                                        )}
+                                                    </Button>
+                                                )}
+                                                {item.current && item.path && (
+                                                    <>
+                                                        {!op && (
+                                                            <Button
+                                                                disabled={blockRead}
+                                                                onClick={showApplication}
+                                                            >
+                                                                <ExternalLink />
+                                                                {t("launchApp")}
+                                                            </Button>
+                                                        )}
+                                                        <Button
+                                                            disabled={blockRead}
+                                                            size="icon"
+                                                            variant="outline"
+                                                            value="finder"
+                                                            title={t("finder")}
+                                                            aria-label={t("finder")}
+                                                            onClick={showApplication}
+                                                        >
+                                                            <FolderOpen />
+                                                        </Button>
+                                                    </>
+                                                )}
+                                                {((!op && item.path) || (!item.latest && op)) && (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        title={t(
+                                                            preferenceFor(item)
+                                                                ? "switchSource"
+                                                                : "selectVersion",
+                                                        )}
+                                                        aria-label={t(
+                                                            preferenceFor(item)
+                                                                ? "switchSource"
+                                                                : "selectVersion",
+                                                        )}
+                                                        disabled={
+                                                            blocked ||
+                                                            item.pinned ||
+                                                            infoLoading ||
+                                                            infoFailed
+                                                        }
+                                                        onClick={openVersion}
+                                                    >
+                                                        <History />
+                                                    </Button>
+                                                )}
+                                                {item.current && (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="icon"
+                                                        aria-label={t(
+                                                            exclusions.has(key(item))
+                                                                ? "include"
+                                                                : "exclude",
+                                                        )}
+                                                        title={t(
+                                                            exclusions.has(key(item))
+                                                                ? "include"
+                                                                : "exclude",
+                                                        )}
+                                                        disabled={!!busy}
+                                                        onClick={excludeSelected}
+                                                    >
+                                                        <UpdateEye
+                                                            excluded={exclusions.has(key(item))}
+                                                        />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </div>
+                                        {preferenceFor(item) && (
+                                            <small className="source-choice">
+                                                {item.tap} → {preferenceFor(item)}
+                                            </small>
+                                        )}
+                                        <React.Suspense fallback={null}>
+                                            <PackagePanels
+                                                item={item}
+                                                installed={installed}
+                                                lang={lang}
+                                                lastCheck={lastCheck}
+                                                visit={visit}
+                                                panel={panel}
+                                                openPanel={openPanel}
+                                                following={following}
+                                                toggleFollow={toggleFollow}
+                                            />
+                                        </React.Suspense>
                                     </div>
-                                    {preferenceFor(item) && (
-                                        <small className="source-choice">
-                                            {item.tap} → {preferenceFor(item)}
-                                        </small>
-                                    )}
-                                    <PackagePanels
-                                        item={item}
-                                        installed={installed}
-                                        lang={lang}
-                                        lastCheck={lastCheck}
-                                        visit={visit}
-                                        panel={panel}
-                                        openPanel={openPanel}
-                                        following={following}
-                                        toggleFollow={toggleFollow}
-                                    />
-                                </div>
-                            ) : (
-                                <p>{t("choosePackage")}</p>
-                            )}
-                        </Side>
-                    )}
-                </main>
+                                ) : (
+                                    <p>{t("choosePackage")}</p>
+                                )}
+                            </Side>
+                        )}
+                    </main>
+                )}
                 <div className="console">
                     {owner ? (
                         <React.Suspense fallback={null}>

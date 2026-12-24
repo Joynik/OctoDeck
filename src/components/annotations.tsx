@@ -5,10 +5,10 @@ import { annotate, editTag } from "@/annotations";
 import { labels } from "@/i18n";
 import { save, saved } from "@/preferences";
 
-import Choice from "./choice";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
+const Choice = React.lazy(() => import("./choice"));
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
     listeners.add(listener);

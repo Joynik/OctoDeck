@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronRight, ExternalLink, GitBranch, Globe, Network, PackageOpen } from "lucide-react";
+import { ChevronRight, ExternalLink, Network, PackageOpen } from "lucide-react";
 import * as React from "react";
 
 import { key, type Package } from "@/brew-package";
@@ -12,19 +12,6 @@ import { relations } from "@/package-status";
 import { AnnotationEditor } from "./annotations";
 import { PackageReference } from "./package-reference";
 
-export function Source({ item, lang }: { item: Package; lang: number }) {
-    if (!item.cask || !item.host) {
-        return null;
-    }
-    const github = /(^|\.)(github\.com|githubusercontent\.com)$/iu.test(item.host);
-    const Icon = github ? GitBranch : Globe;
-    return (
-        <span className="source-tag" title={labels.downloadSource[lang] + " · " + item.host}>
-            <Icon />
-            {github ? "GitHub" : labels.direct[lang]}
-        </span>
-    );
-}
 export function Overview({
     item,
     installed,
