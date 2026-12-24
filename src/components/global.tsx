@@ -476,6 +476,7 @@ export function GlobalPackages({
                 )}
                 {browse && ollama && <p>{t("modelHint")}</p>}
                 {browse && manager === "android" && <p>{t("sdkHint")}</p>}
+                {browse && manager === "rustup" && <p>{t("rustupHint")}</p>}
                 {manager === "mise" && <p>{t("miseHint")}</p>}
                 {manager === "pnpm" && item && !item.managed && <p>{t("pnpmHint")}</p>}
                 {browse && manager === "go" && <p>{t("goHint")}</p>}

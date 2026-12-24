@@ -6,6 +6,7 @@ export const commands = {
     android: "sdkmanager",
     skills: "npx",
     brew: "brew install --formula",
+    rustup: "rustup",
     cargo: "cargo install --locked",
     go: "go install",
     dart: "dart pub global activate",
@@ -24,6 +25,20 @@ export function manualCommand(manager: Manager, id: string, cask = false) {
         return "";
     }
     switch (manager) {
+        case "rustup": {
+            const [kind, chain, name, ...extra] = id.split("/");
+            if (extra.length || !/^[a-z0-9][\w.-]*$/iu.test(chain ?? "") || !chain) {
+                return "";
+            }
+            if (kind === "toolchain" && !name) {
+                return "rustup toolchain install " + chain + " --no-self-update";
+            }
+            return (kind === "target" || kind === "component") &&
+                name &&
+                /^[a-z0-9][\w.-]*$/iu.test(name)
+                ? "rustup " + kind + " add " + name + " --toolchain " + chain
+                : "";
+        }
         case "uvx":
         case "npx":
         case "bunx":

@@ -133,6 +133,11 @@ export const labels = {
         "Возможен секрет или личный путь. Проверьте заметки и настройки.",
         "Можливий секрет або особистий шлях. Перевірте нотатки й налаштування.",
     ],
+    rustupHint: [
+        "Search for stable, beta, nightly, a component or a target. Active toolchains cannot be removed.",
+        "Ищите stable, beta, nightly, компонент или целевую платформу. Активный набор инструментов удалить нельзя.",
+        "Шукайте stable, beta, nightly, компонент або цільову платформу. Активний набір інструментів видалити не можна.",
+    ],
     fullHistory: ["View history", "Вся история", "Вся історія"],
     managerOrder: ["Manager order", "Порядок менеджеров", "Порядок менеджерів"],
     moveUp: ["Move up", "Переместить выше", "Перемістити вище"],

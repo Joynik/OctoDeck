@@ -15,6 +15,7 @@ fn location(key: &str) -> Option<PathBuf> {
         "brewCache" => "Library/Caches/Homebrew",
         "brewLogs" => "Library/Logs/Homebrew",
         "cargo" => ".cargo",
+        "rustup" => ".rustup",
         "go" => "go",
         "dart" => ".pub-cache",
         "pip" => "Library/Caches/pip",

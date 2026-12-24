@@ -50,7 +50,7 @@ fn scan(startup: Option<&[String]>) -> Status {
     let mut installed = vec![];
     let live = needed("ollama") && running();
     for name in [
-        "cargo", "go", "dart", "pipx", "npm", "pnpm", "mise", "mas", "uv", "bun",
+        "cargo", "rustup", "go", "dart", "pipx", "npm", "pnpm", "mise", "mas", "uv", "bun",
     ] {
         if program(name).is_ok() {
             installed.push(name);

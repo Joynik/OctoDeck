@@ -11,6 +11,7 @@ const KEYS: &[&str] = &[
     "appdir",
     "brew",
     "cargo",
+    "rustup",
     "go",
     "dart",
     "python3",

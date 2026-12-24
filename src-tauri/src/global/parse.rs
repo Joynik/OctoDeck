@@ -306,6 +306,7 @@ pub(super) fn updates(manager: Manager, items: &mut [Item], text: &str) -> Resul
 pub(super) fn catalog(m: Manager, q: &str) -> Result<Vec<Item>, String> {
     use super::read;
     let mut rows = match m {
+        Rustup => return super::rustup::search(q),
         Android => return super::android::search(q),
         Mise => return super::mise::search(q),
         Pnpm => return super::pnpm::search(q),

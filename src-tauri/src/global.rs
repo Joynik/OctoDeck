@@ -11,6 +11,7 @@ mod parse;
 mod pnpm;
 mod python;
 pub(crate) mod registry;
+mod rustup;
 pub(crate) mod skill_info;
 mod uvx;
 pub(crate) mod versions;
@@ -23,6 +24,7 @@ use std::{path::PathBuf, process::Command};
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Manager {
     Cargo,
+    Rustup,
     Android,
     Ollama,
     Mise,
@@ -113,6 +115,7 @@ fn list(manager: Manager) -> Result<Vec<Item>, String> {
         Go => go::list(),
         Dart => dart::list(),
         Uvx => uvx::list(),
+        Rustup => rustup::list(),
         Cargo => parse::cargo(&storage::home().map_err(|e| e.to_string())?),
         Uv => Ok(parse::tools(&read(
             "uv",
@@ -160,6 +163,7 @@ fn check(manager: Manager, items: &mut [Item]) -> Result<(), String> {
                 Err(format!("unchecked: {}", missed.join(", ")))
             };
         }
+        Rustup => return rustup::check(items),
         Cargo => read("cargo", &["install-update", "--list"])?,
         Uv => read(
             "uv",
@@ -318,6 +322,9 @@ pub(crate) async fn global_action(
     tauri::async_runtime::spawn_blocking(move || {
         if op == "remove" && confirmed.is_some() {
             crate::auth::check("removal")?;
+        }
+        if manager == Rustup {
+            return rustup::action(&op, &id, confirmed);
         }
         if manager == Ollama {
             return ollama::action(&op, &id, confirmed.as_deref());

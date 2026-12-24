@@ -67,9 +67,8 @@ fn version(name: &str) -> Option<String> {
             read(cmd.arg("--version"))
         }
         "go" => read(program("go").ok()?.arg("version")),
-        "cargo" | "pipx" | "uv" | "uvx" | "npm" | "npx" | "pnpm" | "bun" | "mise" | "mas" => {
-            read(program(name).ok()?.arg("--version"))
-        }
+        "rustup" | "cargo" | "pipx" | "uv" | "uvx" | "npm" | "npx" | "pnpm" | "bun" | "mise"
+        | "mas" => read(program(name).ok()?.arg("--version")),
         _ => None,
     }
 }
@@ -80,8 +79,8 @@ fn collect(installed: &[String], selected: Option<&str>) -> Versions {
     let has = |key: &str| installed.iter().any(|m| m == key);
     let mut versions: Versions = std::thread::scope(|scope| {
         let jobs = [
-            "brew", "android", "ollama", "dart", "go", "cargo", "pipx", "uv", "uvx", "npm", "npx",
-            "pnpm", "bun", "mise", "mas",
+            "brew", "android", "ollama", "dart", "go", "cargo", "rustup", "pipx", "uv", "uvx",
+            "npm", "npx", "pnpm", "bun", "mise", "mas",
         ]
         .into_iter()
         .filter(|key| has(key) || (*key == "npx" && has("skills")))

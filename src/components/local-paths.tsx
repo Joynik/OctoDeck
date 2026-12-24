@@ -13,6 +13,7 @@ const names = [
     "brew",
     "mas",
     "cargo",
+    "rustup",
     "go",
     "dart",
     "python3",

@@ -29,6 +29,7 @@ import { Button } from "./ui/button";
 export const managers = {
     brew: ["Homebrew", Beer],
     cargo: ["Cargo", Box],
+    rustup: ["rustup", Wrench],
     go: ["Go", CodeXml],
     dart: ["Dart", Diamond],
     pip: ["pip", Boxes],
@@ -90,7 +91,7 @@ type Nav = Locale & {
 
 export const groups = {
     brew: ["brew"],
-    cargo: ["cargo"],
+    cargo: ["cargo", "rustup"],
     go: ["go"],
     dart: ["dart"],
     pip: ["pip", "pipx"],
@@ -161,6 +162,9 @@ export function ecosystemMembers(source: Group, enabled: Group[], status: Manage
 }
 
 export function groupFor(manager: Manager): Group {
+    if (manager === "rustup") {
+        return "cargo";
+    }
     if (manager === "pipx") {
         return "pip";
     }

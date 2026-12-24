@@ -97,11 +97,15 @@ export function PackageControls({
                 icon: pinned ? PinOff : Pin,
             });
         }
-        actions.push({
-            op: "remove",
-            label: t(ollama ? "removeModel" : uvx ? "cleanDownloads" : npx ? "evict" : "remove"),
-            icon: Trash2,
-        });
+        if (manager !== "rustup" || !pinned) {
+            actions.push({
+                op: "remove",
+                label: t(
+                    ollama ? "removeModel" : uvx ? "cleanDownloads" : npx ? "evict" : "remove",
+                ),
+                icon: Trash2,
+            });
+        }
     }
     if (menu) {
         return (
