@@ -1,5 +1,8 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    fonts: ["Fonts", "Шрифты", "Шрифти"],
+    databases: ["Databases", "Базы данных", "Бази даних"],
+    networking: ["Networking", "Сети", "Мережі"],
     velocity: ["Daily growth", "Динамика", "Динаміка"],
     velocityHint: [
         "Daily rate vs previous 60 or 275 days (at least 10 prior installs)",

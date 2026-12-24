@@ -552,7 +552,7 @@ test("chart tabs filter both feeds without reloading", async () => {
 
 test("one Cask can appear in a primary category and AI", async () => {
     await click("Categories");
-    await waitFor(() => document.querySelectorAll(".categories button").length === 18);
+    await waitFor(() => document.querySelectorAll(".categories button").length === 21);
     expect(button("Artificial intelligence").textContent).toContain("1");
     expect(button("Productivity").textContent).toContain("1");
     await click("Artificial intelligence");

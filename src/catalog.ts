@@ -22,6 +22,9 @@ export const categories = [
     "menuBar",
     "utilities",
     "screensaverWallpaper",
+    "fonts",
+    "databases",
+    "networking",
     "other",
 ] as const;
 type Category = (typeof categories)[number];
@@ -60,6 +63,19 @@ export function metadataFor(data: Metadata, p: Entry) {
 }
 function fallback(p: Entry): Category {
     const text = p.name + " " + p.description;
+    if (
+        /\b(ai|llm|machine learning|large language model|neural network|deep learning)\b/i.test(
+            text,
+        )
+    ) {
+        return "ai";
+    }
+    if (/\b(database|postgresql|mysql|sql|sqlite|redis)\b/i.test(text)) {
+        return "databases";
+    }
+    if (/\b(networking|dns|ssh|http server|proxy|tcp|udp)\b/i.test(text)) {
+        return "networking";
+    }
     if (/browser|web surfing/i.test(text)) {
         return "browsers";
     }
@@ -100,5 +116,8 @@ const indices = new Map<string, number>(categories.map((k, i) => [k, i]));
 export function membership(data: Metadata, p: Entry) {
     const groups = metadataFor(data, p)?.groups ?? [];
     const found = groups.map((k) => indices.get(k) ?? 0).filter(Boolean);
-    return found.length ? found : [categories.indexOf(fallback(p))];
+    if (p.cask && /(^|\/)font-/.test(p.id)) {
+        found.push(categories.indexOf("fonts"));
+    }
+    return found.length ? [...new Set(found)] : [categories.indexOf(fallback(p))];
 }
