@@ -1,4 +1,4 @@
-import { Check, Plus, Tags, Trash2 } from "lucide-react";
+import { Check, Plus, Tag, Tags, Trash2, X } from "lucide-react";
 import * as React from "react";
 
 import { annotate, editTag } from "@/annotations";
@@ -9,7 +9,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
 type Props = { lang: number; id?: string };
-function TagForm({ lang, id, name = "" }: Props & { name?: string }) {
+function TagForm({ lang, id, name = "", close }: Props & { name?: string; close?: () => void }) {
     const [draft, set] = React.useState(name);
     const [confirm, ask] = React.useState(false);
     const edit = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -29,11 +29,12 @@ function TagForm({ lang, id, name = "" }: Props & { name?: string }) {
                     ? annotate(data, id, entry?.note ?? "", [...(entry?.tags ?? []), draft])
                     : editTag(data, name, draft),
             );
+            close?.();
             if (!name) {
                 set("");
             }
         },
-        [draft, id, name],
+        [draft, id, name, close],
     );
     const remove = React.useCallback(() => {
         if (confirm) {
@@ -71,18 +72,58 @@ function TagForm({ lang, id, name = "" }: Props & { name?: string }) {
                     {confirm ? labels.deleteTag[lang] : <Trash2 />}
                 </Button>
             )}
+            {close && (
+                <Button
+                    type="button"
+                    title={labels.cancel[lang]}
+                    variant="ghost"
+                    size="icon"
+                    onClick={close}
+                >
+                    <X />
+                </Button>
+            )}
         </form>
     );
 }
 export function TagSettings({ lang }: { lang: number }) {
-    const { tags } = useAnnotations();
+    const { tags, entries } = useAnnotations();
+    const [editing, set] = React.useState("");
+    const choose = React.useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => set(e.currentTarget.value),
+        [],
+    );
+    const close = React.useCallback(() => set(""), []);
+    const counts = React.useMemo(() => {
+        const map = new Map<string, number>();
+        for (const entry of Object.values(entries)) {
+            for (const tag of entry.tags) {
+                map.set(tag, (map.get(tag) ?? 0) + 1);
+            }
+        }
+        return map;
+    }, [entries]);
+    const active = tags.includes(editing) ? editing : "";
     return (
         <>
             <h2>{labels.tags[lang]}</h2>
-            <TagForm lang={lang} />
-            {tags.map((name) => (
-                <TagForm key={name} lang={lang} name={name} />
-            ))}
+            <TagForm key={active} lang={lang} name={active} close={active ? close : undefined} />
+            <div className="tag-cloud">
+                {tags.map((name) => (
+                    <Button
+                        key={name}
+                        variant="outline"
+                        value={name}
+                        onClick={choose}
+                        aria-pressed={active === name}
+                        title={labels.editTag[lang] + " · " + name}
+                    >
+                        <Tag />
+                        <span>{name}</span>
+                        <small>{counts.get(name) ?? 0}</small>
+                    </Button>
+                ))}
+            </div>
         </>
     );
 }

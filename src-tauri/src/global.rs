@@ -81,6 +81,30 @@ pub(crate) fn program(name: &str) -> Result<Command, String> {
         .env("npm_config_update_notifier", "false");
     Ok(cmd)
 }
+pub(crate) fn detected_path(key: &str, python: Option<&str>) -> Option<PathBuf> {
+    let command = match key {
+        "appdir" => return Some("/Applications".into()),
+        "brew" => {
+            return Some(PathBuf::from(crate::brew::BREW)).filter(|p| availability::executable(p));
+        }
+        "sdkmanager" => android::program().ok()?,
+        "python3" => {
+            let paths = python::interpreters();
+            return python
+                .and_then(|p| paths.iter().find(|v| v.as_str() == p))
+                .or_else(|| paths.first())
+                .map(PathBuf::from);
+        }
+        "ollama" => {
+            return program(key)
+                .ok()
+                .map(|c| PathBuf::from(c.get_program()))
+                .or_else(availability::app);
+        }
+        _ => program(key).ok()?,
+    };
+    Some(command.get_program().into())
+}
 fn read(name: &str, args: &[&str]) -> Result<String, String> {
     let result =
         journal::query(program(name)?.args(args), 60).map_err(|e| format!("{name}: {e}"))?;

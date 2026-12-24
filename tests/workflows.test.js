@@ -198,7 +198,14 @@ mock.module("@tauri-apps/api/core", () => ({
                 receipt: false,
             })),
             preferences: corruptSettings ? { githubCli: 1, annotations: null } : args.initial,
-            local_paths: args.key === "brew" ? { brew: "/usr/local/bin/brew" } : {},
+            local_paths: {
+                manual: args.key === "brew" && !args.reset ? { brew: "/usr/local/bin/brew" } : {},
+                detected: { brew: "/opt/homebrew/bin/brew", appdir: "/Applications" },
+            },
+            github_status: calls.some(([action]) => action === "github_login")
+                ? "connected"
+                : "public",
+            github_login: null,
             previous_settings: { githubCli: 0, historyLimit: 250 },
             configure_preferences: null,
             global_action: args.confirmed ? "done" : "ollama pull " + args.id,
@@ -408,6 +415,10 @@ appTest(
         await waitFor(() =>
             document.querySelector('.settings button[title="Local paths · brew"]:not([disabled])'),
         );
+        expect(document.querySelector(".settings section").textContent).toContain(
+            "/opt/homebrew/bin/brew",
+        );
+        expect(document.querySelector(".settings section").textContent).toContain("/Applications");
         document
             .querySelector('.settings button[title="Local paths · brew"]:not([disabled])')
             .click();
@@ -568,7 +579,7 @@ appTest(
     async () => {
         await click("Settings");
         await click("Sidebar sections");
-        const selector = '.settings [aria-label="Favorites"]';
+        const selector = '.settings [aria-label="Homebrew · Favorites"]';
         document.querySelector(selector).click();
         await waitFor(() => !document.querySelector("nav [title=Favorites]"));
         expect(document.querySelector(".settings")).toBeTruthy();
@@ -1547,6 +1558,46 @@ appTest(
             document.querySelector('tr[data-id="false:libdemo"][data-state="selected"]'),
         );
         expect(document.querySelector(selector).textContent).not.toContain("#Work");
+    },
+    { tagged: true },
+);
+
+appTest(
+    "settings keep sidebar choices independent, group appearance and expose tag editing",
+    async () => {
+        await click("Settings");
+        const tab = async (key) => {
+            document.querySelector('.settings-nav [value="' + key + '"]').click();
+            await waitFor(() => document.querySelector('[data-page="' + key + '"]'));
+        };
+        await tab("appearance");
+        expect(document.querySelector('.settings-nav [value="interface"]')).toBeNull();
+        expect(document.querySelector(".settings .segments")).toBeTruthy();
+        await tab("sidebarSections");
+        const pane = document.querySelector(".settings");
+        const item = (key) => pane.querySelector('.settings-grid button[value="' + key + '"]');
+        item("mas:news").click();
+        await waitFor(() => item("mas:news").getAttribute("aria-checked") === "false");
+        expect(item("news").getAttribute("aria-checked")).toBe("true");
+        await tab("tags");
+        await waitFor(() => document.querySelector(".tag-cloud button"));
+        document.querySelector(".tag-cloud button").click();
+        await waitFor(() => document.querySelector(".settings form input").value === "Work");
+        await tab("github");
+        await waitFor(() => calls.some(([cmd]) => cmd === "github_status"));
+        expect(calls.some(([cmd]) => cmd === "github_login")).toBe(false);
+        await click("Sign in to GitHub");
+        expect(calls.filter(([cmd]) => cmd === "github_login")).toHaveLength(1);
+        window.dispatchEvent(new Event("focus"));
+        await waitFor(() =>
+            document.querySelector(".settings section").textContent.includes("Signed in"),
+        );
+        expect(
+            document
+                .querySelector(".settings section [role=checkbox]")
+                .getAttribute("aria-checked"),
+        ).toBe("true");
+        await click("Back");
     },
     { tagged: true },
 );

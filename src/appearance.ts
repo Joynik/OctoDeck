@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import { type Group, sidebarKey, sources } from "./components/managers";
 import { type OptionName, save, saved } from "./preferences";
 export const colors = ["graphite", "yellow", "blue", "violet", "green", "rose"] as const;
 function preference(name: OptionName, limit: number) {
@@ -33,6 +34,14 @@ export const optionalSections = [
     "clean",
     "diagnostics",
 ] as const;
+const shared = ["news", "favorites"] as const;
+export function sidebarItems(group: Group) {
+    if (group === "brew") {
+        return optionalSections;
+    }
+    return group === "mas" ? ([...shared, "macApps"] as const) : shared;
+}
+
 export const optionalFields = [
     "installCommand",
     "location",
@@ -42,15 +51,31 @@ export const optionalFields = [
     "dependencyDetails",
 ] as const;
 export function useAppearance() {
-    const [hidden, setHidden] = useState(() =>
-        saved("hiddenSections").filter((k) =>
-            [...optionalSections, ...optionalFields].some((item) => item === k),
-        ),
-    );
+    const [hidden, setHidden] = useState(() => {
+        const stored = saved("hiddenSections");
+        const valid = new Set<string>(optionalFields);
+        for (const group of sources) {
+            for (const key of sidebarItems(group)) {
+                valid.add(sidebarKey(group, key));
+            }
+        }
+        const result = stored.filter((k) => valid.has(k));
+        // Older settings used a single visibility switch across all managers.
+        if (!stored.includes("scoped")) {
+            for (const group of sources.filter((k) => k !== "brew")) {
+                for (const key of sidebarItems(group)) {
+                    if (stored.includes(key)) {
+                        result.push(sidebarKey(group, key));
+                    }
+                }
+            }
+        }
+        return result;
+    });
     const toggleSection = useCallback(
         (key: string) => {
             const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
-            save("hiddenSections", next);
+            save("hiddenSections", ["scoped", ...next]);
             setHidden(next);
         },
         [hidden],

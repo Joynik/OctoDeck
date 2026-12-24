@@ -2101,8 +2101,13 @@ main nav [data-slot="button"] {
     gap: 9px;
     border-radius: 14px;
 }
-.theme-options button[aria-pressed="true"],
 .segments button[aria-pressed="true"] {
+    background: var(--bg);
+    border-color: color-mix(in srgb, var(--primary) 15%, var(--line));
+    box-shadow: 0 1px 2px #00000009;
+    color: var(--fg);
+}
+.theme-options button[aria-pressed="true"] {
     background: var(--soft);
     color: var(--ink);
     border-color: var(--primary);
@@ -2532,4 +2537,50 @@ main nav [data-slot="button"] {
     .order-panel {
         max-height: none;
     }
+}
+.settings-subtitle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.1rem;
+    font-weight: 620;
+    margin: 20px 0 10px;
+}
+.settings-subtitle > :is(svg, img) {
+    width: 20px;
+    height: 20px;
+}
+.settings-grid small {
+    line-height: 1.4;
+}
+.tag-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+.tag-cloud button {
+    max-width: 100%;
+    border-radius: 999px;
+    padding: 7px 11px;
+    height: auto;
+    gap: 8px;
+    background: var(--bg);
+    color: var(--ink);
+}
+.tag-cloud span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+.tag-cloud small {
+    background: var(--soft);
+    border-radius: 999px;
+    min-width: 20px;
+    padding: 2px 5px;
+    font-variant-numeric: tabular-nums;
+}
+.tag-cloud button:is(:hover, [aria-pressed="true"]) {
+    border-color: var(--ink);
+    background: var(--soft);
 }

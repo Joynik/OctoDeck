@@ -5,6 +5,6 @@
     <key>NSRemovableVolumesUsageDescription</key>
     <string>ToolAtlas reads package versions and tool caches on removable volumes when you open a package manager.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>ToolAtlas opens Terminal to start the Homebrew installer at your request.</string>
+    <string>ToolAtlas opens Terminal to start the Homebrew installer or GitHub sign-in at your request.</string>
 </dict>
 </plist>

@@ -13,13 +13,18 @@ import {
     PanelsTopLeft,
     RefreshCw,
     Shield,
-    SlidersHorizontal,
     Tags,
 } from "lucide-react";
 import * as React from "react";
 import { createPortal } from "react-dom";
 
-import { colors, optionalFields, optionalSections, type useAppearance } from "@/appearance";
+import {
+    colors,
+    optionalFields,
+    optionalSections,
+    sidebarItems,
+    type useAppearance,
+} from "@/appearance";
 import { labels, languages } from "@/i18n";
 
 import { About } from "./about";
@@ -35,21 +40,26 @@ import {
     ecosystemName,
     ecosystems,
     type Group,
+    groups,
     ManagerIcon,
     managers as providers,
+    sidebarKey,
 } from "./managers";
 import { SecuritySettings } from "./security-settings";
+import { settingHints } from "./setting-hints";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 
 const sections = [
     ["managerSections", Boxes, ["checkManagers", "managerOrder"]],
-    ["appearance", Palette, ["theme", "accent"]],
     [
-        "interface",
-        SlidersHorizontal,
+        "appearance",
+        Palette,
         [
+            "theme",
+            "accent",
+            "interface",
             "managerIcons",
             "managerLabels",
             "installMode",
@@ -64,7 +74,7 @@ const sections = [
     ["sidebarSections", PanelsTopLeft, optionalSections],
     ["tags", Tags, ["newTag"]],
     ["security", Shield, ["authHint", "quarantine"]],
-    ["github", GitBranch, ["githubCli"]],
+    ["github", GitBranch, ["githubCli", "ghLogin"]],
     ["updates", RefreshCw, ["appCheck", "catalogCheck", "packageCheck", "caskReinstall"]],
     ["history", History, ["historyLimit", "historyDays", "autoSnapshot"]],
     ["localPaths", FolderOpen, ["appFolder"]],
@@ -223,11 +233,7 @@ export default function Settings({
                                 ))}
                             </fieldset>
                         </div>
-                    </>
-                )}
-                {page === "interface" && (
-                    <>
-                        <h2>{t("interface")}</h2>
+                        <h3 className="settings-subtitle">{t("interface")}</h3>
                         {(
                             [
                                 [
@@ -303,19 +309,38 @@ export default function Settings({
                 {(page === "sidebarSections" || page === "details") && (
                     <>
                         <h2>{t(page)}</h2>
-                        <div className="settings-grid">
-                            {(page === "details" ? optionalFields : optionalSections).map((key) => (
-                                <label className="setting" key={key}>
-                                    <span>{t(key)}</span>
-                                    <Checkbox
-                                        aria-label={t(key)}
-                                        checked={!appearance.hidden.includes(key)}
-                                        value={key}
-                                        onClick={changeSection}
-                                    />
-                                </label>
-                            ))}
-                        </div>
+                        {(page === "details" ? [null] : managers.enabled).map((group) => (
+                            <div key={group ?? "fields"}>
+                                {group && (
+                                    <h3 className="settings-subtitle">
+                                        <ManagerIcon manager={group} original={managers.original} />
+                                        {groups[group].map((m) => providers[m][0]).join(" · ")}
+                                    </h3>
+                                )}
+                                <div className="settings-grid">
+                                    {(group ? sidebarItems(group) : optionalFields).map((key) => {
+                                        const value = group ? sidebarKey(group, key) : key;
+                                        return (
+                                            <label className="setting" key={key}>
+                                                <span>
+                                                    {t(key)}
+                                                    <small>{settingHints[key][lang]}</small>
+                                                </span>
+                                                <Checkbox
+                                                    aria-label={
+                                                        (group ? providers[group][0] + " · " : "") +
+                                                        t(key)
+                                                    }
+                                                    checked={!appearance.hidden.includes(value)}
+                                                    value={value}
+                                                    onClick={changeSection}
+                                                />
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ))}
                     </>
                 )}
                 {page === "managerSections" && (
@@ -375,6 +400,7 @@ export default function Settings({
                 )}
                 {page === "localPaths" && (
                     <LocalPaths
+                        python={managers.python}
                         lang={lang}
                         refresh={pathChanged}
                         busy={managers.busy || managers.reserved.size > 0}

@@ -7,7 +7,7 @@ import { useSettingsIssue } from "@/issues";
 
 import { Button } from "./ui/button";
 
-type Paths = Record<string, string>;
+type Paths = { manual: Record<string, string>; detected: Record<string, string> };
 const names = [
     "appdir",
     "brew",
@@ -31,9 +31,11 @@ const names = [
 export function LocalPaths({
     lang,
     refresh,
+    python,
     busy,
 }: {
     lang: number;
+    python?: string;
     refresh: (key: string) => void;
     busy: boolean;
 }) {
@@ -43,13 +45,13 @@ export function LocalPaths({
     useSettingsIssue(labels.localPaths[lang], error);
     React.useEffect(() => {
         let active = true;
-        void invoke<Paths>("local_paths", { key: null, reset: false })
+        void invoke<Paths>("local_paths", { key: null, reset: false, python })
             .then((data) => active && set(data))
             .catch((e: unknown) => active && fail(String(e)));
         return () => {
             active = false;
         };
-    }, []);
+    }, [python]);
     const change = React.useCallback(
         async (e: React.MouseEvent<HTMLButtonElement>) => {
             const { value, dataset } = e.currentTarget;
@@ -57,11 +59,12 @@ export function LocalPaths({
             try {
                 const next = await invoke<Paths>("local_paths", {
                     key: value,
+                    python,
                     reset: !!dataset.reset,
                 });
                 set(next);
                 fail("");
-                if (next[value] !== paths?.[value]) {
+                if (next.manual[value] !== paths?.manual[value]) {
                     refresh(value);
                 }
             } catch {
@@ -70,7 +73,7 @@ export function LocalPaths({
                 wait(false);
             }
         },
-        [refresh, lang, paths],
+        [refresh, lang, paths, python],
     );
     return (
         <>
@@ -78,13 +81,17 @@ export function LocalPaths({
             <div className="settings-grid">
                 {names.map((key) => {
                     const name = key === "appdir" ? labels.appFolder[lang] : key;
+                    const manual = paths?.manual[key];
+                    const path = manual ?? paths?.detected[key];
                     return (
                         <div className="setting gap-2" key={key}>
                             <span className="min-w-0 grow break-all">
                                 {name}
-                                <small>{paths?.[key] ?? labels.automatic[lang]}</small>
+                                <small className="select-text" title={path}>
+                                    {path ?? (paths ? labels.notDetected[lang] : "…")}
+                                </small>
                             </span>
-                            {paths?.[key] && (
+                            {manual && (
                                 <Button
                                     variant="ghost"
                                     size="icon"

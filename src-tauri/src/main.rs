@@ -35,6 +35,7 @@ fn main() -> tauri::Result<()> {
             storage::configure_preferences,
             storage::export_data,
             github::github_status,
+            github::github_login,
             storage::previous_settings,
             locations::package_location,
             local_paths::local_paths,

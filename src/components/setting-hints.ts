@@ -1,0 +1,97 @@
+export const settingHints = {
+    installCommand: [
+        "Copy a command for Terminal.",
+        "Команда для установки через Терминал.",
+        "Команда для встановлення через Термінал.",
+    ],
+    location: [
+        "Where the package is installed.",
+        "Путь к установленному пакету.",
+        "Шлях до встановленого пакунка.",
+    ],
+    packageIcons: [
+        "Icons next to package names.",
+        "Значки рядом с названиями пакетов.",
+        "Значки поруч із назвами пакунків.",
+    ],
+    packageBadges: [
+        "Status badges beside package names.",
+        "Статусы рядом с названиями пакетов.",
+        "Стани поруч із назвами пакунків.",
+    ],
+    packageVersions: [
+        "Show versions directly in lists.",
+        "Номера версий прямо в списках.",
+        "Номери версій у списках.",
+    ],
+    dependencyDetails: [
+        "Which packages this package needs.",
+        "Какие пакеты нужны для работы.",
+        "Які пакунки потрібні для роботи.",
+    ],
+    news: [
+        "Releases of packages you follow.",
+        "Новые выпуски отслеживаемых пакетов.",
+        "Нові випуски відстежуваних пакунків.",
+    ],
+    favorites: [
+        "Packages you marked with a star.",
+        "Пакеты, которые вы отметили звездой.",
+        "Пакунки, які ви позначили зіркою.",
+    ],
+    categories: [
+        "Browse the catalog by topic.",
+        "Каталог по назначению программ.",
+        "Каталог за призначенням програм.",
+    ],
+    charts: [
+        "Rank packages by installation count.",
+        "Рейтинг по числу установок.",
+        "Рейтинг за кількістю встановлень.",
+    ],
+    recent: [
+        "New entries in the catalog.",
+        "Новинки каталога Homebrew.",
+        "Новинки каталогу Homebrew.",
+    ],
+    changes: [
+        "Recent changes in the Homebrew catalog.",
+        "Последние изменения в каталоге.",
+        "Останні зміни в каталозі.",
+    ],
+    bundle: [
+        "Manage package lists in a Brewfile.",
+        "Списки пакетов для переноса и установки.",
+        "Списки пакунків для перенесення та встановлення.",
+    ],
+    services: [
+        "Start and stop background services.",
+        "Запуск и остановка фоновых служб.",
+        "Запуск і зупинка фонових служб.",
+    ],
+    macApps: [
+        "Browse apps installed on this Mac.",
+        "Приложения, установленные на этом Mac.",
+        "Програми, встановлені на цьому Mac.",
+    ],
+    adopt: [
+        "Manage existing apps with Homebrew.",
+        "Передача установленных программ под управление Homebrew.",
+        "Керування встановленими програмами через Homebrew.",
+    ],
+    taps: [
+        "Additional sources of formulas and casks.",
+        "Дополнительные источники формул и касков.",
+        "Додаткові джерела формул і касків.",
+    ],
+    clean: [
+        "Find cached downloads and old versions.",
+        "Поиск старых версий и кэша загрузок.",
+        "Пошук старих версій і кешу завантажень.",
+    ],
+    diagnostics: [
+        "Run brew doctor to identify issues.",
+        "Проверка Homebrew командой brew doctor.",
+        "Перевірка Homebrew командою brew doctor.",
+    ],
+};

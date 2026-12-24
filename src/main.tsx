@@ -41,6 +41,7 @@ import {
     type ManagerStatus,
     membersFor,
     providerKey,
+    sidebarKey,
     type View,
 } from "@/components/managers";
 import { QueueBar, useOperationQueue } from "@/components/operation-queue";
@@ -848,12 +849,12 @@ function App({
             if (sectionName === title || (sectionName === "macApps" && title === "adopt")) {
                 restore(0);
             }
-            if (sectionName === view) {
+            if (sectionName === sidebarKey(groupFor(manager), view)) {
                 setView("installed");
             }
             toggleSection(sectionName);
         },
-        [toggleSection, title, restore, view],
+        [toggleSection, title, restore, view, manager],
     );
     const historyActive = !dashboard && (globalPage ? view : title) === "history";
     const previousPage = React.useRef({ tab, view, dashboard });
@@ -865,7 +866,7 @@ function App({
         if (globalPage) {
             setView(
                 historyActive
-                    ? hidden.includes(previousPage.current.view)
+                    ? hidden.includes(sidebarKey(groupFor(manager), previousPage.current.view))
                         ? "installed"
                         : previousPage.current.view
                     : "history",
@@ -885,6 +886,7 @@ function App({
     }, [
         openWorkspace,
         hidden,
+        manager,
         historyActive,
         tab,
         view,

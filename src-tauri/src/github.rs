@@ -25,6 +25,35 @@ pub(crate) fn cli() -> Result<Command, String> {
     Ok(cmd)
 }
 #[tauri::command]
+pub(crate) async fn github_login() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let gh = cli()?;
+        // Pass the discovered executable as data. Never accept a command from the WebView.
+        let script = r#"on run argv
+            set binaryPath to quoted form of (item 1 of argv)
+            tell application "Terminal"
+                do script (binaryPath & " auth login --hostname github.com --web")
+                activate
+            end tell
+        end run"#;
+        let output = query(
+            Command::new("/usr/bin/osascript")
+                .args(["-e", script])
+                .arg(gh.get_program()),
+            60,
+        )
+        .map_err(|e| e.to_string())?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err("Terminal · gh auth login".into())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 pub(crate) async fn github_status() -> Result<&'static str, String> {
     tauri::async_runtime::spawn_blocking(|| {
         let Ok(mut cmd) = cli() else {

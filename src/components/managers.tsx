@@ -161,6 +161,9 @@ export function ecosystemMembers(source: Group, enabled: Group[], status: Manage
     return enabled.filter((g) => ecosystem(g) === source).flatMap((g) => membersFor(g, status));
 }
 
+export function sidebarKey(group: Group, key: string) {
+    return group === "brew" ? key : group + ":" + key;
+}
 export function groupFor(manager: Manager): Group {
     if (manager === "rustup") {
         return "cargo";
@@ -327,7 +330,7 @@ export function Managers({
                 {viewNames.map((v) => {
                     if (
                         (v === "macApps" && source !== "mas") ||
-                        hidden.includes(v) ||
+                        hidden.includes(sidebarKey(groupFor(source), v)) ||
                         (source === "ollama" && v === "updates")
                     ) {
                         return null;
