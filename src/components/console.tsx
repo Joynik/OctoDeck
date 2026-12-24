@@ -72,59 +72,78 @@ export function Console({
         const el = event.currentTarget;
         follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 16;
     }, []);
+    const closeTimer = React.useRef<number | undefined>(undefined);
+    const cancelClose = React.useCallback(() => window.clearTimeout(closeTimer.current), []);
+    useEffect(() => cancelClose, [cancelClose]);
+    const show = React.useCallback(() => {
+        cancelClose();
+        toggle(true);
+    }, [cancelClose]);
+    const hide = React.useCallback(() => {
+        cancelClose();
+        closeTimer.current = window.setTimeout(() => toggle(false), 220);
+    }, [cancelClose]);
+    const keepFocus = React.useCallback((event: Event) => event.preventDefault(), []);
     const name = labels.console[lang];
     const title = command || job?.title || labels.running[lang];
     return (
         <>
-            <Popover.Root open={open} onOpenChange={toggle}>
-                <Popover.Trigger asChild>
-                    <Button
-                        variant="ghost"
-                        aria-label={name}
-                        title={title}
-                        className="command-strip"
-                    >
-                        <LoaderCircle className="animate-spin" />
-                        <b>{managers[manager][0]}</b>
-                        {batch && (
-                            <span>
-                                {batch[0]} / {batch[1]}
-                            </span>
+            <div className="command-strip">
+                <LoaderCircle className="animate-spin" />
+                <b>{managers[manager][0]}</b>
+                {batch && (
+                    <span>
+                        {batch[0]} / {batch[1]}
+                    </span>
+                )}
+                <code title={title}>{title}</code>
+                {layer && (
+                    <span>
+                        {layer.status}{" "}
+                        {layer.percent !== null && (
+                            <>
+                                · {labels.modelLayer[lang]} {layer.percent}%
+                            </>
                         )}
-                        <code>{title}</code>
-                        {layer && (
-                            <span>
-                                {layer.status}{" "}
-                                {layer.percent !== null && (
-                                    <>
-                                        · {labels.modelLayer[lang]} {layer.percent}%
-                                    </>
-                                )}
-                            </span>
-                        )}
-                        <ChevronUp />
-                    </Button>
-                </Popover.Trigger>
-                <Popover.Portal>
-                    <Popover.Content
-                        className="popup command-output"
-                        side="top"
-                        align="end"
-                        sideOffset={8}
-                        collisionPadding={12}
-                        aria-label={name}
-                    >
-                        <strong>
-                            {name} · {managers[manager][0]}
-                        </strong>
-                        <pre ref={view} onScroll={scroll}>
-                            {command ? "$ " + command : title}
-                            {"\n"}
-                            {output || "…"}
-                        </pre>
-                    </Popover.Content>
-                </Popover.Portal>
-            </Popover.Root>
+                    </span>
+                )}
+                <Popover.Root open={open} onOpenChange={toggle}>
+                    <Popover.Trigger asChild>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={name}
+                            onMouseEnter={show}
+                            onMouseLeave={hide}
+                        >
+                            <ChevronUp />
+                        </Button>
+                    </Popover.Trigger>
+                    <Popover.Portal>
+                        <Popover.Content
+                            className="popup command-output"
+                            onMouseEnter={cancelClose}
+                            onMouseLeave={hide}
+                            onOpenAutoFocus={keepFocus}
+                            onCloseAutoFocus={keepFocus}
+                            side="top"
+                            align="end"
+                            sideOffset={8}
+                            collisionPadding={12}
+                            aria-label={name}
+                        >
+                            <strong>
+                                {name} · {managers[manager][0]}
+                            </strong>
+                            <pre ref={view} onScroll={scroll}>
+                                {command ? "$ " + command : title}
+                                {"\n"}
+                                {output || "…"}
+                            </pre>
+                        </Popover.Content>
+                    </Popover.Portal>
+                </Popover.Root>
+            </div>
             {layer && layer.percent !== null && (
                 <progress aria-label={labels.modelLayer[lang]} max={100} value={layer.percent} />
             )}

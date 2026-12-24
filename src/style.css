@@ -282,10 +282,12 @@ main[hidden],
         12px ui-monospace,
         monospace;
 }
-.command-strip svg:first-child {
+.command-strip > svg:first-child {
+    width: 16px;
+    height: 16px;
     color: var(--primary);
 }
-.command-strip[aria-expanded="true"] svg:last-child {
+.command-strip button[aria-expanded="true"] svg {
     transform: rotate(180deg);
 }
 .console progress {
@@ -295,10 +297,11 @@ main[hidden],
     height: 3px;
 }
 .popup.command-output {
-    width: min(720px, calc(100vw - 32px));
+    width: min(980px, calc(100vw - 32px));
+    max-width: none;
     padding: 14px;
 }
-.command-output pre {
+.popup.command-output pre {
     max-height: min(42vh, 360px);
     overflow: auto;
     white-space: pre-wrap;

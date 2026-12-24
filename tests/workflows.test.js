@@ -1225,7 +1225,10 @@ appTest(
         await click("Settings");
         await waitFor(() => document.querySelector(".command-strip")?.textContent.includes("25%"));
         expect(document.querySelectorAll(".console")).toHaveLength(1);
-        await click("Command output");
+        expect(document.querySelector("button.command-strip")).toBeNull();
+        const trigger = button("Command output");
+        expect(trigger.textContent).toBe("");
+        trigger.dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true }));
         await waitFor(() =>
             document
                 .querySelector(".command-output pre")
