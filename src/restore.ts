@@ -27,7 +27,7 @@ export function saveSet(value: PackageSet) {
 export type Capture = { items: Target[]; available: Set<Manager>; python?: string };
 export async function capture(
     ids: Manager[],
-    installed: Package[],
+    installed: Package[] | null,
     python?: string,
     signal?: AbortSignal,
 ) {
@@ -37,6 +37,9 @@ export async function capture(
             return;
         }
         if (manager === "brew") {
+            if (!installed) {
+                return;
+            }
             out.items.push(
                 ...installed.map((p) => ({
                     manager,

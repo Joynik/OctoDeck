@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { finish, schedule } from "../src/queue";
-import { isAutomatic } from "../src/restore";
+import { capture, isAutomatic } from "../src/restore";
 const job = (id) => ({ keys: [id], manager: "brew", title: id, attempts: 1 });
 test("queue retries transient restores at the tail only, at most three times", () => {
     const [a, b, c] = ["a", "b", "c"].map(job);
@@ -24,4 +24,9 @@ test("automatic retention never treats named collections or user prefixes as gen
     expect(isAutomatic(sample)).toBe(true);
     expect(isAutomatic({ ...sample, kind: "collection" })).toBe(false);
     expect(isAutomatic({ ...sample, name: "ToolAtlas · mine" })).toBe(false);
+});
+
+test("stale inventory differs from a fresh empty Homebrew list", async () => {
+    expect((await capture(["brew"], null)).available.has("brew")).toBe(false);
+    expect((await capture(["brew"], [])).available.has("brew")).toBe(true);
 });

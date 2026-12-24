@@ -32,6 +32,7 @@ type Props = {
     lang: number;
     enabled: Group[];
     status: ManagerStatus;
+    stale: boolean;
     installed: Package[];
     lastCheck: number;
     hidden: string[];
@@ -106,6 +107,7 @@ export default function Dashboard({
     enabled,
     status,
     installed,
+    stale,
     updateCount,
     lastCheck,
     hidden,
@@ -184,7 +186,7 @@ export default function Dashboard({
             <PackageLibrary
                 lang={lang}
                 ids={ids}
-                installed={installed}
+                installed={stale ? null : installed}
                 python={python}
                 submit={submit}
                 refresh={refresh}

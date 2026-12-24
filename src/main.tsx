@@ -259,7 +259,7 @@ function App({
     const [baseBusy, setBusy] = useState<"loading" | "updating" | null>(
         brewEnabled ? "loading" : null,
     );
-    const snapshotRows = React.useRef<Package[]>([]);
+    const snapshotRows = React.useRef<Package[] | null>(null);
     const before = useCallback(
         async (guard: import("./queue").Guard) => {
             if (guard === "globalBatch") {
@@ -390,8 +390,8 @@ function App({
     );
     const installed = useMemo(() => packages.filter((p) => p.current), [packages]);
     React.useLayoutEffect(() => {
-        snapshotRows.current = installed;
-    }, [installed]);
+        snapshotRows.current = stale ? null : installed;
+    }, [installed, stale]);
     const { updates, exclusions, toggleExclude: changeExclusion } = useUpdatePolicy(installed);
     const currentSource = useMemo(
         () => (source && packages.some((p) => p.tap === source) ? source : ""),
@@ -845,11 +845,11 @@ function App({
         [toggleSection, title, restore, view],
     );
     const historyActive = !dashboard && (globalPage ? view : title) === "history";
-    const previousPage = React.useRef({ tab, view });
+    const previousPage = React.useRef({ tab, view, dashboard });
     const toggleHistory = useCallback(() => {
         openWorkspace();
         if (!historyActive) {
-            previousPage.current = { tab, view };
+            previousPage.current = { tab, view, dashboard };
         }
         if (globalPage) {
             setView(
@@ -868,7 +868,20 @@ function App({
                     : pages.indexOf("history"),
             );
         }
-    }, [openWorkspace, hidden, historyActive, tab, view, globalPage, navigate]);
+        if (historyActive && previousPage.current.dashboard) {
+            openDashboard();
+        }
+    }, [
+        openWorkspace,
+        hidden,
+        historyActive,
+        tab,
+        view,
+        globalPage,
+        navigate,
+        dashboard,
+        openDashboard,
+    ]);
     useIssue(
         "ToolAtlas",
         problem.includes("settings.previous.json")
@@ -1199,6 +1212,7 @@ function App({
                 {dashboard && !settings && (
                     <React.Suspense fallback={t("loading")}>
                         <Dashboard
+                            stale={stale}
                             submit={submit}
                             refresh={refreshRestored}
                             openBrew={openBrew}

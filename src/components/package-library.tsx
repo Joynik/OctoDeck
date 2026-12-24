@@ -40,7 +40,7 @@ const sources = ["Formula", "Cask", ...Object.keys(managers).filter((k) => k !==
 type Props = {
     lang: number;
     ids: Manager[];
-    installed: Package[];
+    installed: Package[] | null;
     python?: string;
     submit: Submit;
     refresh: Refresh;
@@ -130,7 +130,13 @@ export default function PackageLibrary({
         }
         const controller = new AbortController();
         void capture(ids, installed, python, controller.signal)
-            .then((data) => !controller.signal.aborted && set(data))
+            .then((data) => {
+                if (!controller.signal.aborted) {
+                    update(saved("packageSets"));
+                    set(data);
+                }
+                return undefined;
+            })
             .catch((e: unknown) => fail(String(e)));
         return () => controller.abort();
     }, [ids, installed, python, busy]);
@@ -147,7 +153,7 @@ export default function PackageLibrary({
     }, []);
     const store = React.useCallback(
         (data: PackageSet, replace = false) => {
-            if (!replace && sets.some((s) => s.name === data.name)) {
+            if (!replace && saved("packageSets").some((s) => s.name === data.name)) {
                 fail(labels.nameTaken[lang]);
                 return;
             }
@@ -160,7 +166,7 @@ export default function PackageLibrary({
                 fail(String(e));
             }
         },
-        [clear, sets, lang],
+        [clear, lang],
     );
     const saveNew = React.useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -188,12 +194,13 @@ export default function PackageLibrary({
             ask(true);
             return;
         }
-        const next = sets.filter((s) => s !== current);
+        const next = saved("packageSets").filter((s) => s.name !== current.name);
         save("packageSets", next);
         update(next);
+
         select("");
         clear();
-    }, [sets, current, confirm, clear]);
+    }, [current, confirm, clear]);
     const add = React.useCallback(
         (p: Target) => store({ ...current, items: [...current.items, p] }, true),
         [current, store],
@@ -298,7 +305,13 @@ export default function PackageLibrary({
                         variant="outline"
                         value="snapshot"
                         onClick={saveNew}
-                        disabled={!name.trim() || !state || busy}
+                        disabled={
+                            !name.trim() ||
+                            !state ||
+                            busy ||
+                            state.available.size !== ids.length ||
+                            (!installed && ids.includes("brew"))
+                        }
                     >
                         {t("newSnapshot")}
                     </Button>
