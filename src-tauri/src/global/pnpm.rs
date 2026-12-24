@@ -1,43 +1,54 @@
 use super::{Item, Npm, npx, read, valid};
 use serde_json::Value;
-use std::{fs, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::Path,
+};
 
 // pnpm 11+ aggregates global groups in list output. Removing one member removes its whole group.
-fn single(root: &Path, id: &str) -> bool {
+fn groups(root: &Path) -> Option<HashMap<String, bool>> {
     if root
         .file_name()
         .and_then(|p| p.to_str())
         .is_none_or(|n| n != "v11")
     {
-        return true;
+        return None;
     }
+    let mut index = HashMap::new();
     let Ok(root) = root.canonicalize() else {
-        return false;
+        return Some(index);
     };
     let Ok(dirs) = fs::read_dir(&root) else {
-        return false;
+        return Some(index);
     };
+    let mut seen = HashSet::new();
     for entry in dirs.flatten().filter(|e| e.path().is_symlink()) {
         let Ok(path) = entry.path().canonicalize() else {
             continue;
         };
-        if path.parent() != Some(root.as_path()) {
+        if path.parent() != Some(root.as_path()) || !seen.insert(path.clone()) {
             continue;
         }
         if let Some(data) = npx::manifest(&path.join("package.json"))
             && let Some(deps) = data["dependencies"].as_object()
-            && deps.contains_key(id)
         {
-            return deps.len() == 1;
+            for id in deps.keys() {
+                index
+                    .entry(id.clone())
+                    .and_modify(|single| *single = false)
+                    .or_insert(deps.len() == 1);
+            }
         }
     }
-    false
+    Some(index)
 }
 fn parse(raw: &str) -> Result<Vec<Item>, String> {
     let data: Vec<Value> = serde_json::from_str(raw).map_err(|e| e.to_string())?;
     let mut rows = vec![];
     for group in data {
         let root = Path::new(group["path"].as_str().ok_or("invalid")?);
+        let index = groups(root);
         for (id, info) in group["dependencies"].as_object().into_iter().flatten() {
             let Some(version) = info["version"].as_str() else {
                 continue;
@@ -49,7 +60,7 @@ fn parse(raw: &str) -> Result<Vec<Item>, String> {
                 )
                 && npx::version(version)
                 && info["link"] != true
-                && single(root, id);
+                && index.as_ref().is_none_or(|map| map.get(id) == Some(&true));
             rows.push(Item {
                 id: id.clone(),
                 name: id.clone(),
@@ -135,12 +146,20 @@ mod tests {
             base.join("target/package.json"),
             r#"{"dependencies":{"a":"1","b":"2"}}"#,
         )?;
-        assert!(!single(&base, "a"));
+        assert!(!groups(&base).unwrap()["a"]);
         fs::write(
             base.join("target/package.json"),
             r#"{"dependencies":{"a":"1"}}"#,
         )?;
-        assert!(single(&base, "a"));
+        std::os::unix::fs::symlink("target", base.join("alias"))?;
+        assert!(groups(&base).unwrap()["a"]);
+        fs::create_dir(base.join("other"))?;
+        fs::write(
+            base.join("other/package.json"),
+            r#"{"dependencies":{"a":"2"}}"#,
+        )?;
+        std::os::unix::fs::symlink("other", base.join("another"))?;
+        assert!(!groups(&base).unwrap()["a"]);
         fs::remove_dir_all(root)
     }
 }
