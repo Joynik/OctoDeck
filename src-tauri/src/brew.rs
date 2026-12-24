@@ -79,12 +79,47 @@ fn lookup(packages: &[Package], id: &str, cask: bool) -> Result<Package, String>
         .ok_or_else(|| "stale".into())
 }
 
+// Let Homebrew check the actual app bundle. Its installed receipt may predate a self-update.
+fn check_auto_updates(
+    rows: &mut [Package],
+    warnings: &mut String,
+    query: impl FnOnce(&[&str], &mut String) -> Result<String, String>,
+) -> Result<(), String> {
+    let candidate = |p: &Package| {
+        p.auto_updates
+            && !p.outdated
+            && !p.current.is_empty()
+            && !p.latest.is_empty()
+            && p.latest != "latest"
+            && p.current != p.latest
+    };
+    if !rows.iter().any(candidate) {
+        return Ok(());
+    }
+    let result = query(
+        &["outdated", "--cask", "--greedy-auto-updates", "--json=v2"],
+        warnings,
+    )?;
+    let data: Value = serde_json::from_str(&result).map_err(|_| "format")?;
+    let updates = data["casks"].as_array().ok_or("format")?;
+    for p in rows.iter_mut().filter(|p| candidate(p)) {
+        let name = p.id.rsplit('/').next().unwrap_or_default();
+        p.outdated = updates.iter().any(|item| {
+            item["name"] == name
+                && item["current_version"] == p.latest
+                && item["installed_versions"][0] == p.current
+        });
+    }
+    Ok(())
+}
+
 fn inspect(package: &Package) -> Result<Package, String> {
     let json = run(
         &["info", "--json=v2", package.flag(), &package.id],
         &mut String::new(),
     )?;
-    let rows = parse(&json)?;
+    let mut rows = parse(&json)?;
+    check_auto_updates(&mut rows, &mut String::new(), run)?;
     lookup(&rows, &package.id, package.cask)
 }
 
@@ -116,7 +151,12 @@ fn apply(p: &Package, install: bool) -> Result<(), String> {
     {
         return Err("stale".into());
     }
-    run(&[verb, p.flag(), &p.id], &mut String::new()).map(|_| ())
+    let mut args = vec![verb, p.flag()];
+    if verb == "upgrade" && actual.auto_updates {
+        args.push("--greedy-auto-updates");
+    }
+    args.push(&p.id);
+    run(&args, &mut String::new()).map(|_| ())
 }
 
 type Outcomes = Vec<(String, bool, Option<String>)>;
@@ -405,6 +445,26 @@ mod tests {
         );
         assert!(lookup(&list, "widget", true).is_err());
         assert!(lookup(&list, "owner/tap/widget", false).is_err());
+    }
+
+    #[test]
+    fn self_updating_casks_require_brew_confirmation_and_respect_pins() {
+        let mut rows=parse(r#"{"formulae":[],"casks":[
+          {"full_token":"other/tap/editor","auto_updates":true,"installed":"1","version":"2","pinned":true},
+          {"full_token":"current","auto_updates":true,"installed":"1","version":"2"},
+          {"full_token":"regular","installed":"1","version":"2"}
+        ]}"#).unwrap();
+        check_auto_updates(&mut rows,&mut String::new(),|args,_|{
+            assert_eq!(args,["outdated","--cask","--greedy-auto-updates","--json=v2"]);
+            Ok(r#"{"casks":[{"name":"editor","current_version":"2","installed_versions":["1"]},{"name":"regular","current_version":"2","installed_versions":["1"]}]}"#.into())
+        }).unwrap();
+        assert!(rows[0].outdated);
+        assert_eq!(rows[0].action(), None);
+        assert!(!rows[1].outdated && !rows[2].outdated);
+        check_auto_updates(&mut rows[2..], &mut String::new(), |_, _| {
+            panic!("unexpected query")
+        })
+        .unwrap();
     }
 
     #[test]

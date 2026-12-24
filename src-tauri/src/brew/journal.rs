@@ -286,7 +286,7 @@ pub(super) fn execute(
     }
     if matches!(
         args.first(),
-        Some(&("tap-info" | "info" | "formulae" | "casks" | "--version" | "--cache"))
+        Some(&("tap-info" | "outdated" | "info" | "formulae" | "casks" | "--version" | "--cache"))
     ) || args == ["tap"]
         || args == ["services", "list", "--json"]
         || args.contains(&"--dry-run")

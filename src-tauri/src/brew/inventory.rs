@@ -53,6 +53,7 @@ pub(super) fn catalog_package(id: &str, cask: bool) -> Package {
         current: String::new(),
         latest: String::new(),
         outdated: false,
+        auto_updates: false,
         pinned: false,
         linked: false,
         cleanup: Vec::new(),
@@ -120,7 +121,12 @@ pub(crate) async fn load(
                     .cloned()
                     .collect()
             } else {
-                parse(&run(&["info", "--installed", "--json=v2"], &mut warnings)?)?
+                let mut installed =
+                    parse(&run(&["info", "--installed", "--json=v2"], &mut warnings)?)?;
+                if let Err(error) = check_auto_updates(&mut installed, &mut warnings, run) {
+                    warnings.push_str(&format!("\nbrew outdated --greedy-auto-updates: {error}"));
+                }
+                installed
             };
             let metadata = catalog_task
                 .map(|job| job.join().map_err(|_| "catalog")?)

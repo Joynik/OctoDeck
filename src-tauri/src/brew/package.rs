@@ -12,6 +12,8 @@ pub(crate) struct Package {
     pub(super) current: String,
     pub(super) latest: String,
     pub(super) outdated: bool,
+    #[serde(skip)]
+    pub(super) auto_updates: bool,
     pub(super) pinned: bool,
     pub(super) linked: bool,
     pub(super) tap: String,
@@ -132,6 +134,7 @@ impl Package {
             current: current.unwrap_or_default().into(),
             latest,
             outdated: item["outdated"] == true,
+            auto_updates: cask && item["auto_updates"] == true,
             pinned: item["pinned"] == true,
             linked: !cask && item["linked_keg"].is_string(),
             dependency: !cask
