@@ -196,17 +196,22 @@ fn apply(p: &Package, install: bool, reinstall: bool) -> Result<(), String> {
     run(&args, &mut String::new()).map(|_| ())
 }
 
+type UpgradeTarget = (String, bool, String, String);
 type Outcomes = Vec<(String, bool, Option<String>)>;
 fn upgrades(
     cache: &[Package],
-    ids: &[(String, bool)],
+    ids: &[UpgradeTarget],
     mut perform: impl FnMut(&Package) -> Result<(), String>,
 ) -> Result<Outcomes, String> {
     let mut seen = std::collections::HashSet::new();
     let mut plan = Vec::new();
-    for (id, cask) in ids {
+    for (id, cask, current, latest) in ids {
         let p = lookup(cache, id, *cask)?;
-        if p.action() != Some("upgrade") || !seen.insert((id, cask)) {
+        if &p.current != current
+            || &p.latest != latest
+            || p.action() != Some("upgrade")
+            || !seen.insert((id, cask))
+        {
             return Err("stale".into());
         }
         plan.push(p);
@@ -225,7 +230,7 @@ fn upgrades(
 #[tauri::command]
 pub(crate) async fn upgrade_selected(
     store: tauri::State<'_, Store>,
-    ids: Vec<(String, bool)>,
+    ids: Vec<UpgradeTarget>,
     reinstall: Option<bool>,
 ) -> Result<Outcomes, String> {
     let store = store.inner().clone();
@@ -535,12 +540,14 @@ mod tests {
     #[test]
     fn batch_validates_before_changes_and_reports_independent_failures() {
         let entries=parse(r#"{"formulae":[{"full_name":"pkg","installed":[{"version":"1"}],"outdated":true}],"casks":[{"full_token":"pkg","installed":"1","outdated":true},{"full_token":"locked","installed":"1","outdated":true,"pinned":true}]}"#).unwrap();
-        let formula = ("pkg".to_string(), false);
-        let cask = ("pkg".to_string(), true);
+        let formula = ("pkg".to_string(), false, "1".into(), String::new());
+        let cask = ("pkg".to_string(), true, "1".into(), String::new());
         for invalid in [
             formula.clone(),
-            ("locked".into(), true),
-            ("missing".into(), false),
+            ("locked".into(), true, "1".into(), String::new()),
+            ("missing".into(), false, "1".into(), String::new()),
+            ("pkg".into(), true, "0".into(), String::new()),
+            ("pkg".into(), true, "1".into(), "2".into()),
         ] {
             assert!(
                 upgrades(&entries, &[formula.clone(), invalid], |_| panic!(

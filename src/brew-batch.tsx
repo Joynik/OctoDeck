@@ -38,7 +38,7 @@ export function useBatch(
                 try {
                     const results = await invoke<Outcome[]>("upgrade_selected", {
                         reinstall,
-                        ids: chosen.map((p) => [p.id, p.cask]),
+                        ids: chosen.map((p) => [p.id, p.cask, p.current, p.latest]),
                     });
                     report(results);
                     failed = results.some((r) => r[2] !== null);
