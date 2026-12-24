@@ -1,5 +1,11 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    velocity: ["Daily growth", "Динамика", "Динаміка"],
+    velocityHint: [
+        "Daily rate vs previous 60 or 275 days (at least 10 prior installs)",
+        "Установки в день относительно предыдущих 60 или 275 дней (минимум 10 прошлых установок)",
+        "Встановлення за день проти попередніх 60 або 275 днів (щонайменше 10 попередніх встановлень)",
+    ],
     sidebarSections: ["Sidebar sections", "Разделы меню", "Розділи меню"],
     tags: ["Tags", "Теги", "Теги"],
     notes: ["Note", "Заметка", "Нотатка"],

@@ -1,6 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useState } from "react";
-export function useDiscovery(tab: number, windowDays: number) {
+
+import { velocity } from "./velocity";
+export function useDiscovery(tab: number, windowDays: number, growth: boolean) {
+    const compare = tab === 12 && growth && windowDays !== 365;
     const days = tab === 13 ? 0 : windowDays;
     const [feedRevision, reloadFeed] = useState(0);
     const [recentStats, setRecentStats] = useState<{
@@ -23,7 +26,8 @@ export function useDiscovery(tab: number, windowDays: number) {
             active = false;
         };
     }, [tab, feedRevision, windowDays]);
-    const feedId = tab === 12 || tab === 13 ? [tab, windowDays, feedRevision].join(":") : "";
+    const feedId =
+        tab === 12 || tab === 13 ? [tab, windowDays, feedRevision, compare].join(":") : "";
     const [response, receive] = useState<{ id: string; data?: Record<string, string> }>();
     const feed = useMemo(
         () => (feedId === response?.id && response.data ? response.data : {}),
@@ -44,7 +48,12 @@ export function useDiscovery(tab: number, windowDays: number) {
         const fetchFeed = async (cask: boolean) => {
             const since =
                 days === 0 ? new Date(Date.now() - windowDays * 86400000).toISOString() : null;
-            const values = await invoke<Record<string, string>>("discovery", { days, cask, since });
+            const load = (duration: number) =>
+                invoke<Record<string, string>>("discovery", { days: duration, cask, since });
+            const span = days === 30 ? 90 : 365;
+            const values = compare
+                ? velocity(await load(days), await load(span), days, span)
+                : await load(days);
             return Object.entries(values).map(
                 ([id, value]) => [String(cask) + ":" + id, value] as const,
             );
@@ -56,7 +65,7 @@ export function useDiscovery(tab: number, windowDays: number) {
         return () => {
             active = false;
         };
-    }, [feedId, days, windowDays]);
+    }, [feedId, days, windowDays, compare]);
 
     const installs =
         recentStats?.revision === feedRevision && recentStats.windowDays === windowDays

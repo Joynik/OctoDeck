@@ -392,9 +392,12 @@ function App({
         );
         pick(packages.filter((p) => canUpgrade(p, exclusions) && failed.has(key(p))).map(key));
     }, [packages, outcomes, exclusions]);
+    const [metric, setMetric] = useState(0);
+    const growth = metric === 1 && tab === 12 && windowDays !== 365;
     const { feed, feedState, reloadFeed, installs } = useDiscovery(
         globalPage ? -1 : tab,
         windowDays,
+        growth,
     );
     const { tagFilter, filtered, grouped, overview, totals } = useBrewFilter({
         globalPage,
@@ -928,11 +931,24 @@ function App({
     const version = (p: Package) => (
         <div className="version" title={[p.current, p.latest].filter(Boolean).join(" → ")}>
             {tab === 12 ? (
-                Number(feed[key(p)]).toLocaleString()
+                growth ? (
+                    Number(feed[key(p)]).toLocaleString(undefined, { signDisplay: "exceptZero" }) +
+                    "%"
+                ) : (
+                    Number(feed[key(p)]).toLocaleString()
+                )
             ) : tab === 13 ? (
                 <div className="recent-count">
                     <span>{feed[key(p)]?.slice(0, 10)}</span>
-                    <small title={t("installs") + " · " + windowDays + " " + t("days")}>
+                    <small
+                        title={
+                            t(growth ? "velocity" : "installs") +
+                            " · " +
+                            windowDays +
+                            " " +
+                            t("days")
+                        }
+                    >
                         <Download />
                         {installs?.[p.id] !== undefined
                             ? Number(installs[p.id]).toLocaleString()
@@ -986,6 +1002,7 @@ function App({
         },
         [setPeriod, setRecentPeriod, tab, changePage],
     );
+    const metrics = useMemo(() => [labels.installs[lang], labels.velocity[lang]], [lang]);
     const periods = useMemo(() => [30, 90, 365].map((n) => n + " " + labels.days[lang]), [lang]);
     return (
         <CatalogContext.Provider value={metadata}>
@@ -1315,6 +1332,14 @@ function App({
                                                     </Button>
                                                 </fieldset>
                                             )}
+                                            {tab === 12 && windowDays !== 365 && (
+                                                <Choice
+                                                    label={t("velocityHint")}
+                                                    options={metrics}
+                                                    value={metric}
+                                                    change={setMetric}
+                                                />
+                                            )}
                                             {(tab === 12 || tab === 13) && (
                                                 <Choice
                                                     label={t("period")}
@@ -1507,7 +1532,11 @@ function App({
                                                                     )}
                                                                     {tab === 13 && (
                                                                         <small className="block">
-                                                                            {t("installs") +
+                                                                            {t(
+                                                                                growth
+                                                                                    ? "velocity"
+                                                                                    : "installs",
+                                                                            ) +
                                                                                 " · " +
                                                                                 windowDays +
                                                                                 " " +
