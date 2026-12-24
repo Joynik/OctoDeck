@@ -2008,18 +2008,77 @@ main nav [data-slot="button"] {
     margin-left: auto;
     color: var(--quiet);
 }
+
+.order-grip,
+.order-preview {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    user-select: none;
+}
 .order-grip {
     cursor: grab;
     touch-action: none;
-    padding: 6px 0;
-    color: var(--quiet);
+    flex: 1;
+    align-self: stretch;
+    margin: -9px 0 -9px -8px;
+    padding: 9px 0 9px 8px;
 }
-.order-grip:active {
+.order-grip > :first-child,
+.order-preview > :first-child {
+    color: var(--quiet);
+    flex: none;
+}
+.order-grip img {
+    pointer-events: none;
+}
+.order-row:hover,
+.order-row[data-insert] {
+    background: var(--soft);
+}
+.order-row:has([data-lifted="true"]) {
+    opacity: 0.36;
+    background: var(--sub);
+}
+.order-panel:has([data-lifted="true"]) * {
     cursor: grabbing;
 }
-.order-row:has(.order-grip:active),
-.order-row:hover {
-    background: var(--soft);
+.order-preview {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 1000;
+    pointer-events: none;
+    background: var(--bg);
+    color: var(--fg);
+    padding: 10px 8px;
+    min-height: 49px;
+    border-radius: 10px;
+    border: 1px solid var(--primary);
+    box-shadow:
+        0 9px 24px #0003,
+        0 2px 5px #0002;
+    font-weight: 550;
+    transform: translateX(-150%);
+}
+.order-row[data-insert] {
+    position: relative;
+}
+.order-row[data-insert]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 5px;
+    top: 0;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--primary);
+    pointer-events: none;
+    z-index: 1;
+}
+.order-row[data-insert="after"]::after {
+    top: auto;
+    bottom: 0;
 }
 @container (max-width:620px) {
     .manager-builder {

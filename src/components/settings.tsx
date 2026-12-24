@@ -17,6 +17,7 @@ import {
     Tags,
 } from "lucide-react";
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { colors, optionalFields, optionalSections, type useAppearance } from "@/appearance";
 import { labels, languages } from "@/i18n";
@@ -328,9 +329,14 @@ export default function Settings({
                                             index={index}
                                             move={move}
                                             hint={t("orderHint")}
-                                        />
-                                        <ManagerIcon manager={group} original={managers.original} />
-                                        {ecosystemName(group)}
+                                            disabled={managers.writing}
+                                        >
+                                            <ManagerIcon
+                                                manager={group}
+                                                original={managers.original}
+                                            />
+                                            {ecosystemName(group)}
+                                        </OrderGrip>
                                         <div>
                                             {([-1, 1] as const).map((step) => (
                                                 <Button
@@ -387,33 +393,126 @@ function OrderGrip({
     index,
     move,
     hint,
-}: {
+    disabled,
+    children,
+}: React.PropsWithChildren<{
     index: number;
     move: (from: number, to: number) => void;
     hint: string;
-}) {
-    const capture = React.useCallback((event: React.PointerEvent<HTMLSpanElement>) => {
-        if (event.button === 0) {
-            event.currentTarget.setPointerCapture(event.pointerId);
-        }
-    }, []);
-    const drop = React.useCallback(
+    disabled: boolean;
+}>) {
+    const [drag, lift] = React.useState<{
+        handle: HTMLSpanElement;
+        pointerId: number;
+        clientX: number;
+        clientY: number;
+    }>();
+    const preview = React.useRef<HTMLDivElement>(null);
+    const capture = React.useCallback(
         (event: React.PointerEvent<HTMLSpanElement>) => {
-            if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+            if (disabled || event.button !== 0 || !event.isPrimary || drag) {
                 return;
             }
-            const row = document
-                .elementFromPoint(event.clientX, event.clientY)
-                ?.closest<HTMLElement>(".order-row");
-            if (row) {
-                move(index, Number(row.dataset.position));
-            }
+            event.preventDefault();
+            const { currentTarget: handle, pointerId, clientX, clientY } = event;
+            handle.setPointerCapture(pointerId);
+            lift({ handle, pointerId, clientX, clientY });
         },
-        [index, move],
+        [disabled, drag],
+    );
+    React.useLayoutEffect(() => {
+        if (!drag) {
+            return undefined;
+        }
+        const { handle, pointerId, clientX, clientY } = drag;
+        const source = handle.closest<HTMLElement>(".order-row")!;
+        const panel = source.parentElement!;
+        const rect = source.getBoundingClientRect();
+        const card = preview.current!;
+        card.style.width = rect.width + "px";
+        const controller = new AbortController();
+        const options = { signal: controller.signal };
+        let target: HTMLElement | null = null;
+        function position(x: number, y: number) {
+            card.style.transform = `translate3d(${Math.max(4, rect.left + x - clientX - rect.width * 0.84)}px,${rect.top + y - clientY - 9}px,0) scale(1.025)`;
+            const row = document.elementFromPoint(x, y)?.closest<HTMLElement>(".order-row");
+            if (!row || row.parentElement !== panel || row === source) {
+                target?.removeAttribute("data-insert");
+                target = null;
+                return undefined;
+            }
+            const at = Number(row.dataset.position);
+            const bounds = row.getBoundingClientRect();
+            const delta = y - bounds.top - bounds.height / 2;
+            const before = Math.abs(delta) < 2 ? at < index : delta < 0;
+            const to = at + Number(!before) - Number(at > index);
+            if (target !== row || to === index) {
+                target?.removeAttribute("data-insert");
+            }
+            target = to === index ? null : row;
+            if (target) {
+                target.dataset.insert = before ? "before" : "after";
+            }
+            return to;
+        }
+        function cancel() {
+            lift(undefined);
+        }
+        function track(e: PointerEvent) {
+            if (e.pointerId !== pointerId) {
+                return;
+            }
+            const to = position(e.clientX, e.clientY);
+            if (e.type === "pointerup") {
+                cancel();
+                if (to !== undefined) {
+                    move(index, to);
+                }
+            }
+        }
+        position(clientX, clientY);
+        handle.addEventListener("pointermove", track, options);
+        handle.addEventListener("pointerup", track, options);
+        handle.addEventListener("lostpointercapture", cancel, options);
+        handle.addEventListener("pointercancel", cancel, options);
+        window.addEventListener("blur", cancel, options);
+        window.addEventListener(
+            "keydown",
+            (e) => {
+                if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cancel();
+                }
+            },
+            { ...options, capture: true },
+        );
+        return () => {
+            controller.abort();
+            target?.removeAttribute("data-insert");
+            if (handle.hasPointerCapture(pointerId)) {
+                handle.releasePointerCapture(pointerId);
+            }
+        };
+    }, [drag, index, move]);
+    const content = (
+        <>
+            <GripVertical size={15} />
+            {children}
+        </>
     );
     return (
-        <span className="order-grip" title={hint} onPointerDown={capture} onPointerUp={drop}>
-            <GripVertical size={15} />
-        </span>
+        <>
+            <span className="order-grip" title={hint} data-lifted={!!drag} onPointerDown={capture}>
+                {content}
+            </span>
+            {drag &&
+                createPortal(
+                    <div ref={preview} aria-hidden="true" className="order-preview">
+                        {content}
+                    </div>,
+                    document.body,
+                )}
+        </>
     );
 }

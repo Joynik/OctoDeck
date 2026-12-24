@@ -758,7 +758,7 @@ appTest("ecosystem order survives missing members, toggles and duplicates", asyn
         "Package managers",
         "Manager order",
     ]);
-    expect(pane.querySelectorAll(".order-row > :is(img,svg)")).toHaveLength(2);
+    expect(pane.querySelectorAll(".order-grip > :nth-child(2)")).toHaveLength(2);
     expect(pane.querySelectorAll("[data-step]")).toHaveLength(4);
     const refresh = pane.querySelector('button[title="Check again"]');
     expect(refresh.textContent).toBe("");
