@@ -6,7 +6,7 @@ import { useSettingsIssue } from "@/issues";
 import type { Guard } from "@/queue";
 
 import { settingHints } from "./setting-hints";
-import { Checkbox } from "./ui/checkbox";
+import { SettingToggle } from "./setting-toggle";
 
 const rules = ["launch", "removal", "batch", "cleanup", "restore", "quarantine"] as const;
 type Rules = Record<Guard | "launch", boolean>;
@@ -49,23 +49,19 @@ export function SecuritySettings({ lang }: { lang: number }) {
     );
     return (
         <>
-            <h2>Touch ID</h2>
+            <h2>{labels.security[lang]}</h2>
             <p className="muted">{labels.authHint[lang]}</p>
             <div className="settings-grid">
                 {rules.map((k) => (
-                    <label className="setting" key={k}>
-                        <span>
-                            {labels[k][lang]}
-                            <small>{settingHints[k][lang]}</small>
-                        </span>
-                        <Checkbox
-                            aria-label={labels[k][lang]}
-                            disabled={!data || busy}
-                            checked={!!data?.[k]}
-                            value={k}
-                            onClick={toggle}
-                        />
-                    </label>
+                    <SettingToggle
+                        key={k}
+                        label={labels[k][lang]}
+                        hint={settingHints[k][lang]}
+                        disabled={!data || busy}
+                        checked={!!data?.[k]}
+                        value={k}
+                        onClick={toggle}
+                    />
                 ))}
             </div>
         </>

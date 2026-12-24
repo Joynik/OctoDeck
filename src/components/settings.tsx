@@ -47,8 +47,8 @@ import {
 } from "./managers";
 import { SecuritySettings } from "./security-settings";
 import { settingHints } from "./setting-hints";
+import { SettingToggle } from "./setting-toggle";
 import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 
 const sections = [
@@ -321,21 +321,15 @@ export default function Settings({
                                     {(group ? sidebarItems(group) : optionalFields).map((key) => {
                                         const value = group ? sidebarKey(group, key) : key;
                                         return (
-                                            <label className="setting" key={key}>
-                                                <span>
-                                                    {t(key)}
-                                                    <small>{settingHints[key][lang]}</small>
-                                                </span>
-                                                <Checkbox
-                                                    aria-label={
-                                                        (group ? providers[group][0] + " · " : "") +
-                                                        t(key)
-                                                    }
-                                                    checked={!appearance.hidden.includes(value)}
-                                                    value={value}
-                                                    onClick={changeSection}
-                                                />
-                                            </label>
+                                            <SettingToggle
+                                                key={key}
+                                                label={t(key)}
+                                                hint={settingHints[key][lang]}
+                                                group={group ? providers[group][0] : undefined}
+                                                checked={!appearance.hidden.includes(value)}
+                                                value={value}
+                                                onClick={changeSection}
+                                            />
                                         );
                                     })}
                                 </div>

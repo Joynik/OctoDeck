@@ -109,6 +109,9 @@ mock.module("@tauri-apps/api/core", () => ({
         if (cmd === "change" && args.id === "beta" && slowInstall) {
             return slowInstall.promise;
         }
+        if (cmd === "security_rules") {
+            return Promise.resolve(args.next ?? { launch: true, removal: false });
+        }
         if (cmd === "details" && args.id === "beta") {
             return Promise.resolve({ ...extra, latest: "3" });
         }
@@ -1631,6 +1634,11 @@ appTest(
         await waitFor(() => item("mas:news").getAttribute("aria-checked") === "false");
         expect(item("news").getAttribute("aria-checked")).toBe("true");
         await tab("security");
+        await waitFor(() => item("launch").getAttribute("aria-checked") === "true");
+        expect(item("removal").getAttribute("aria-checked")).toBe("false");
+        item("removal").click();
+        await waitFor(() => item("removal").getAttribute("aria-checked") === "true");
+        expect(item("launch").getAttribute("aria-checked")).toBe("true");
         expect(document.querySelectorAll(".settings-grid label small")).toHaveLength(6);
         await tab("tags");
         await waitFor(() => document.querySelector(".tag-cloud button"));

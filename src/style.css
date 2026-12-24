@@ -2181,12 +2181,14 @@ main nav [data-slot="button"] {
 .settings .setting small {
     color: var(--quiet);
 }
+.settings .settings-grid label.setting,
 .settings label.setting:has([aria-checked="true"]) {
     background: color-mix(in srgb, var(--soft) 50%, var(--bg));
 }
 .settings label.setting {
     cursor: pointer;
 }
+.settings .settings-grid label.setting:hover,
 .settings label.setting:hover {
     background: var(--soft);
 }
