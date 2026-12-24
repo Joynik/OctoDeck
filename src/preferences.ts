@@ -14,6 +14,7 @@ const defaults = {
     installMode: 1,
     collapse: 0,
     hideRight: 0,
+    hiddenSections: [] as string[],
     managerOrder: [] as string[],
     enabledManagers: ["brew", "mas"],
     managerIcons: 0,
@@ -34,6 +35,7 @@ const defaults = {
 type Settings = typeof defaults;
 export type OptionName = Exclude<
     keyof Settings,
+    | "hiddenSections"
     | "managerOrder"
     | "enabledManagers"
     | "widths"

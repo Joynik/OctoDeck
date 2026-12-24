@@ -18,7 +18,32 @@ export function usePreference(name: OptionName, limit: number) {
     );
     return [value, change] as const;
 }
+export const optionalSections = [
+    "news",
+    "favorites",
+    "categories",
+    "charts",
+    "recent",
+    "changes",
+    "bundle",
+    "services",
+    "adopt",
+    "taps",
+    "clean",
+    "diagnostics",
+] as const;
 export function useAppearance() {
+    const [hidden, setHidden] = useState(() =>
+        saved("hiddenSections").filter((k) => optionalSections.some((item) => item === k)),
+    );
+    const toggleSection = useCallback(
+        (key: string) => {
+            const next = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+            save("hiddenSections", next);
+            setHidden(next);
+        },
+        [hidden],
+    );
     const [lang, setLang] = usePreference("language", 3);
     const [mode, setMode] = usePreference("theme", 3);
     const [accent, setAccent] = usePreference("accent", 6);
@@ -64,6 +89,8 @@ export function useAppearance() {
     );
     return {
         lang,
+        hidden,
+        toggleSection,
         setLang,
         mode,
         setMode,

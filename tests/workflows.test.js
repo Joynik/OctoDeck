@@ -416,6 +416,22 @@ test("history and queue share the main toolbar only", async () => {
     expect(document.querySelector(".manager-rail").hidden).toBe(false);
 });
 
+test("hiding the current section keeps settings open and restores a visible page", async () => {
+    await click("Settings");
+    await click("Sidebar sections");
+    const selector = '.settings [aria-label="Favorites"]';
+    document.querySelector(selector).click();
+    await waitFor(() => !document.querySelector("nav [title=Favorites]"));
+    expect(document.querySelector(".settings")).toBeTruthy();
+    await click("Back");
+    await waitFor(() => document.querySelector("nav [aria-current=page]")?.title === "Installed");
+    await click("Settings");
+    await click("Sidebar sections");
+    document.querySelector(selector).click();
+    await click("Back");
+    await click("Favorites");
+});
+
 test("sidebar icons match their sections", async () => {
     await import("../src/main.tsx");
     await waitFor(() => document.querySelector("nav [title=Favorites]"));

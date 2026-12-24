@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
-import { colors, type useAppearance } from "@/appearance";
+import { colors, optionalSections, type useAppearance } from "@/appearance";
 import { labels, languages } from "@/i18n";
 
 import { About } from "./about";
@@ -21,6 +21,7 @@ import { HistorySettings } from "./history-settings";
 import { ManagerSettings } from "./manager-settings";
 import { ecosystemName, ecosystems, type Group, managers as providers } from "./managers";
 import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 
 const sections = [
@@ -41,16 +42,18 @@ const sections = [
             "language",
         ],
     ],
+    ["sidebarSections", PanelsTopLeft, optionalSections],
     ["history", History, ["historyLimit", "historyDays"]],
     ["diskAccess", HardDrive, ["diskAuto"]],
     ["aboutApp", Info, ["feedback", "version"]],
 ] as const;
 type Page = (typeof sections)[number][0];
 type Props = Omit<React.ComponentProps<typeof ManagerSettings>, "lang"> & {
+    changeSection: React.MouseEventHandler<HTMLButtonElement>;
     reorder: (groups: Group[]) => void;
     appearance: ReturnType<typeof useAppearance>;
 };
-export default function Settings({ appearance, reorder, ...managers }: Props) {
+export default function Settings({ appearance, changeSection, reorder, ...managers }: Props) {
     const {
         lang,
         setLang,
@@ -240,6 +243,22 @@ export default function Settings({ appearance, reorder, ...managers }: Props) {
                                 options={languages}
                             />
                         </div>
+                    </>
+                )}
+                {page === "sidebarSections" && (
+                    <>
+                        <h2>{t("sidebarSections")}</h2>
+                        {optionalSections.map((key) => (
+                            <label className="setting" key={key}>
+                                <span>{t(key)}</span>
+                                <Checkbox
+                                    aria-label={t(key)}
+                                    checked={!appearance.hidden.includes(key)}
+                                    value={key}
+                                    onClick={changeSection}
+                                />
+                            </label>
+                        ))}
                     </>
                 )}
                 {page === "managerOrder" && (

@@ -55,11 +55,13 @@ const navIcons = {
 export function BrewSidebar({
     lang,
     tab,
+    hidden,
     counts,
     switchTab,
 }: {
     lang: number;
     tab: number;
+    hidden: string[];
     counts: (number | null)[];
     switchTab: React.MouseEventHandler<HTMLButtonElement>;
 }) {
@@ -71,27 +73,34 @@ export function BrewSidebar({
             ["manageGroup", [3, 4, 5]],
             ["toolGroup", [6, 7, 8, 15]],
         ] as const
-    ).map(([name, indices]) => (
-        <div key={name} className="group-nav">
-            <small>{t(name)}</small>
-            {indices.map((i) => {
-                const Icon = navIcons[pages[i]];
-                return (
-                    <Button
-                        title={t(pages[i])}
-                        aria-label={t(pages[i])}
-                        key={i}
-                        variant={tab === i ? "secondary" : "ghost"}
-                        aria-current={tab === i ? "page" : undefined}
-                        value={i}
-                        onClick={switchTab}
-                    >
-                        <Icon />
-                        <span>{t(pages[i])}</span>
-                        <small className={i === 1 && counts[1] ? "counter" : ""}>{counts[i]}</small>
-                    </Button>
-                );
-            })}
-        </div>
-    ));
+    ).map(([name, indices]) => {
+        const visible = indices.filter((i) => !hidden.includes(pages[i]));
+        return (
+            visible.length > 0 && (
+                <div key={name} className="group-nav">
+                    <small>{t(name)}</small>
+                    {visible.map((i) => {
+                        const Icon = navIcons[pages[i]];
+                        return (
+                            <Button
+                                title={t(pages[i])}
+                                aria-label={t(pages[i])}
+                                key={i}
+                                variant={tab === i ? "secondary" : "ghost"}
+                                aria-current={tab === i ? "page" : undefined}
+                                value={i}
+                                onClick={switchTab}
+                            >
+                                <Icon />
+                                <span>{t(pages[i])}</span>
+                                <small className={i === 1 && counts[1] ? "counter" : ""}>
+                                    {counts[i]}
+                                </small>
+                            </Button>
+                        );
+                    })}
+                </div>
+            )
+        );
+    });
 }

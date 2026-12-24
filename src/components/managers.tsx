@@ -300,6 +300,7 @@ export function ManagerRail({
 }
 
 export function Managers({
+    hidden,
     status,
     lang,
     manager,
@@ -307,7 +308,7 @@ export function Managers({
     enabled,
     choose,
     counts,
-}: Nav & { view: View; enabled: Group[] }) {
+}: Nav & { hidden: string[]; view: View; enabled: Group[] }) {
     const visit = useManagerClick(choose);
     if (manager === "brew") {
         return <strong className="manager-heading">Homebrew</strong>;
@@ -318,7 +319,7 @@ export function Managers({
             <fieldset key={source} className="group-nav" aria-label={name}>
                 <strong className="manager-heading">{name}</strong>
                 {viewNames.map((v) => {
-                    if (source === "ollama" && v === "updates") {
+                    if (hidden.includes(v) || (source === "ollama" && v === "updates")) {
                         return null;
                     }
                     const Icon = views[v];

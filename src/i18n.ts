@@ -1,5 +1,6 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    sidebarSections: ["Sidebar sections", "Разделы меню", "Розділи меню"],
     fullHistory: ["View history", "Вся история", "Вся історія"],
     managerOrder: ["Manager order", "Порядок менеджеров", "Порядок менеджерів"],
     moveUp: ["Move up", "Переместить выше", "Перемістити вище"],

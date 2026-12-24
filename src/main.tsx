@@ -733,6 +733,20 @@ function App({
     );
     const goUpdates = useCallback(() => navigate(1), [navigate]);
     const title = pages[tab];
+    const { hidden, toggleSection } = appearance;
+    const changeSection = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            const sectionName = e.currentTarget.value;
+            if (sectionName === title) {
+                restore(0);
+            }
+            if (sectionName === view) {
+                setView("installed");
+            }
+            toggleSection(sectionName);
+        },
+        [toggleSection, title, restore, view],
+    );
     const historyActive = !dashboard && (globalPage ? view : title) === "history";
     const previousPage = React.useRef({ tab, view });
     const toggleHistory = useCallback(() => {
@@ -741,11 +755,23 @@ function App({
             previousPage.current = { tab, view };
         }
         if (globalPage) {
-            setView(historyActive ? previousPage.current.view : "history");
+            setView(
+                historyActive
+                    ? hidden.includes(previousPage.current.view)
+                        ? "installed"
+                        : previousPage.current.view
+                    : "history",
+            );
         } else {
-            navigate(historyActive ? previousPage.current.tab : pages.indexOf("history"));
+            navigate(
+                historyActive
+                    ? hidden.includes(pages[previousPage.current.tab])
+                        ? 0
+                        : previousPage.current.tab
+                    : pages.indexOf("history"),
+            );
         }
-    }, [historyActive, tab, view, globalPage, navigate]);
+    }, [hidden, historyActive, tab, view, globalPage, navigate]);
     useIssue("ToolAtlas", problem ? t("configError") + " · ~/.config/toolatlas/settings.json" : "");
     useIssue("Homebrew · " + t("catalog"), feedState === "error" ? t("offlineFeed") : "");
     useIssue(
@@ -1016,6 +1042,7 @@ function App({
                             <SettingsPage
                                 reorder={reorder}
                                 appearance={appearance}
+                                changeSection={changeSection}
                                 reserved={reserved}
                                 writing={writing}
                                 python={python}
@@ -1071,6 +1098,7 @@ function App({
                     <nav>
                         {!left && <div className="grip" data-side="0" onPointerDown={drag} />}
                         <Managers
+                            hidden={hidden}
                             enabled={enabled}
                             status={availability}
                             lang={lang}
@@ -1081,6 +1109,7 @@ function App({
                         />
                         {!globalPage && (
                             <BrewSidebar
+                                hidden={hidden}
                                 lang={lang}
                                 tab={tab}
                                 counts={counts}
