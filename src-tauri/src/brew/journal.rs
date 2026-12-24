@@ -219,12 +219,30 @@ fn capture(stream: impl Read, live: Option<bool>, limit: usize) -> std::io::Resu
             }
         }
     }
-    // Keep draining both pipes so the child cannot block on a full pipe.
-    if std::io::copy(&mut reader, &mut std::io::sink())? > 0 {
+    // Drain both pipes. Keep complete trailing records for streaming commands such as Ollama.
+    if !reader.fill_buf()?.is_empty() {
         if live.is_none() {
+            std::io::copy(&mut reader, &mut std::io::sink())?;
             return Err(std::io::Error::other("Command response exceeds size limit"));
         }
+        let window = (16 * 1024).min(limit / 2);
+        let mut tail = bytes.split_off(bytes.len().saturating_sub(window));
+        let mut block = [0; 8192];
+        loop {
+            let count = reader.read(&mut block)?;
+            if count == 0 {
+                break;
+            }
+            tail.extend_from_slice(&block[..count]);
+            if tail.len() > window * 2 {
+                tail.drain(..tail.len() - window);
+            }
+        }
+        tail.drain(..tail.len().saturating_sub(window));
         bytes.extend_from_slice(b"\n... [output limit]\n");
+        if let Some(start) = tail.iter().position(|b| *b == b'\n') {
+            bytes.extend_from_slice(&tail[start + 1..]);
+        }
     }
     Ok(bytes)
 }
@@ -431,6 +449,21 @@ mod tests {
         assert!(bytes.len() < 160 && bytes.ends_with(b"[output limit]\n"));
         assert!(capture(&input[..], None, 128).is_err());
         assert_eq!(capture(&input[..128], None, 128).unwrap().len(), 128);
+    }
+    #[test]
+    fn capped_stream_keeps_final_ollama_result() {
+        let mut input = b"progress\n".repeat(10000);
+        input.extend_from_slice(b"{\"status\":\"success\"}\n");
+        for limit in [128, input.len() - 4] {
+            let data = capture(&input[..], Some(false), limit).unwrap();
+            assert!(data.ends_with(b"{\"status\":\"success\"}\n"));
+        }
+        input.extend_from_slice(b"{\"error\":\"offline\"}\n");
+        assert!(
+            capture(&input[..], Some(false), 128)
+                .unwrap()
+                .ends_with(b"{\"error\":\"offline\"}\n")
+        );
     }
     #[test]
     fn stalled_read_times_out() {
