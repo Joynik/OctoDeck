@@ -93,6 +93,7 @@ function useVersions(status: ManagerStatus, scanning: boolean, python?: string) 
 }
 
 export function ManagerSettings({
+    children,
     reserved,
     writing,
     python,
@@ -107,6 +108,7 @@ export function ManagerSettings({
     busy,
     lang,
 }: Locale & {
+    children?: React.ReactNode;
     reserved: Set<string>;
     writing: boolean;
     python?: string;
@@ -162,6 +164,116 @@ export function ManagerSettings({
         },
         [enabled, change],
     );
+    function renderOption(source: Group) {
+        const available = membersFor(source, status);
+        const absent = !available.length;
+        const checked = enabled.includes(source) && !absent;
+        const missing = groups[source].filter((m) => !status.installed.includes(m));
+        const unavailable = missing.filter((m) => status.invalidPaths?.includes(m));
+        const description = unavailable.length
+            ? unavailable.map((m) => managers[m][0]).join(", ") +
+              " · " +
+              labels.localPaths[lang] +
+              " · " +
+              labels.resetPath[lang]
+            : absent
+              ? labels.notDetected[lang]
+              : source === "ollama"
+                ? status.running
+                    ? labels.serviceRunning[lang]
+                    : labels.serviceStopped[lang]
+                : missing.length
+                  ? missing.map((m) => managers[m][0]).join(", ") + " · " + labels.notDetected[lang]
+                  : labels.installed[lang];
+        const name =
+            source === "pip"
+                ? "Python · pip · pipx"
+                : groups[source].map((key) => managers[key][0]).join(" · ");
+        return (
+            <div key={source} className="manager-option" data-active={checked}>
+                <label data-absent={absent} title={name + " · " + description}>
+                    <ManagerIcon manager={source} original={original} />
+                    <span>
+                        <strong>{managers[source][0]}</strong>
+                        {source === "pip" && versions?.python && (
+                            <span className="component-version block">
+                                Python {versions.python}
+                            </span>
+                        )}
+                        {available.map((key) => (
+                            <span
+                                key={key}
+                                className="component-name"
+                                title={
+                                    key === "android"
+                                        ? "Android SDK Command-line Tools"
+                                        : labels.version[lang]
+                                }
+                            >
+                                <span
+                                    className={
+                                        key === source && key !== "pip" ? "sr-only" : undefined
+                                    }
+                                >
+                                    {managers[key][0]}{" "}
+                                </span>
+                                <span className="component-version">
+                                    {key === "android" ? "CLI " : ""}
+                                    {versions?.[key] ?? (versions ? "—" : "…")}
+                                </span>
+                            </span>
+                        ))}
+                        <small
+                            className={
+                                !unavailable.length &&
+                                (absent ||
+                                    (!missing.length && (source !== "ollama" || !status.running)))
+                                    ? "sr-only"
+                                    : undefined
+                            }
+                        >
+                            {description}
+                        </small>
+                    </span>
+                    <Checkbox
+                        value={source}
+                        checked={checked}
+                        onClick={toggle}
+                        disabled={
+                            absent ||
+                            writing ||
+                            (busy && source === "brew") ||
+                            (checked && enabled.length === 1)
+                        }
+                        aria-label={name}
+                    />
+                </label>
+                {offers
+                    .filter(
+                        (offer, index) =>
+                            missing.includes(offer.manager) &&
+                            offers.findIndex(
+                                (o) => o.package === offer.package && missing.includes(o.manager),
+                            ) === index,
+                    )
+                    .map((offer) =>
+                        installing === offer.package ? (
+                            <small key={offer.package}>
+                                {labels.installingManager[lang]} {offer.package}…
+                            </small>
+                        ) : (
+                            <InstallOption
+                                key={offer.command + offer.version}
+                                offer={offer}
+                                install={install}
+                                lang={lang}
+                                busy={reserved.has(providerKey(offer)) || scanning}
+                            />
+                        ),
+                    )}
+            </div>
+        );
+    }
     return (
         <>
             <div className="bar manager-options-heading">
@@ -177,116 +289,50 @@ export function ManagerSettings({
                     <RefreshCw className={scanning ? "animate-spin" : undefined} />
                 </Button>
             </div>
-            <div className="manager-options-grid">
-                {sources.map((source) => {
-                    const available = membersFor(source, status);
-                    const absent = !available.length;
-                    const checked = enabled.includes(source) && !absent;
-                    const missing = groups[source].filter((m) => !status.installed.includes(m));
-                    const unavailable = missing.filter((m) => status.invalidPaths?.includes(m));
-                    const description = unavailable.length
-                        ? unavailable.map((m) => managers[m][0]).join(", ") +
-                          " · " +
-                          labels.localPaths[lang] +
-                          " · " +
-                          labels.resetPath[lang]
-                        : absent
-                          ? labels.notDetected[lang]
-                          : source === "ollama"
-                            ? status.running
-                                ? labels.serviceRunning[lang]
-                                : labels.serviceStopped[lang]
-                            : missing.length
-                              ? missing.map((m) => managers[m][0]).join(", ") +
-                                " · " +
-                                labels.notDetected[lang]
-                              : labels.installed[lang];
-                    const name =
-                        source === "pip"
-                            ? "Python · pip · pipx"
-                            : groups[source].map((key) => managers[key][0]).join(" · ");
-                    return (
-                        <div key={source} className="manager-option">
-                            <label data-absent={absent}>
-                                <ManagerIcon manager={source} original={original} />
-                                <span>
-                                    {source === "pip" && (
-                                        <span className="component-name">
-                                            Python{" "}
-                                            {versions?.python && (
-                                                <span className="component-version">
-                                                    {versions.python}
-                                                </span>
-                                            )}
-                                        </span>
+            <div className="manager-builder">
+                <div className="manager-options-grid">
+                    {[false, true].map((missingGroup) => {
+                        const items = sources.filter(
+                            (source) => !membersFor(source, status).length === missingGroup,
+                        );
+                        if (!items.length) {
+                            return null;
+                        }
+                        return (
+                            <div key={String(missingGroup)}>
+                                <h3>
+                                    {missingGroup
+                                        ? labels.notDetected[lang]
+                                        : labels.installed[lang]}
+                                    <small>
+                                        {missingGroup
+                                            ? items.length
+                                            : items.filter((key) => enabled.includes(key)).length +
+                                              " / " +
+                                              items.length}
+                                    </small>
+                                </h3>
+                                <div className={missingGroup ? "manager-missing" : "manager-tiles"}>
+                                    {items.map(renderOption)}
+                                </div>
+                                {!missingGroup &&
+                                    !scanning &&
+                                    items.includes("ollama") &&
+                                    !status.running && (
+                                        <div className="service-prompt">
+                                            <small>Ollama · {labels.serviceStopped[lang]}</small>
+                                            <StartOllama lang={lang} ready={refresh} />
+                                        </div>
                                     )}
-                                    {(absent ? groups[source] : available).map((key) => (
-                                        <span key={key} className="component-name">
-                                            {managers[key][0]}
-                                            {status.installed.includes(key) && (
-                                                <span
-                                                    className="component-version"
-                                                    title={
-                                                        key === "android"
-                                                            ? "Android SDK Command-line Tools"
-                                                            : labels.version[lang]
-                                                    }
-                                                >
-                                                    {" "}
-                                                    {key === "android" ? "CLI " : ""}
-                                                    {versions?.[key] ?? (versions ? "—" : "…")}
-                                                </span>
-                                            )}
-                                        </span>
-                                    ))}
-                                    <small>{description}</small>
-                                </span>
-                                <Checkbox
-                                    value={source}
-                                    checked={checked}
-                                    onClick={toggle}
-                                    disabled={
-                                        absent ||
-                                        writing ||
-                                        (busy && source === "brew") ||
-                                        (checked && enabled.length === 1)
-                                    }
-                                    aria-label={name}
-                                />
-                            </label>
-                            {source === "ollama" && !scanning && !absent && !status.running && (
-                                <StartOllama lang={lang} ready={refresh} />
-                            )}
-                            {offers
-                                .filter(
-                                    (offer, index) =>
-                                        missing.includes(offer.manager) &&
-                                        offers.findIndex(
-                                            (o) =>
-                                                o.package === offer.package &&
-                                                missing.includes(o.manager),
-                                        ) === index,
-                                )
-                                .map((offer) =>
-                                    installing === offer.package ? (
-                                        <small key={offer.package}>
-                                            {labels.installingManager[lang]} {offer.package}…
-                                        </small>
-                                    ) : (
-                                        <InstallOption
-                                            key={offer.command + offer.version}
-                                            offer={offer}
-                                            install={install}
-                                            lang={lang}
-                                            busy={reserved.has(providerKey(offer)) || scanning}
-                                        />
-                                    ),
-                                )}
-                        </div>
-                    );
-                })}
+                            </div>
+                        );
+                    })}
+                    <small>
+                        {enabled.length ? labels.keepManager[lang] : labels.chooseManager[lang]}
+                    </small>
+                </div>
+                {children}
             </div>
-            <small>{enabled.length ? labels.keepManager[lang] : labels.chooseManager[lang]}</small>
         </>
     );
 }

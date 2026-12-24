@@ -4,7 +4,7 @@ import { usePreference } from "@/appearance";
 import { labels } from "@/i18n";
 import { save, saved } from "@/preferences";
 
-import Choice from "./choice";
+import Choice, { Segments } from "./choice";
 import { Checkbox } from "./ui/checkbox";
 
 const limits = [50, 100, 250, 500, 1000];
@@ -31,7 +31,7 @@ export function HistorySettings({ lang }: { lang: number }) {
             <h2>{labels.history[lang]}</h2>
             <div className="setting">
                 {labels.historyLimit[lang]}
-                <Choice
+                <Segments
                     label={labels.historyLimit[lang]}
                     value={limit}
                     options={counts}

@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
+import mark from "../../src-tauri/mark.svg";
 import { version } from "../../src-tauri/tauri.conf.json";
 import { Button } from "./ui/button";
 
@@ -22,7 +23,8 @@ export function About({ lang }: { lang: number }) {
         <>
             <h2>{labels.aboutApp[lang]}</h2>
             <div className="setting flex-wrap gap-2">
-                <span>
+                <img width="52" src={mark} alt="" />
+                <span className="grow text-lg">
                     ToolAtlas{" "}
                     <small>
                         {labels.version[lang]} {version} · Apple Silicon

@@ -3,7 +3,7 @@ import * as React from "react";
 import { usePreference } from "@/appearance";
 import { labels } from "@/i18n";
 
-import Choice from "./choice";
+import { Segments } from "./choice";
 const modes = ["offCheck", "onFocus", "hourly", "daily"] as const;
 function Interval({
     name,
@@ -17,7 +17,7 @@ function Interval({
     return (
         <div className="setting">
             {labels[name][lang]}
-            <Choice label={labels[name][lang]} options={options} value={value} change={set} />
+            <Segments label={labels[name][lang]} options={options} value={value} change={set} />
         </div>
     );
 }

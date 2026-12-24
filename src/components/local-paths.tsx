@@ -75,40 +75,42 @@ export function LocalPaths({
     return (
         <>
             <h2>{labels.localPaths[lang]}</h2>
-            {names.map((key) => {
-                const name = key === "appdir" ? labels.appFolder[lang] : key;
-                return (
-                    <div className="setting gap-2" key={key}>
-                        <span className="min-w-0 grow break-all">
-                            {name}
-                            <small>{paths?.[key] ?? labels.automatic[lang]}</small>
-                        </span>
-                        {paths?.[key] && (
+            <div className="settings-grid">
+                {names.map((key) => {
+                    const name = key === "appdir" ? labels.appFolder[lang] : key;
+                    return (
+                        <div className="setting gap-2" key={key}>
+                            <span className="min-w-0 grow break-all">
+                                {name}
+                                <small>{paths?.[key] ?? labels.automatic[lang]}</small>
+                            </span>
+                            {paths?.[key] && (
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    title={labels.automatic[lang] + " · " + name}
+                                    value={key}
+                                    data-reset="true"
+                                    disabled={busy || pending}
+                                    onClick={change}
+                                >
+                                    <Undo2 />
+                                </Button>
+                            )}
                             <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="icon"
-                                title={labels.automatic[lang] + " · " + name}
+                                title={labels.localPaths[lang] + " · " + name}
                                 value={key}
-                                data-reset="true"
-                                disabled={busy || pending}
+                                disabled={!paths || busy || pending}
                                 onClick={change}
                             >
-                                <Undo2 />
+                                <FolderOpen />
                             </Button>
-                        )}
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            title={labels.localPaths[lang] + " · " + name}
-                            value={key}
-                            disabled={!paths || busy || pending}
-                            onClick={change}
-                        >
-                            <FolderOpen />
-                        </Button>
-                    </div>
-                );
-            })}
+                        </div>
+                    );
+                })}
+            </div>
         </>
     );
 }

@@ -43,7 +43,7 @@ function TagForm({ lang, id, name = "" }: Props & { name?: string }) {
         }
     }, [confirm, name]);
     return (
-        <form className="flex items-center gap-2" onSubmit={submit}>
+        <form className={id ? "flex items-center gap-2" : "setting"} onSubmit={submit}>
             <Input
                 aria-label={name || labels.newTag[lang]}
                 placeholder={labels.newTag[lang]}

@@ -543,6 +543,11 @@ appTest(
         await waitFor(
             () => document.querySelector(".settings section h2")?.textContent === "Appearance",
         );
+        const themes = document.querySelectorAll(".theme-options button");
+        expect(themes).toHaveLength(3);
+        themes[2].click();
+        await waitFor(() => themes[2].getAttribute("aria-pressed") === "true");
+        themes[0].click();
         expect(document.querySelectorAll(".settings-nav button")).toHaveLength(1);
         expect(document.querySelectorAll("header button:not([hidden])")).toHaveLength(1);
         const { publishIssue } = await import("../src/issues");
@@ -753,6 +758,7 @@ appTest("ecosystem order survives missing members, toggles and duplicates", asyn
         "Package managers",
         "Manager order",
     ]);
+    expect(pane.querySelectorAll(".order-row > :is(img,svg)")).toHaveLength(2);
     expect(pane.querySelectorAll("[data-step]")).toHaveLength(4);
     const refresh = pane.querySelector('button[title="Check again"]');
     expect(refresh.textContent).toBe("");

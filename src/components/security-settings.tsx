@@ -50,17 +50,19 @@ export function SecuritySettings({ lang }: { lang: number }) {
         <>
             <h2>Touch ID</h2>
             <p className="muted">{labels.authHint[lang]}</p>
-            {rules.map((k) => (
-                <label className="setting" key={k}>
-                    {labels[k][lang]}
-                    <Checkbox
-                        disabled={!data || busy}
-                        checked={!!data?.[k]}
-                        value={k}
-                        onClick={toggle}
-                    />
-                </label>
-            ))}
+            <div className="settings-grid">
+                {rules.map((k) => (
+                    <label className="setting" key={k}>
+                        {labels[k][lang]}
+                        <Checkbox
+                            disabled={!data || busy}
+                            checked={!!data?.[k]}
+                            value={k}
+                            onClick={toggle}
+                        />
+                    </label>
+                ))}
+            </div>
         </>
     );
 }
