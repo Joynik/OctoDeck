@@ -1,4 +1,13 @@
-import { Boxes, HardDrive, Info, Palette, PanelsTopLeft } from "lucide-react";
+import {
+    ArrowDown,
+    ArrowUp,
+    Boxes,
+    HardDrive,
+    Info,
+    ListOrdered,
+    Palette,
+    PanelsTopLeft,
+} from "lucide-react";
 import * as React from "react";
 
 import { colors, type useAppearance } from "@/appearance";
@@ -8,12 +17,13 @@ import { About } from "./about";
 import Choice from "./choice";
 import { DiskAccess } from "./disk-access";
 import { ManagerSettings } from "./manager-settings";
-import { managers as providers } from "./managers";
+import { ecosystemName, ecosystems, type Group, managers as providers } from "./managers";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
 const sections = [
     ["managerSections", Boxes, ["checkManagers"]],
+    ["managerOrder", ListOrdered, []],
     ["appearance", Palette, ["theme", "accent"]],
     [
         "interface",
@@ -25,9 +35,10 @@ const sections = [
 ] as const;
 type Page = (typeof sections)[number][0];
 type Props = Omit<React.ComponentProps<typeof ManagerSettings>, "lang"> & {
+    reorder: (groups: Group[]) => void;
     appearance: ReturnType<typeof useAppearance>;
 };
-export default function Settings({ appearance, ...managers }: Props) {
+export default function Settings({ appearance, reorder, ...managers }: Props) {
     const {
         lang,
         setLang,
@@ -52,6 +63,19 @@ export default function Settings({ appearance, ...managers }: Props) {
     const modes = React.useMemo(
         () => [labels.system[lang], labels.light[lang], labels.dark[lang]],
         [lang],
+    );
+    const order = React.useMemo(() => ecosystems(managers.enabled), [managers.enabled]);
+    const move = React.useCallback(
+        (event: React.MouseEvent<HTMLButtonElement>) => {
+            const index = Number(event.currentTarget.value);
+            const to = index + Number(event.currentTarget.dataset.step);
+            if (to >= 0 && to < order.length) {
+                const next = order.slice();
+                next.splice(to, 0, ...next.splice(index, 1));
+                reorder(next);
+            }
+        },
+        [order, reorder],
     );
     const [selected, select] = React.useState<Page>("managerSections");
     const [query, search] = React.useState("");
@@ -193,6 +217,36 @@ export default function Settings({ appearance, ...managers }: Props) {
                                 options={languages}
                             />
                         </div>
+                    </>
+                )}
+                {page === "managerOrder" && (
+                    <>
+                        <h2>{t("managerOrder")}</h2>
+                        {order.map((group, index) => (
+                            <div key={group} className="setting">
+                                {ecosystemName(group)}
+                                <div>
+                                    {([-1, 1] as const).map((step) => (
+                                        <Button
+                                            key={step}
+                                            variant="ghost"
+                                            size="icon"
+                                            title={
+                                                t(step < 0 ? "moveUp" : "moveDown") +
+                                                " · " +
+                                                ecosystemName(group)
+                                            }
+                                            data-step={step}
+                                            onClick={move}
+                                            value={index}
+                                            disabled={!order[index + step]}
+                                        >
+                                            {step < 0 ? <ArrowUp /> : <ArrowDown />}
+                                        </Button>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
                     </>
                 )}
                 {page === "managerSections" && <ManagerSettings {...managers} lang={lang} />}

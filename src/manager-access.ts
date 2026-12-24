@@ -4,13 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
     enabledGroups,
+    type Group,
     groupFor,
     type Manager,
     type ManagerStatus,
     membersFor,
+    orderedGroups,
 } from "@/components/managers";
 import { useIssue } from "@/issues";
-import { saved } from "@/preferences";
+import { save, saved } from "@/preferences";
 
 import { labels } from "./i18n";
 
@@ -36,9 +38,18 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
     const [scanning, setScanning] = useState(false);
     const [failedScan, setFailedScan] = useState(!initial);
     const [chosenGroups, setEnabled] = useState(() => enabledGroups(saved("enabledManagers")));
+    const [order, setOrder] = useState(() => saved("managerOrder"));
+    const reorder = useCallback((next: Group[]) => {
+        setOrder(next);
+        save("managerOrder", next);
+    }, []);
     const enabled = useMemo(
-        () => chosenGroups.filter((g) => membersFor(g, availability).length),
-        [chosenGroups, availability],
+        () =>
+            orderedGroups(
+                chosenGroups.filter((g) => membersFor(g, availability).length),
+                order,
+            ),
+        [chosenGroups, availability, order],
     );
     const settings = opened || !enabled.length;
     const scanGeneration = React.useRef(0);
@@ -102,6 +113,7 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
         scan,
         enabled,
         chosenGroups,
+        reorder,
         setEnabled,
         brewEnabled,
         manager,

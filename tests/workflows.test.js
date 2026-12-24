@@ -538,6 +538,22 @@ test("receipt dates include terminal changes and respect package filters", async
     await click("Installed");
 });
 
+test("ecosystem order survives missing members, toggles and duplicates", async () => {
+    const { orderedGroups, ecosystems } = await import("../src/components/managers.tsx");
+    const active = orderedGroups(
+        ["brew", "npm", "pip", "dart", "uv", "bun", "android"],
+        ["pip", "pip", "invalid", "npm"],
+    );
+    expect(active).toEqual(["pip", "uv", "npm", "bun", "brew", "dart", "android"]);
+    expect(ecosystems(active)).toEqual(["pip", "npm", "brew", "android"]);
+    await click("Settings");
+    await click("Manager order");
+    await click("Move up · Mac App Store");
+    await waitFor(() => document.querySelector(".manager-rail button").value === "mas");
+    await click("Move up · Homebrew");
+    await click("Back");
+});
+
 test("manager groups keep separate caches and show combined update counts", async () => {
     const rail = document.querySelector(".manager-rail");
     expect([...rail.querySelectorAll("button[aria-pressed]")].map((b) => b.value)).toEqual([
@@ -551,20 +567,18 @@ test("manager groups keep separate caches and show combined update counts", asyn
         );
         const checked = checkbox.getAttribute("aria-checked") === "true";
         checkbox.click();
-        await waitFor(
-            () => Boolean(rail.querySelector('button[value="' + value + '"]')) !== checked,
-        );
+        await waitFor(() => (checkbox.getAttribute("aria-checked") === "true") !== checked);
     }
     await toggleManager("uv");
     await toggleManager("npm");
     await toggleManager("bun");
     await toggleManager("cargo");
     await toggleManager("skills");
-    expect(rail.querySelectorAll("button[aria-pressed]")).toHaveLength(7);
-    expect(rail.querySelectorAll("img")).toHaveLength(7);
+    expect(rail.querySelectorAll("button[aria-pressed]")).toHaveLength(6);
+    expect(rail.querySelectorAll("img")).toHaveLength(6);
     await toggleManager("go");
     await toggleManager("dart");
-    expect(rail.querySelectorAll("img")).toHaveLength(9);
+    expect(rail.querySelectorAll("img")).toHaveLength(8);
     expect(calls.findLast(([cmd]) => cmd === "persist")[1].settings.enabledManagers).toContain(
         "go",
     );
@@ -575,19 +589,22 @@ test("manager groups keep separate caches and show combined update counts", asyn
     await toggleManager("go");
     await click("Back");
     expect(rail.querySelector('[aria-pressed="true"]').value).toBe("brew");
-    await click("Dart");
+    await click("Mobile Development");
     await waitFor(() =>
         calls.some(([cmd, a]) => cmd === "inventory_global" && a.manager === "dart"),
     );
-    async function checkGroup(name, child) {
+    async function checkGroup(name, child, previous = 0) {
         const source = rail.querySelector('[aria-label="' + name + '"]');
         source.click();
         const badge = () => source.parentElement.querySelector(".manager-count");
-        await waitFor(() => badge()?.textContent === "1");
+        if (previous) {
+            await click("Bun · Installed");
+        }
+        await waitFor(() => badge()?.textContent === String(previous + 1));
         const cache = document.querySelector('nav [aria-label="' + child + '"] button');
         expect(cache.textContent).toContain(child + " cache");
         cache.click();
-        await waitFor(() => badge()?.textContent === "2");
+        await waitFor(() => badge()?.textContent === String(previous + 2));
         expect(source.getAttribute("aria-pressed")).toBe("true");
         expect(calls.findLast(([cmd]) => cmd === "inventory_global")[1].manager).toBe(child);
         badge().click();
@@ -595,11 +612,11 @@ test("manager groups keep separate caches and show combined update counts", asyn
             () =>
                 document.querySelector('nav [aria-current="page"]')?.title === child + " · Updates",
         );
-        expect(document.querySelectorAll("nav .counter")).toHaveLength(2);
+        expect(document.querySelectorAll("nav .counter")).toHaveLength(previous + 2);
     }
-    await checkGroup("uv", "uvx");
-    await checkGroup("npm", "npx");
-    await checkGroup("Bun", "bunx");
+    await checkGroup("Python", "uvx");
+    await checkGroup("JavaScript", "npx");
+    await checkGroup("JavaScript", "bunx", 2);
     await waitFor(() => document.querySelector("aside")?.textContent.includes("View only"));
     expect(document.querySelector(".global-packages h1").textContent).toBe("Updates");
     expect(document.querySelector("aside .primary-actions button")).toBeNull();
@@ -631,7 +648,7 @@ test("optional managers and explicit Ollama download confirmation", async () => 
         const option = document.querySelector('.manager-options-grid button[value="' + key + '"]');
         expect(option.getAttribute("aria-checked")).toBe("false");
         option.click();
-        await waitFor(() => document.querySelector('.manager-rail button[value="' + key + '"]'));
+        await waitFor(() => option.getAttribute("aria-checked") === "true");
     };
     await enable("pnpm");
     await enable("mise");
@@ -639,7 +656,12 @@ test("optional managers and explicit Ollama download confirmation", async () => 
     await enable("ollama");
     await click("Back");
     const visit = async (key) => {
-        document.querySelector('.manager-rail button[value="' + key + '"]').click();
+        if (key === "pnpm" || key === "android") {
+            await click(key === "pnpm" ? "JavaScript" : "Mobile Development");
+            await click((key === "pnpm" ? "pnpm" : "Android SDK") + " · Installed");
+        } else {
+            document.querySelector('.manager-rail button[value="' + key + '"]').click();
+        }
         await waitFor(() =>
             calls.some(([cmd, a]) => cmd === "inventory_global" && a.manager === key),
         );
@@ -724,7 +746,7 @@ test("settings preview and confirmation unlock a newly detected manager without 
     expect(option.getAttribute("aria-checked")).toBe("false");
     expect(button("Install pnpm")).toBeUndefined();
     option.click();
-    await waitFor(() => document.querySelector('.manager-rail button[value="pnpm"]'));
+    await waitFor(() => option.getAttribute("aria-checked") === "true");
     await click("Back");
 });
 

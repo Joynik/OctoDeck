@@ -159,6 +159,7 @@ function App({
         scan,
         enabled,
         chosenGroups,
+        reorder,
         setEnabled,
         brewEnabled,
         manager,
@@ -994,6 +995,7 @@ function App({
                     <main className="settings">
                         <React.Suspense fallback={t("loading")}>
                             <SettingsPage
+                                reorder={reorder}
                                 appearance={appearance}
                                 reserved={reserved}
                                 writing={writing}
@@ -1050,6 +1052,7 @@ function App({
                     <nav>
                         {!left && <div className="grip" data-side="0" onPointerDown={drag} />}
                         <Managers
+                            enabled={enabled}
                             status={availability}
                             lang={lang}
                             manager={manager}

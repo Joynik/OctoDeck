@@ -10,6 +10,7 @@ const defaults = {
     view: 0,
     collapse: 0,
     hideRight: 0,
+    managerOrder: [] as string[],
     enabledManagers: ["brew", "mas"],
     managerIcons: 0,
     managerLabels: 0,
@@ -28,6 +29,7 @@ const defaults = {
 type Settings = typeof defaults;
 export type OptionName = Exclude<
     keyof Settings,
+    | "managerOrder"
     | "enabledManagers"
     | "widths"
     | "favorites"

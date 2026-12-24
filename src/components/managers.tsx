@@ -93,8 +93,8 @@ export const groups = {
     dart: ["dart"],
     pip: ["pip", "pipx"],
     uv: ["uv", "uvx"],
-    bun: ["bun", "bunx"],
     npm: ["npm", "npx"],
+    bun: ["bun", "bunx"],
     pnpm: ["pnpm"],
     mise: ["mise"],
     android: ["android"],
@@ -120,6 +120,43 @@ const logos = {
     mas: new URL("../assets/managers/mas.png", import.meta.url).href,
     skills: new URL("../assets/managers/skills.png", import.meta.url).href,
 };
+
+const families: Partial<Record<Group, Group>> = {
+    uv: "pip",
+    bun: "npm",
+    pnpm: "npm",
+    dart: "android",
+};
+export function ecosystem(group: Group) {
+    return families[group] ?? group;
+}
+export function ecosystems(enabled: Group[]) {
+    return [...new Set(enabled.map(ecosystem))];
+}
+export function orderedGroups(enabled: Group[], order: string[]) {
+    const rank = (key: Group) => {
+        const index = order.indexOf(ecosystem(key));
+        return index < 0 ? order.length : index;
+    };
+    return enabled.toSorted((a, b) => rank(a) - rank(b));
+}
+export function ecosystemName(key: Group) {
+    switch (key) {
+        case "pip":
+            return "Python";
+        case "npm":
+            return "JavaScript";
+        case "cargo":
+            return "Rust";
+        case "android":
+            return "Mobile Development";
+        default:
+            return managers[key][0];
+    }
+}
+export function ecosystemMembers(source: Group, enabled: Group[], status: ManagerStatus) {
+    return enabled.filter((g) => ecosystem(g) === source).flatMap((g) => membersFor(g, status));
+}
 
 export function groupFor(manager: Manager): Group {
     if (manager === "pipx") {
@@ -198,15 +235,14 @@ export function ManagerRail({
             data-labels={showLabels}
             aria-label={labels.manager[lang]}
         >
-            {enabled.map((source) => {
-                const members = membersFor(source, status);
-                const selected = !dashboard && groupFor(manager) === source;
+            {ecosystems(enabled).map((source) => {
+                const members = ecosystemMembers(source, enabled, status);
+                const selected = !dashboard && members.includes(manager);
                 const running =
-                    active && groupFor(active) === source
+                    active && members.includes(active)
                         ? managers[active][0] + " · " + labels.running[lang]
                         : "";
-                const name =
-                    source === "pip" ? "Python" : source === "uv" ? "uv" : managers[source][0];
+                const name = ecosystemName(source);
                 const total = members.reduce((sum, m) => sum + (totals[m] ?? 0), 0);
                 const target =
                     selected && totals[manager] ? manager : members.find((m) => totals[m]);
@@ -232,8 +268,10 @@ export function ManagerRail({
                                 (source === "mas"
                                     ? "App Store"
                                     : source === "android"
-                                      ? "Android"
-                                      : name)}
+                                      ? "Mobile"
+                                      : source === "npm"
+                                        ? "JS"
+                                        : name)}
                         </Button>
                         {running && (
                             <output className="manager-running" aria-label={running}>
@@ -266,15 +304,15 @@ export function Managers({
     lang,
     manager,
     view,
-
+    enabled,
     choose,
     counts,
-}: Nav & { view: View }) {
+}: Nav & { view: View; enabled: Group[] }) {
     const visit = useManagerClick(choose);
     if (manager === "brew") {
         return <strong className="manager-heading">Homebrew</strong>;
     }
-    return membersFor(groupFor(manager), status).map((source) => {
+    return ecosystemMembers(ecosystem(groupFor(manager)), enabled, status).map((source) => {
         const name = managers[source][0];
         return (
             <fieldset key={source} className="group-nav" aria-label={name}>
