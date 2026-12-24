@@ -215,6 +215,16 @@ pub(crate) async fn inventory_global(
     .await
     .map_err(|e| e.to_string())?
 }
+fn store_plan(op: &str, id: &str, existing: bool) -> Result<String, String> {
+    if !numeric(id) || id.starts_with('0') {
+        return Err("invalid".into());
+    }
+    match (op, existing) {
+        ("install", false) => Ok(format!("mas install {id}")),
+        ("upgrade", true) => Ok(format!("mas update {id}")),
+        _ => Err("stale".into()),
+    }
+}
 fn numeric(id: &str) -> bool {
     !id.is_empty() && id.len() <= 18 && id.bytes().all(|b| b.is_ascii_digit())
 }
@@ -322,6 +332,24 @@ pub(crate) async fn global_action(
     tauri::async_runtime::spawn_blocking(move || {
         if op == "remove" && confirmed.is_some() {
             crate::auth::check("removal")?;
+        }
+        if manager == Mas {
+            let mut items = list(Mas)?;
+            let display = store_plan(&op, &id, items.iter().any(|p| p.id == id))?;
+            if op == "upgrade" {
+                check(Mas, &mut items)?;
+                if !items.iter().any(|p| p.id == id && !p.latest.is_empty()) {
+                    return Err("stale".into());
+                }
+            } else if !parse::apps(&read("mas", &["lookup", "--json", &id])?)?
+                .iter()
+                .any(|p| p.id == id)
+            {
+                return Err("stale".into());
+            }
+            let mut cmd = program("mas")?;
+            cmd.args(display.split_ascii_whitespace().skip(1));
+            return execute(cmd, display, confirmed);
         }
         if manager == Rustup {
             return rustup::action(&op, &id, confirmed);
@@ -457,6 +485,24 @@ pub(crate) async fn search_global(manager: Manager, query: String) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn store_operations_are_scoped() {
+        assert_eq!(store_plan("upgrade", "42", true).unwrap(), "mas update 42");
+        assert_eq!(
+            store_plan("install", "42", false).unwrap(),
+            "mas install 42"
+        );
+        for (op, id, existing) in [
+            ("install", "42", true),
+            ("remove", "42", true),
+            ("upgrade", "42", false),
+            ("install", "-1", false),
+            ("install", "1 2", false),
+            ("install", "0", false),
+        ] {
+            assert!(store_plan(op, id, existing).is_err());
+        }
+    }
     #[test]
     fn missing_cli_returns_diagnostic_before_spawn() {
         assert_eq!(

@@ -75,6 +75,11 @@ export function PackageControls({
     );
     const actions: { op: Parameters<RunAction>[0]; label: string; icon: typeof Info }[] = [];
     if (store) {
+        if (!installed) {
+            actions.push({ op: "install", label: t("install"), icon: PackagePlus });
+        } else if (entry.latest) {
+            actions.push({ op: "upgrade", label: t("upgrade"), icon: CircleArrowUp });
+        }
         actions.push({ op: "open", label: "App Store", icon: ExternalLink });
     } else if (managed && !installed) {
         actions.push({

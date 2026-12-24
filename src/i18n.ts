@@ -387,9 +387,9 @@ export const labels = {
     checkGlobal: ["Check for updates", "Проверить обновления", "Перевірити оновлення"],
     publisher: ["Developer", "Разработчик", "Розробник"],
     storeHint: [
-        "Use the App Store for installation and updates. The mas update list is approximate.",
-        "Установка и обновление доступны в App Store. Список обновлений mas приблизительный.",
-        "Встановлення й оновлення доступні в App Store. Список оновлень mas приблизний.",
+        "mas checks are approximate. For first purchases or administrator prompts, open the App Store.",
+        "Проверка mas приблизительная. Для первой покупки или запроса прав администратора откройте App Store.",
+        "Перевірка mas приблизна. Для першої покупки або запиту прав адміністратора відкрийте App Store.",
     ],
     allFavorites: ["All favorites", "Все", "Усі"],
     byCategory: ["By category", "По категориям", "За категоріями"],
