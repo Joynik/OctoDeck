@@ -1,5 +1,11 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    redacted: ["Support log", "Для поддержки", "Для підтримки"],
+    redactedHint: [
+        "Up to 50 filtered operations without arguments, paths or output",
+        "До 50 отфильтрованных операций без аргументов, путей и вывода",
+        "До 50 відфільтрованих операцій без аргументів, шляхів і виводу",
+    ],
     fonts: ["Fonts", "Шрифты", "Шрифти"],
     databases: ["Databases", "Базы данных", "Бази даних"],
     networking: ["Networking", "Сети", "Мережі"],

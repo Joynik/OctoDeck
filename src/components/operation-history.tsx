@@ -2,11 +2,12 @@ import { ChevronRight, CircleCheck, CircleX, Clock3, History } from "lucide-reac
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
-import { matchHistory, states } from "@/history";
+import { diagnostic, matchHistory, states } from "@/history";
 import { labels } from "@/i18n";
 import { type RecordEntry } from "@/operation-types";
 
 import Choice from "./choice";
+import { CopyButton } from "./ui/copy-button";
 import { Input } from "./ui/input";
 
 export function useHistoryFilter(history: RecordEntry[], lang: number) {
@@ -38,8 +39,15 @@ export function useHistoryFilter(history: RecordEntry[], lang: number) {
         () => matchHistory(history, text, status, date, source),
         [history, text, status, date, source],
     );
+    const report = React.useMemo(() => diagnostic(rows), [rows]);
     const controls = history.length > 0 && (
         <div className="batch flex-wrap">
+            {!!report && (
+                <span className="flex items-center gap-1" title={labels.redactedHint[lang]}>
+                    {labels.redacted[lang]}
+                    <CopyButton text={report} lang={lang} />
+                </span>
+            )}
             <Input
                 type="search"
                 placeholder={labels.historySearch[lang]}
