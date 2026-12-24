@@ -57,6 +57,7 @@ const installedManagers = [
     "ollama",
     "skills",
 ];
+let corruptSettings = false;
 let ollamaRunning = false;
 const startup = Promise.withResolvers();
 let firstLoad = true;
@@ -182,7 +183,9 @@ mock.module("@tauri-apps/api/core", () => ({
                 architecture,
                 receipt: false,
             })),
-            preferences: args.initial,
+            preferences: corruptSettings ? { githubCli: 1, annotations: null } : args.initial,
+            previous_settings: { githubCli: 0, historyLimit: 250 },
+            configure_preferences: null,
             global_action: args.confirmed ? "done" : "ollama pull " + args.id,
             inventory_global: {
                 python:
@@ -520,6 +523,23 @@ test("portable preferences preserve subscriptions and exclude the inventory", as
     expect(decodeSettings(backup)).not.toHaveProperty("inventory");
     expect(() => decodeSettings({ favorites: "invalid" })).toThrow();
     expect(() => decodeSettings({ widths: [220] })).toThrow();
+});
+
+test("only validated recovery settings reach native GitHub and history policies", async () => {
+    const { initialize } = await import("../src/preferences.ts");
+    corruptSettings = true;
+    const start = calls.length;
+    try {
+        await expect(initialize(() => {})).rejects.toThrow("settings.previous.json");
+        expect(calls.slice(start).filter(([cmd]) => cmd === "configure_preferences")).toEqual([
+            [
+                "configure_preferences",
+                { settings: { githubCli: 0, historyLimit: 250, historyDays: 0 } },
+            ],
+        ]);
+    } finally {
+        corruptSettings = false;
+    }
 });
 
 test("migration sends only preferences and clears owned WebView keys after success", async () => {

@@ -101,10 +101,14 @@ async fn on_disk<T: Send + 'static>(
 
 #[tauri::command]
 pub(crate) async fn preferences(initial: Value) -> Result<Value, String> {
-    let settings = on_disk(move || initialize(&root()?, &legacy()?, initial)).await?;
+    on_disk(move || initialize(&root()?, &legacy()?, initial)).await
+}
+
+// Apply policy only after the frontend validates the complete settings schema.
+#[tauri::command]
+pub(crate) fn configure_preferences(settings: Value) {
     crate::brew::journal::configure(&settings);
     crate::github::configure(&settings);
-    Ok(settings)
 }
 
 fn settings_object(bytes: &[u8]) -> io::Result<Value> {
@@ -141,8 +145,7 @@ pub(crate) async fn previous_settings() -> Result<Value, String> {
 pub(crate) async fn persist(settings: Value) -> Result<(), String> {
     on_disk(move || {
         save_settings(&root()?, &settings)?;
-        crate::brew::journal::configure(&settings);
-        crate::github::configure(&settings);
+        configure_preferences(settings);
         Ok(())
     })
     .await

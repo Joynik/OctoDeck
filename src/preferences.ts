@@ -135,6 +135,7 @@ export async function initialize(onError: (reason: string) => void) {
         imported = undefined;
     }
     writable = false;
+    let recovery: Error | undefined;
     try {
         settings = decodeSettings(
             await invoke<unknown>("preferences", { initial: imported ?? null }),
@@ -145,7 +146,12 @@ export async function initialize(onError: (reason: string) => void) {
         } catch {
             throw error;
         }
-        throw new Error("settings.previous.json", { cause: error });
+        recovery = new Error("settings.previous.json", { cause: error });
+    }
+    const { githubCli, historyLimit, historyDays } = settings;
+    await invoke("configure_preferences", { settings: { githubCli, historyLimit, historyDays } });
+    if (recovery) {
+        throw recovery;
     }
     writable = true;
     if (imported) {

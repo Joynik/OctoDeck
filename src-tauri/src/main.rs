@@ -32,6 +32,7 @@ fn main() -> tauri::Result<()> {
             auth::authorize_batch,
             brew::catalog::release_quarantine,
             storage::preferences,
+            storage::configure_preferences,
             storage::export_data,
             github::github_status,
             storage::previous_settings,
