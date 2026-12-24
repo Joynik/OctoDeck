@@ -5,7 +5,15 @@ import * as React from "react";
 import type { Package } from "@/brew-package";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
-import { compare, makeSet, type PackageSet, parseSet, type Target, targetKey } from "@/package-set";
+import {
+    compare,
+    makeSet,
+    type PackageSet,
+    parseSet,
+    registrySource,
+    type Target,
+    targetKey,
+} from "@/package-set";
 import { save, saved } from "@/preferences";
 import {
     type Capture,
@@ -66,7 +74,7 @@ function AddTarget({ lang, add }: { lang: number; add: (p: Target) => void }) {
                         : index
                           ? "homebrew/cask"
                           : "homebrew/core"
-                    : manager;
+                    : registrySource(manager);
             add({ manager, source, id, version: "", cask: index === 1 });
             set("");
         },

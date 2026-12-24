@@ -22,8 +22,10 @@ export function makeSet(name: string, kind: PackageSet["kind"], items: Target[])
 function text(v: unknown, max = 512) {
     return typeof v === "string" && v.length <= max && !/\p{Cc}/u.test(v);
 }
-export function needsProvenance(manager: Manager) {
-    return manager === "pip" || manager === "pipx" || manager === "dart";
+export function registrySource(manager: Manager) {
+    return manager === "pip" || manager === "pipx" || manager === "dart"
+        ? manager + ":registry"
+        : manager;
 }
 function valid(p: Target) {
     if (
@@ -49,10 +51,7 @@ function valid(p: Target) {
             /^[\w.-]+\/[\w.-]+$/u.test(p.source)
         );
     }
-    return (
-        p.source === p.manager ||
-        (needsProvenance(p.manager) && p.source === p.manager + ":registry")
-    );
+    return p.source === p.manager || p.source === registrySource(p.manager);
 }
 export function parseSet(raw: unknown): PackageSet {
     const set = raw as PackageSet;
@@ -79,7 +78,7 @@ export function compare(items: Target[], current: Target[], available: Set<Manag
     return items.map((item) => {
         const local = index.get(targetKey(item));
         const command =
-            needsProvenance(item.manager) && item.source === item.manager
+            item.manager !== "brew" && item.source !== registrySource(item.manager)
                 ? ""
                 : manualCommand(item.manager, item.id, item.cask);
         const state = !available.has(item.manager)

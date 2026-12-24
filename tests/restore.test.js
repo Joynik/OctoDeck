@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { compare, makeSet, parseSet } from "../src/package-set";
+import { compare, makeSet, parseSet, registrySource } from "../src/package-set";
 import { finish, schedule } from "../src/queue";
 import { capture, isAutomatic, snapshotTarget } from "../src/restore";
 const job = (id) => ({ keys: [id], manager: "brew", title: id, attempts: 1 });
@@ -40,6 +40,7 @@ test("restore requires a verified registry source for pip, pipx and Dart", () =>
             compare(parseSet(makeSet("test", "snapshot", [item])).items, [], available)[0].state;
         const target = snapshotTarget(manager, entry);
         expect(state(target)).toBe("absent");
+        expect(state({ ...target, version: "", source: registrySource(manager) })).toBe("absent");
         expect(state({ ...target, source: manager })).toBe("unsupported");
         expect(state(snapshotTarget(manager, { ...entry, upgradable: false }))).toBe("unsupported");
         if (manager === "pipx") {

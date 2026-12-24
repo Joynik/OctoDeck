@@ -6,9 +6,9 @@ import { type Entry, forgetInventory, identity, readInventory } from "./global-i
 import {
     compare,
     makeSet,
-    needsProvenance,
     type PackageSet,
     parseSet,
+    registrySource,
     type Target,
     targetKey,
 } from "./package-set";
@@ -34,14 +34,13 @@ export function saveSet(value: PackageSet) {
 }
 export type Capture = { items: Target[]; available: Set<Manager>; python?: string };
 export function snapshotTarget(manager: Manager, p: Entry): Target {
-    const registry =
-        needsProvenance(manager) && p.upgradable && (manager !== "pipx" || p.id === p.name);
+    const registry = p.upgradable && (manager !== "pipx" || p.id === p.name);
     return {
         manager,
         id: identity(manager, p),
         cask: false,
         version: p.current,
-        source: registry ? manager + ":registry" : manager,
+        source: registry ? registrySource(manager) : manager,
     };
 }
 export async function capture(
