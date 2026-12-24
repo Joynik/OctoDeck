@@ -308,7 +308,12 @@ export default function Settings({ appearance, changeSection, reorder, ...manage
                     </>
                 )}
                 {page === "security" && <SecuritySettings lang={lang} />}
-                {page === "github" && <GitHubSettings lang={lang} />}
+                {page === "github" && (
+                    <GitHubSettings
+                        locked={managers.busy || managers.reserved.size > 0}
+                        lang={lang}
+                    />
+                )}
                 {page === "localPaths" && (
                     <LocalPaths lang={lang} refresh={managers.refresh} busy={managers.busy} />
                 )}

@@ -72,41 +72,130 @@ pub(crate) async fn github_backup(
     expected: Option<String>,
     data: Option<Value>,
 ) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || transfer(name, action, expected, data))
+        .await
+        .map_err(|_| "backupError".to_string())?
+}
+fn portable(data: &Value) -> bool {
+    data.as_object().is_some_and(|o| o.len() == 2)
+        && data["format"] == 1
+        && data["settings"].as_object().is_some_and(|o| {
+            o.keys().all(|key| {
+                matches!(
+                    key.as_str(),
+                    "packageSets"
+                        | "autoSnapshot"
+                        | "appCheck"
+                        | "catalogCheck"
+                        | "packageCheck"
+                        | "caskReinstall"
+                        | "annotations"
+                        | "historyLimit"
+                        | "historyDays"
+                        | "language"
+                        | "serviceRefresh"
+                        | "theme"
+                        | "accent"
+                        | "view"
+                        | "installMode"
+                        | "collapse"
+                        | "hideRight"
+                        | "hiddenSections"
+                        | "managerOrder"
+                        | "enabledManagers"
+                        | "managerIcons"
+                        | "managerLabels"
+                        | "density"
+                        | "font"
+                        | "fontSize"
+                        | "motion"
+                        | "widths"
+                        | "favorites"
+                        | "deferredUpdates"
+                        | "excluded"
+                        | "following"
+                        | "uvxPins"
+                        | "globalFavorites"
+                        | "preferredSources"
+                )
+            })
+        })
+}
+fn transfer(
+    name: String,
+    action: String,
+    expected: Option<String>,
+    data: Option<Value>,
+) -> Result<Value, String> {
     static LOCK: Mutex<()> = Mutex::new(());
-    tauri::async_runtime::spawn_blocking(move||{
- let _guard=LOCK.try_lock().map_err(|_|"busy")?;
- if !crate::global::part(&name)||name.len()>100||name.ends_with(".git")||name.contains(".."){return Err("backupError".into());}
- let user=api("GET","user",None)?;
- let login=user["login"].as_str().filter(|s|crate::global::part(s)).ok_or("backupError")?;
- let route=format!("repos/{login}/{name}");
- if action=="create"{
- api("POST","user/repos",Some(&json!({"name":name,"private":true,"auto_init":true})))?;
- }
- let repo=api("GET",&route,None)?;
- if !private(&repo,&user,&name){return Err("privateRequired".into());}
- let endpoint=format!("{route}/contents/toolatlas.json");
- let file=api("GET",&endpoint,None)?;
- let sha=file["sha"].as_str().unwrap_or_default();
- match action.as_str(){
- "inspect"|"create"=>Ok(json!({"revision":sha,"owner":login,"payload":if file.is_null(){Value::Null}else{decode(&file)?}})),
- "push"=>{
- if expected.as_deref()!=Some(&format!("{login}:{sha}")){return Err("stale".into());}
- let data=data.ok_or("backupError")?;
- if data["format"]!=1||!data["settings"].is_object(){return Err("backupError".into());}
- let raw=serde_json::to_vec(&data).map_err(|_|"backupError")?;
- if raw.len()>LIMIT{return Err("backupSize".into());}
- let mut body=json!({"message":"Save ToolAtlas preferences","content":BASE64_STANDARD.encode(raw)});
- if !sha.is_empty(){body["sha"]=sha.into();}
- let updated=api("PUT",&endpoint,Some(&body))?;
- Ok(json!({"revision":updated["content"]["sha"],"owner":login,"payload":data}))
- }
- _=>Err("backupError".into())
- }
- }).await.map_err(|_|"backupError".to_string())?
+    if !github::enabled() {
+        return Err("backupError".into());
+    }
+
+    let _guard = LOCK.try_lock().map_err(|_| "busy")?;
+    if !crate::global::part(&name)
+        || name.len() > 100
+        || name.ends_with(".git")
+        || name.contains("..")
+    {
+        return Err("backupError".into());
+    }
+    let user = api("GET", "user", None)?;
+    let login = user["login"]
+        .as_str()
+        .filter(|s| crate::global::part(s))
+        .ok_or("backupError")?;
+    let route = format!("repos/{login}/{name}");
+    if action == "create" {
+        api(
+            "POST",
+            "user/repos",
+            Some(&json!({"name":name,"private":true,"auto_init":true})),
+        )?;
+    }
+    let repo = api("GET", &route, None)?;
+    if !private(&repo, &user, &name) {
+        return Err("privateRequired".into());
+    }
+    let endpoint = format!("{route}/contents/toolatlas.json");
+    let file = api("GET", &endpoint, None)?;
+    let sha = file["sha"].as_str().unwrap_or_default();
+    match action.as_str() {
+        "inspect" | "create" => Ok(
+            json!({"revision":sha,"owner":login,"payload":if file.is_null(){Value::Null}else{decode(&file)?}}),
+        ),
+        "push" => {
+            if expected.as_deref() != Some(&format!("{login}:{sha}")) {
+                return Err("stale".into());
+            }
+            let data = data.ok_or("backupError")?;
+            if !portable(&data) {
+                return Err("backupError".into());
+            }
+            let raw = serde_json::to_vec(&data).map_err(|_| "backupError")?;
+            if raw.len() > LIMIT {
+                return Err("backupSize".into());
+            }
+            let mut body = json!({"message":"Save ToolAtlas preferences","content":BASE64_STANDARD.encode(raw)});
+            if !sha.is_empty() {
+                body["sha"] = sha.into();
+            }
+            let updated = api("PUT", &endpoint, Some(&body))?;
+            Ok(json!({"revision":updated["content"]["sha"],"owner":login,"payload":data}))
+        }
+        _ => Err("backupError".into()),
+    }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn excludes_host_settings_at_native_boundary() {
+        assert!(portable(&json!({"format":1,"settings":{"theme":2}})));
+        for key in ["remoteHosts", "githubCli", "token", "password"] {
+            assert!(!portable(&json!({"format":1,"settings":{(key):"x"}})));
+        }
+    }
     #[test]
     fn require_owned_private_repository() {
         let owner = json!({"id":1});

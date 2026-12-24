@@ -48,7 +48,7 @@ export function GitHubStats({ name, lang }: { name: string; lang: number }) {
     );
 }
 const login = "gh auth login --hostname github.com --web";
-export function GitHubSettings({ lang }: { lang: number }) {
+export function GitHubSettings({ lang, locked }: { lang: number; locked: boolean }) {
     const [mode, change] = usePreference("githubCli", 2);
     const [status, set] = React.useState<"ghConnected" | "ghPublic" | "ghMissing" | "checking">();
     const [error, fail] = React.useState("");
@@ -101,7 +101,7 @@ export function GitHubSettings({ lang }: { lang: number }) {
                 <code>{login}</code>
                 <CopyButton text={login} lang={lang} />
             </div>
-            {!!mode && status === "ghConnected" && <Backup lang={lang} />}{" "}
+            {!!mode && status === "ghConnected" && <Backup locked={locked} lang={lang} />}{" "}
         </>
     );
 }

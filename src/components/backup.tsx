@@ -9,7 +9,14 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 type Remote = { revision: string; owner: string; payload: null | { format: 1; settings: unknown } };
 type Action = "inspect" | "create" | "push" | "pull";
-export function Backup({ lang }: { lang: number }) {
+export function Backup({ lang, locked }: { lang: number; locked: boolean }) {
+    const allowed = React.useRef(false);
+    React.useEffect(() => {
+        allowed.current = !locked;
+        return () => {
+            allowed.current = false;
+        };
+    }, [locked]);
     const [name, set] = React.useState("toolatlas-backup");
     const [remote, show] = React.useState<Remote>();
     const [pending, ask] = React.useState<Action>();
@@ -43,9 +50,14 @@ export function Backup({ lang }: { lang: number }) {
                     }
                     const patch = portable(remote.payload.settings);
                     await invoke("authorize_restore");
+                    if (!allowed.current) {
+                        throw new Error("busy");
+                    }
                     saveSettings(patch);
                     await persisted();
-                    location.reload();
+                    if (allowed.current) {
+                        location.reload();
+                    }
                     return;
                 }
                 const data = action === "push" ? { format: 1, settings: portable() } : null;
@@ -86,7 +98,11 @@ export function Backup({ lang }: { lang: number }) {
                 />
                 {pending ? (
                     <>
-                        <Button value={pending} onClick={run}>
+                        <Button
+                            disabled={locked && pending === "pull"}
+                            value={pending}
+                            onClick={run}
+                        >
                             {t("confirm")} · {t(pending)}
                         </Button>
                         <Button variant="ghost" onClick={cancel}>
@@ -109,7 +125,7 @@ export function Backup({ lang }: { lang: number }) {
                             </Button>
                         )}
                         {remote?.payload && (
-                            <Button variant="outline" value="pull" onClick={run}>
+                            <Button disabled={locked} variant="outline" value="pull" onClick={run}>
                                 {t("pull")}
                             </Button>
                         )}

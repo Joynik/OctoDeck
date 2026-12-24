@@ -8,6 +8,9 @@ use std::{
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static PAUSE: AtomicU64 = AtomicU64::new(0);
+pub(crate) fn enabled() -> bool {
+    ENABLED.load(Ordering::Relaxed)
+}
 pub(crate) fn configure(settings: &Value) {
     let enabled = settings["githubCli"] == 1;
     if ENABLED.swap(enabled, Ordering::Relaxed) != enabled {
