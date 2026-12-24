@@ -436,7 +436,14 @@ test("sidebar icons match their sections", async () => {
 test("tap contents, version-specific notes and local subscriptions", async () => {
     await import("../src/main.tsx");
     await click("Taps");
+    expect(document.querySelector(".operations input")).toBeNull();
+    await click("Add tap");
+    expect(document.querySelector(".confirmation input")).toBeTruthy();
+    await click("Cancel");
     await click("user/repo");
+    expect(document.querySelector(".tap-details").textContent).not.toContain("foo");
+    await click("Installed only");
+    await click("Group by tap");
     expect(document.querySelector(".tap-details").textContent).toContain("foo");
     expect(document.querySelector(".tap-details").textContent).toContain("baz");
     await click("Installed");
@@ -970,4 +977,20 @@ test("icon actions expose names, hover titles and dismissible keyboard hints", a
     document.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await waitFor(() => !document.querySelector('[role="tooltip"]'), 15);
     queue.blur();
+});
+
+test("tap addresses normalize GitHub repository URLs without trusting other hosts", async () => {
+    const { tapName } = await import("../src/tap-packages.ts");
+    expect(tapName("alice/tools")).toBe("alice/tools");
+    expect(tapName("https://github.com/alice/homebrew-tools.git/")).toBe("alice/tools");
+    for (const input of [
+        "https://github.com.fake/alice/tools",
+        "--help/tools",
+        "owner/..",
+        "https://github.com/user/foo/bar",
+        "http://github.com/x/y",
+        "https://github.com/a/notatap",
+    ]) {
+        expect(tapName(input)).toBe("");
+    }
 });

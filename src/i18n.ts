@@ -290,6 +290,10 @@ export const labels = {
     operationTime: ["Date and time", "Дата и время", "Дата й час"],
     resultTitle: ["Result", "Результат", "Результат"],
     emptyHistory: ["No operations yet", "Операций пока нет", "Операцій ще немає"],
+    installedOnly: ["Installed only", "Только установленные", "Лише встановлені"],
+    unusedTap: ["Unused", "Не используется", "Не використовується"],
+    groupTaps: ["Group by tap", "Показать группами", "Показати групами"],
+    collapseTaps: ["Collapsible list", "Сворачиваемый список", "Згортаний список"],
     tapRestricted: [
         "Homebrew restricts access to this untrusted tap",
         "Homebrew ограничивает доступ к этому репозиторию без доверия",

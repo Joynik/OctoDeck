@@ -26,12 +26,11 @@ export function TapContents({
     locked: boolean;
 }) {
     const list = React.useMemo(() => {
-        const members = packages.filter((p) => p.tap === tap.name);
         return [false, true]
             .flatMap((cask) =>
                 tapPackages(
                     (cask ? tap.caskNames : tap.formulaNames) ?? [],
-                    members.filter((p) => p.cask === cask),
+                    packages.filter((p) => p.cask === cask),
                     only,
                 ).map(({ name, item, variants, installed }) => ({
                     name,

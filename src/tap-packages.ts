@@ -39,3 +39,11 @@ export function tapPackages(names: string[], members: Package[], only: boolean) 
         return [{ name, item: byName.get(name), installed, variants: variants.length }];
     });
 }
+
+// A full URL must map to the same GitHub repository Homebrew resolves for owner/name.
+export function tapName(input: string) {
+    const value = input.trim();
+    const url = /^https:\/\/github\.com\/([\w.-]+)\/homebrew-([\w.-]+?)\/?$/iu.exec(value);
+    const name = url ? url[1] + "/" + url[2].replace(/\.git$/iu, "") : value;
+    return /^[\w][\w.-]*\/[\w][\w.-]*$/u.test(name) ? name : "";
+}

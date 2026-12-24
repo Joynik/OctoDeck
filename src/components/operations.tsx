@@ -31,6 +31,7 @@ import { HistoryInfo, OperationHistory } from "./operation-history";
 import { ServiceInfo, ServiceList } from "./service-list";
 import { Side, type SideProps } from "./side";
 import { TapContents } from "./tap-contents";
+import { TapControls } from "./tap-controls";
 import { Action, commands } from "./tool-action";
 import { ToolConsole } from "./tool-console";
 import { type Page, request, useToolRows } from "./use-tool-rows";
@@ -40,6 +41,7 @@ function isLabel(value: string): value is Key {
     return Object.hasOwn(labels, value);
 }
 
+const noMembers: Package[] = [];
 type Plan = { command: string; input: string; preview: string };
 type Props = SideProps & {
     inspect: (id: string) => void;
@@ -104,7 +106,8 @@ export function Operations({
     const [text, setText] = useState("");
 
     const [expanded, expand] = useState("");
-    const [only, filter] = useState(false);
+    const [only, filter] = useState(true);
+    const [grouped, group] = useState(false);
     const [focus, focusOn] = useState("");
     const [manual, dialog] = useState(false);
     const [missing, missingSet] = useState("");
@@ -119,13 +122,11 @@ export function Operations({
     const toggleTap = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
             const value = e.currentTarget.value;
-            const installed = e.currentTarget.dataset.only === "true";
-            expand(value === expanded && only === installed ? "" : value);
-            filter(installed);
+            expand(value === expanded && !grouped ? "" : value);
             inspect("");
             missingSet("");
         },
-        [expanded, only, inspect],
+        [expanded, grouped, inspect],
     );
     const pick = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -295,13 +296,13 @@ export function Operations({
         () => (page === "adopt" ? candidates(packages, apps) : []),
         [page, packages, apps],
     );
-    const installedByTap = React.useMemo(() => {
-        const counts = new Map<string, number>();
+    const byTap = React.useMemo(() => {
+        const counts = new Map<string, Package[]>();
         if (page === "taps") {
             for (const p of packages) {
-                if (p.current) {
-                    counts.set(p.tap, (counts.get(p.tap) ?? 0) + 1);
-                }
+                const members = counts.get(p.tap) ?? [];
+                members.push(p);
+                counts.set(p.tap, members);
             }
         }
         return counts;
@@ -373,6 +374,17 @@ export function Operations({
             <section className="operations">
                 <div className="bar">
                     <h1>{t(page)}</h1>
+                    {page === "taps" && (
+                        <TapControls
+                            lang={lang}
+                            locked={locked}
+                            only={only}
+                            filter={filter}
+                            grouped={grouped}
+                            group={group}
+                            run={perform}
+                        />
+                    )}
                     {page === "adopt" && (
                         <Dialog.Root open={manual} onOpenChange={dialog}>
                             <Dialog.Trigger asChild>
@@ -434,25 +446,10 @@ export function Operations({
                 {!side && feedback}
                 {page === "taps" && (
                     <>
-                        <div className="batch">
-                            <Input
-                                placeholder="owner/repo"
-                                aria-label={t("tap")}
-                                value={text}
-                                onChange={input}
-                                disabled={locked}
-                            />
-                            <Action
-                                command="tap"
-                                input={text.trim()}
-                                label={t("tap")}
-                                run={perform}
-                                disabled={locked || !text.trim()}
-                            />
-                        </div>
                         {taps?.map((r) => {
                             const { name, trusted, official, formulae, casks } = r;
-                            const count = installedByTap.get(name) ?? 0;
+                            const members = byTap.get(name) ?? noMembers;
+                            const count = members.filter((p) => p.current).length;
                             const Trust = official || trusted ? ShieldCheck : ShieldOff;
                             return (
                                 <div className="tap-entry" key={name}>
@@ -462,10 +459,10 @@ export function Operations({
                                             variant="ghost"
                                             value={name}
                                             onClick={toggleTap}
-                                            aria-expanded={expanded === name}
+                                            aria-expanded={grouped ? undefined : expanded === name}
                                             disabled={locked}
                                         >
-                                            <ChevronRight />
+                                            {!grouped && <ChevronRight />}
                                             <span className="row-copy">
                                                 <span>
                                                     <b>{name}</b>
@@ -493,16 +490,10 @@ export function Operations({
                                                 </small>
                                             </span>
                                         </Button>
-                                        <Button
-                                            variant="ghost"
-                                            value={name}
-                                            data-only="true"
-                                            onClick={toggleTap}
-                                            disabled={locked}
-                                            aria-pressed={expanded === name && only}
-                                        >
-                                            {count} · {t("installed")}
-                                        </Button>
+                                        <small title={t("installed")}>
+                                            {count} / {formulae + casks}
+                                            {!count && " · " + t("unusedTap")}
+                                        </small>
                                         {!official && typeof trusted === "boolean" && (
                                             <Action
                                                 command={trusted ? "untrust" : "trust"}
@@ -520,10 +511,10 @@ export function Operations({
                                             disabled={locked}
                                         />
                                     </div>
-                                    {expanded === name && (
+                                    {(grouped || expanded === name) && (
                                         <TapContents
                                             tap={r}
-                                            packages={packages}
+                                            packages={members}
                                             lang={lang}
                                             only={only}
                                             select={selectMember}
@@ -632,7 +623,10 @@ export function Operations({
                                         <dt>Cask</dt>
                                         <dd>{tap.casks}</dd>
                                         <dt>{t("installed")}</dt>
-                                        <dd>{installedByTap.get(tap.name) ?? 0}</dd>
+                                        <dd>
+                                            {byTap.get(tap.name)?.filter((p) => p.current).length ??
+                                                0}
+                                        </dd>
                                     </dl>
                                 )}
                                 {missing ? (
