@@ -1542,6 +1542,8 @@ function App({
                                         >
                                             {overview ? (
                                                 <CategoryGrid
+                                                    visit={switchTab}
+                                                    hidden={hidden}
                                                     lang={lang}
                                                     totals={totals}
                                                     kind={kind}

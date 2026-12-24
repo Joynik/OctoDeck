@@ -29,6 +29,7 @@ import * as React from "react";
 import { categories } from "@/catalog";
 import { labels } from "@/i18n";
 
+import { CatalogShelves } from "./catalog-shelves";
 import { Button } from "./ui/button";
 const categoryIcons = {
     category: LayoutGrid,
@@ -59,33 +60,40 @@ export default function CategoryGrid({
     kind,
     tab,
     totals,
+    visit,
+    hidden,
     chooseCategory,
 }: {
     lang: number;
     kind: number;
     tab: number;
     totals: number[];
+    visit: React.MouseEventHandler<HTMLButtonElement>;
+    hidden: string[];
     chooseCategory: React.MouseEventHandler<HTMLButtonElement>;
 }) {
     const t = (k: keyof typeof labels) => labels[k][lang];
     return (
-        <div className="categories">
-            {categories.slice(1).map((k, i) => {
-                const Icon = categoryIcons[k];
-                if (!totals[i + 1] && (kind === 1 || tab === 10)) {
-                    return null;
-                }
-                return (
-                    <Button variant="outline" key={k} value={i + 1} onClick={chooseCategory}>
-                        <span className="category-symbol">
-                            <Icon />
-                        </span>
-                        <b>{t(k)}</b>
-                        <ChevronRight />
-                        <small>{totals[i + 1]}</small>
-                    </Button>
-                );
-            })}
-        </div>
+        <>
+            {tab === 11 && <CatalogShelves lang={lang} kind={kind} visit={visit} hidden={hidden} />}
+            <div className="categories">
+                {categories.slice(1).map((k, i) => {
+                    const Icon = categoryIcons[k];
+                    if (!totals[i + 1] && (kind === 1 || tab === 10)) {
+                        return null;
+                    }
+                    return (
+                        <Button variant="outline" key={k} value={i + 1} onClick={chooseCategory}>
+                            <span className="category-symbol">
+                                <Icon />
+                            </span>
+                            <b>{t(k)}</b>
+                            <ChevronRight />
+                            <small>{totals[i + 1]}</small>
+                        </Button>
+                    );
+                })}
+            </div>
+        </>
     );
 }
