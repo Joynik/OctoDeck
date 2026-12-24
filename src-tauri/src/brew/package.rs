@@ -12,7 +12,6 @@ pub(crate) struct Package {
     pub(super) current: String,
     pub(super) latest: String,
     pub(super) outdated: bool,
-    #[serde(skip)]
     pub(super) auto_updates: bool,
     pub(super) pinned: bool,
     pub(super) linked: bool,

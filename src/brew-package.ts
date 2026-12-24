@@ -15,6 +15,7 @@ export type Package = {
     current: string;
     latest: string;
     pinned: boolean;
+    auto_updates?: boolean;
     linked?: boolean;
     outdated: boolean;
     description: string;

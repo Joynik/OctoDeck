@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
     BrushCleaning,
+    Clock3,
     Download,
     Ellipsis,
     Eye,
@@ -8,6 +9,7 @@ import {
     History,
     Pin,
     RefreshCw,
+    SkipForward,
     Trash2,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
@@ -41,7 +43,7 @@ type Props = {
     installed: Item[];
     excluded: boolean;
     choose: (p: Item, source: boolean) => void;
-    toggleExclude: (p: Item) => void;
+    toggleExclude: (p: Item, mode?: "version" | "week") => void;
     execute: (p: Item) => void;
     lang: number;
     busy: boolean;
@@ -140,6 +142,8 @@ export function PackageActions({
     );
     const versions = useCallback(() => choose(item, false), [choose, item]);
     const sources = useCallback(() => choose(item, true), [choose, item]);
+    const skip = useCallback(() => toggleExclude(item, "version"), [toggleExclude, item]);
+    const delay = useCallback(() => toggleExclude(item, "week"), [toggleExclude, item]);
     const togglePin = useCallback(() => act(pinned ? "unpin" : "pin", null), [act, pinned]);
     const previewRemoval = useCallback(() => act("uninstall", null), [act]);
     const previewPurge = useCallback(() => act("purge", null), [act]);
@@ -184,6 +188,20 @@ export function PackageActions({
                             <UpdateEye excluded={excluded} />
                             {t(excluded ? "include" : "exclude")}
                         </Entry>
+                        {item.outdated && !pinned && !excluded && (
+                            <>
+                                {item.latest && (
+                                    <Entry onSelect={skip} disabled={!canSubmit}>
+                                        <SkipForward />
+                                        {t("skipVersion")} · {item.latest}
+                                    </Entry>
+                                )}
+                                <Entry onSelect={delay} disabled={!canSubmit}>
+                                    <Clock3 />
+                                    {t("deferWeek")}
+                                </Entry>
+                            </>
+                        )}
                         <Entry onSelect={togglePin} disabled={!canSubmit}>
                             <Pin />
                             {t(pinned ? "unpin" : "pin")}

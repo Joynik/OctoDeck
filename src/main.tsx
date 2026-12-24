@@ -71,6 +71,8 @@ import { KeyboardHint } from "./components/ui/keyboard-hint";
 import { labels, message } from "./i18n";
 import { useManagerAccess } from "./manager-access";
 import { usePanelLayout, usePanelWidths } from "./panel-layout";
+import { canUpgrade } from "./update-policy";
+import { useUpdatePolicy } from "./use-update-policy";
 
 type Key = keyof typeof labels;
 const badge = (p: { cask: boolean }) => (
@@ -193,7 +195,7 @@ function App({
     }, []);
     const { selection, chooseVersion, closeVersion, preferenceFor, rememberSource } =
         useBrewSources();
-    const [excluded, setExcluded] = useState(() => saved("excluded"));
+
     const news = pages[tab] === "news";
     const [following, follow] = useState(() => saved("following"));
     const toggleFollow = useCallback(
@@ -326,11 +328,7 @@ function App({
         [setEnabled, submit, lang, scan, brewEnabled, load, catalog, chosenGroups, enabled],
     );
     const installed = useMemo(() => packages.filter((p) => p.current), [packages]);
-    const exclusions = useMemo(() => new Set(excluded), [excluded]);
-    const updates = useMemo(
-        () => installed.filter((p) => p.outdated && !exclusions.has(key(p))),
-        [installed, exclusions],
-    );
+    const { updates, exclusions, toggleExclude: changeExclusion } = useUpdatePolicy(installed);
     const currentSource = useMemo(
         () => (source && packages.some((p) => p.tap === source) ? source : ""),
         [packages, source],
@@ -343,30 +341,21 @@ function App({
         [setGroup, setPage],
     );
     const toggleExclude = useCallback(
-        (p: Package) => {
-            const id = key(p);
-            const next = excluded.includes(id)
-                ? excluded.filter((entry) => entry !== id)
-                : [...excluded, id];
-            setExcluded(next);
-            save("excluded", next);
-            pick((prev) => prev.filter((entry) => entry !== id));
+        (p: Package, mode?: "version" | "week") => {
+            if (reserved.has(key(p))) {
+                return;
+            }
+            changeExclusion(p, mode);
+            pick((prev) => prev.filter((id) => id !== key(p)));
         },
-        [excluded],
+        [reserved, changeExclusion],
     );
     const retryFailed = useCallback(() => {
         const failed = new Set(
             outcomes.filter((o) => o[2] !== null).map(([id, cask]) => String(cask) + ":" + id),
         );
-        pick(
-            packages
-                .filter(
-                    (p) =>
-                        p.outdated && !p.pinned && !excluded.includes(key(p)) && failed.has(key(p)),
-                )
-                .map(key),
-        );
-    }, [packages, outcomes, excluded]);
+        pick(packages.filter((p) => canUpgrade(p, exclusions) && failed.has(key(p))).map(key));
+    }, [packages, outcomes, exclusions]);
     const { feed, feedState, reloadFeed, installs } = useDiscovery(
         globalPage ? -1 : tab,
         windowDays,
@@ -436,14 +425,14 @@ function App({
         !globalPage && !overview && !hideRight,
         brewOccupied,
     );
-    const op = !item?.current
-        ? "install"
-        : item.outdated && !item.pinned && !excluded.includes(key(item))
-          ? "upgrade"
-          : null;
+    const op = !item?.current ? "install" : canUpgrade(item, exclusions) ? "upgrade" : null;
     const execute = useCallback(
         (target: Package) => {
-            if (stale || reserved.has(key(target))) {
+            if (
+                stale ||
+                reserved.has(key(target)) ||
+                (target.current && !canUpgrade(target, exclusions))
+            ) {
                 return;
             }
             if (preferenceFor(target)) {
@@ -477,7 +466,18 @@ function App({
                 },
             });
         },
-        [stale, reserved, preferenceFor, busy, chooseVersion, submit, lang, load, catalog],
+        [
+            stale,
+            exclusions,
+            reserved,
+            preferenceFor,
+            busy,
+            chooseVersion,
+            submit,
+            lang,
+            load,
+            catalog,
+        ],
     );
     const showApplication = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -788,7 +788,7 @@ function App({
             execute={execute}
             choose={chooseVersion}
             toggleExclude={toggleExclude}
-            excluded={excluded.includes(key(p))}
+            excluded={exclusions.has(key(p))}
         />
     );
     const summary = (p: Package) => (
@@ -807,7 +807,7 @@ function App({
                     <b title={p.name}>{p.name}</b>
                     {badge(p)}
                     <Source item={p} lang={lang} />
-                    {p.current && <UpdateEye excluded={excluded.includes(key(p))} lang={lang} />}
+                    {p.current && <UpdateEye excluded={exclusions.has(key(p))} lang={lang} />}
                     {!p.cask && p.linked === false && otherName(p.id, preferenceFor(p)) && (
                         <span className="tag" title={preferenceFor(p)}>
                             {t("unlinked")}
@@ -1476,7 +1476,7 @@ function App({
                                             {badge(item)} <Source item={item} lang={lang} />
                                             {item.current && (
                                                 <UpdateEye
-                                                    excluded={excluded.includes(key(item))}
+                                                    excluded={exclusions.has(key(item))}
                                                     lang={lang}
                                                 />
                                             )}
@@ -1609,12 +1609,12 @@ function App({
                                                     variant="outline"
                                                     size="icon"
                                                     aria-label={t(
-                                                        excluded.includes(key(item))
+                                                        exclusions.has(key(item))
                                                             ? "include"
                                                             : "exclude",
                                                     )}
                                                     title={t(
-                                                        excluded.includes(key(item))
+                                                        exclusions.has(key(item))
                                                             ? "include"
                                                             : "exclude",
                                                     )}
@@ -1622,7 +1622,7 @@ function App({
                                                     onClick={excludeSelected}
                                                 >
                                                     <UpdateEye
-                                                        excluded={excluded.includes(key(item))}
+                                                        excluded={exclusions.has(key(item))}
                                                     />
                                                 </Button>
                                             )}

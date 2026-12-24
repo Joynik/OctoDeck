@@ -23,6 +23,7 @@ const defaults = {
     motion: 0,
     widths: [210, 363],
     favorites: [] as string[],
+    deferredUpdates: [] as string[],
     excluded: [] as string[],
     following: [] as string[],
     uvxPins: [] as string[],
@@ -36,6 +37,7 @@ export type OptionName = Exclude<
     | "enabledManagers"
     | "widths"
     | "favorites"
+    | "deferredUpdates"
     | "excluded"
     | "following"
     | "preferredSources"
@@ -110,7 +112,10 @@ export function saved<K extends keyof Settings>(name: K) {
     return settings[name];
 }
 export function save<K extends keyof Settings>(name: K, data: Settings[K]) {
-    settings = { ...settings, [name]: data };
+    saveSettings({ [name]: data });
+}
+export function saveSettings(patch: Partial<Settings>) {
+    settings = { ...settings, ...patch };
     if (!writable) {
         return;
     }

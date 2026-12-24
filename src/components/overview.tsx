@@ -118,6 +118,7 @@ export function Overview({
                     <code>{location}</code>
                 </div>
             )}
+            {item.auto_updates && <p>{t("pinScope")}</p>}
             {item.pinned && <p>{t("pinnedHelp")}</p>}
             {item.dependency && <small>{t("dependency")}</small>}
             {(

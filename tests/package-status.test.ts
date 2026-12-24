@@ -43,3 +43,17 @@ test("history filters combine source, package, action, status and local date", a
     expect(matchHistory(rows, "ALPHA install", 2, "2026-01-02", "brew")).toEqual([row]);
     expect(matchHistory(rows, "", 1, "", "")).toEqual([]);
 });
+
+test("skip only one release and resume after a deferral, without overriding pins", async () => {
+    const { updateExclusions, canUpgrade } = await import("../src/update-policy");
+    const old = { ...item("alpha"), current: "1", latest: "2", outdated: true };
+    const next = { ...old, latest: "3" };
+    const rules = [JSON.stringify(["false:alpha", "2", 0])];
+    expect(canUpgrade(old, updateExclusions([old], [], rules, 20))).toBe(false);
+    expect(canUpgrade(next, updateExclusions([next], [], rules, 20))).toBe(true);
+    const wait = [JSON.stringify(["false:alpha", "", 25])];
+    expect(canUpgrade(next, updateExclusions([next], [], wait, 24))).toBe(false);
+    expect(canUpgrade(next, updateExclusions([next], [], wait, 25))).toBe(true);
+    expect(canUpgrade({ ...next, pinned: true }, new Set())).toBe(false);
+    expect(canUpgrade(next, updateExclusions([next], ["false:alpha"], ["bad"], 25))).toBe(false);
+});

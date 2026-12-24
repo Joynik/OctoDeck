@@ -605,6 +605,13 @@ export const labels = {
     success: ["Updated", "Обновлено", "Оновлено"],
     pin: ["Pin version", "Закрепить версию", "Закріпити версію"],
     unpin: ["Unpin version", "Снять закрепление", "Зняти закріплення"],
+    skipVersion: ["Skip release", "Пропустить версию", "Пропустити версію"],
+    deferWeek: ["Remind in 7 days", "Отложить на 7 дней", "Відкласти на 7 днів"],
+    pinScope: [
+        "Homebrew pins do not prevent the app from updating itself.",
+        "Закрепление в Homebrew не отключает собственные обновления приложения.",
+        "Закріплення в Homebrew не вимикає власні оновлення програми.",
+    ],
     pinnedHelp: [
         "Unpin before reinstalling or removing.",
         "Перед переустановкой или удалением снимите закрепление.",

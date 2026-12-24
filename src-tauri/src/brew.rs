@@ -328,7 +328,7 @@ pub(crate) async fn manage(
             return Err("stale".into());
         }
         let actual = inspect(&p)?;
-        manage_checked(
+        let outcome = manage_checked(
             &p,
             &actual,
             action,
@@ -338,7 +338,14 @@ pub(crate) async fn manage(
                 cache.clear();
                 run(args, &mut String::new())
             },
-        )
+        )?;
+        drop(cache);
+        if matches!(action, Action::Pin | Action::Unpin)
+            && inspect(&p)?.pinned != (action == Action::Pin)
+        {
+            return Err("stale".into());
+        }
+        Ok(outcome)
     })
     .await
     .map_err(|e| e.to_string())?
