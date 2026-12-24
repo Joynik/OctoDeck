@@ -208,6 +208,7 @@ mock.module("@tauri-apps/api/core", () => ({
             })),
             preferences: corruptSettings ? { githubCli: 1, annotations: null } : args.initial,
             local_paths: {
+                interpreters: ["/example/python3.15", "/example/python3.14", "/example/python3.13"],
                 manual: args.key === "brew" && !args.reset ? { brew: "/usr/local/bin/brew" } : {},
                 detected: { brew: "/opt/homebrew/bin/brew", appdir: "/Applications" },
             },
@@ -222,8 +223,12 @@ mock.module("@tauri-apps/api/core", () => ({
                 python:
                     args.manager === "pip"
                         ? {
-                              paths: ["/example/python3.13", "/example/python3.14"],
-                              selected: args.python ?? "/example/python3.13",
+                              paths: [
+                                  "/example/python3.15",
+                                  "/example/python3.14",
+                                  "/example/python3.13",
+                              ],
+                              selected: args.python ?? "/example/python3.15",
                               writable: false,
                           }
                         : undefined,
@@ -1623,4 +1628,33 @@ appTest(
         await click("Back");
     },
     { tagged: true },
+);
+
+appTest(
+    "local paths select the same global Python that pip inspects",
+    async () => {
+        await click("Settings");
+        await click("Local paths");
+        await waitFor(() => document.querySelectorAll(".python-paths button").length === 3);
+        const choice = document.querySelector('.python-paths [value="/example/python3.13"]');
+        choice.click();
+        await waitFor(() => choice.getAttribute("aria-pressed") === "true");
+        await click("Back");
+        await click("Python");
+        await waitFor(() =>
+            calls.some(
+                ([cmd, a]) =>
+                    cmd === "inventory_global" &&
+                    a.manager === "pip" &&
+                    a.python === "/example/python3.13",
+            ),
+        );
+        await waitFor(
+            () =>
+                document.querySelector('button[aria-label="Python interpreter"]')?.title ===
+                "/example/python3.13",
+        );
+        await click("Homebrew");
+    },
+    { enabled: ["pip"] },
 );

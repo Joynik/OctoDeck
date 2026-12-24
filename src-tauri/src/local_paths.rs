@@ -146,6 +146,7 @@ fn choose(key: &str) -> Result<Option<PathBuf>, String> {
 pub(crate) struct Locations {
     manual: Paths,
     detected: Paths,
+    interpreters: Vec<String>,
 }
 
 #[tauri::command]
@@ -153,7 +154,6 @@ pub(crate) async fn local_paths(
     store: tauri::State<'_, crate::brew::Store>,
     key: Option<String>,
     reset: bool,
-    python: Option<String>,
 ) -> Result<Locations, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -188,13 +188,14 @@ pub(crate) async fn local_paths(
         let detected = KEYS
             .iter()
             .copied()
-            .filter(|key| !manual.contains_key(*key))
-            .filter_map(|key| {
-                crate::global::detected_path(key, python.as_deref())
-                    .map(|path| (key.to_owned(), path))
-            })
+            .filter(|key| *key != "python3" && !manual.contains_key(*key))
+            .filter_map(|key| crate::global::detected_path(key).map(|path| (key.to_owned(), path)))
             .collect();
-        Ok(Locations { manual, detected })
+        Ok(Locations {
+            manual,
+            detected,
+            interpreters: crate::global::interpreters(),
+        })
     })
     .await
     .map_err(|e| e.to_string())?

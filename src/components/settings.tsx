@@ -83,7 +83,7 @@ const sections = [
 ] as const;
 type Page = (typeof sections)[number][0];
 type Props = Omit<React.ComponentProps<typeof ManagerSettings>, "lang"> & {
-    pathChanged: (key: string) => void;
+    pathChanged: React.ComponentProps<typeof LocalPaths>["refresh"];
     changeSection: React.MouseEventHandler<HTMLButtonElement>;
     reorder: (groups: Group[]) => void;
     appearance: ReturnType<typeof useAppearance>;

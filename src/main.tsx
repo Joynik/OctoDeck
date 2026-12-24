@@ -51,6 +51,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { UpdateEye } from "@/components/update-eye";
+import { forgetInventory } from "@/global-inventory";
 import { useIssue } from "@/issues";
 import { tools } from "@/operation-types";
 import { initialize, inventory, persisted, save, saved } from "@/preferences";
@@ -336,7 +337,14 @@ function App({
         clearPicked,
     });
     const pathChanged = useCallback(
-        (pathKey: string) => {
+        (pathKey: string, interpreter?: string) => {
+            if (pathKey === "python3") {
+                forgetInventory("pip");
+                setPython(interpreter);
+                if (interpreter) {
+                    return;
+                }
+            }
             if (pathKey === "brew" || pathKey === "appdir") {
                 changeRoot();
             }

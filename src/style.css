@@ -2603,3 +2603,30 @@ main nav [data-slot="button"] {
     border-color: var(--ink);
     background: var(--soft);
 }
+.settings .settings-grid .setting[data-python="true"] {
+    grid-column: 1/-1;
+    flex-wrap: wrap;
+}
+.python-paths {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    width: 100%;
+}
+.python-paths button {
+    height: auto;
+    display: grid;
+    grid-template-columns: 16px 6.2rem minmax(0, 1fr);
+    white-space: normal;
+    text-align: left;
+    padding: 8px 10px;
+    overflow-wrap: anywhere;
+}
+.python-paths button[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: var(--soft);
+}
+.python-paths button small {
+    margin: 0;
+    font-size: 0.85rem;
+}

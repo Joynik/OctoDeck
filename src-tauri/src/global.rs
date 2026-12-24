@@ -10,6 +10,7 @@ mod ollama;
 mod parse;
 mod pnpm;
 mod python;
+pub(crate) use python::interpreters;
 pub(crate) mod registry;
 mod rustup;
 pub(crate) mod skill_info;
@@ -81,20 +82,13 @@ pub(crate) fn program(name: &str) -> Result<Command, String> {
         .env("npm_config_update_notifier", "false");
     Ok(cmd)
 }
-pub(crate) fn detected_path(key: &str, python: Option<&str>) -> Option<PathBuf> {
+pub(crate) fn detected_path(key: &str) -> Option<PathBuf> {
     let command = match key {
         "appdir" => return Some("/Applications".into()),
         "brew" => {
             return Some(PathBuf::from(crate::brew::BREW)).filter(|p| availability::executable(p));
         }
         "sdkmanager" => android::program().ok()?,
-        "python3" => {
-            let paths = python::interpreters();
-            return python
-                .and_then(|p| paths.iter().find(|v| v.as_str() == p))
-                .or_else(|| paths.first())
-                .map(PathBuf::from);
-        }
         "ollama" => {
             return program(key)
                 .ok()

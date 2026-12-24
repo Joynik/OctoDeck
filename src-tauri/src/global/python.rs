@@ -13,7 +13,7 @@ pub(super) struct Context {
 }
 
 // Only accept interpreters discovered in installation directories. Never execute a path supplied by the WebView.
-pub(super) fn interpreters() -> Vec<String> {
+pub(crate) fn interpreters() -> Vec<String> {
     let Ok(preferred) = crate::local_paths::resolve("python3") else {
         return vec![];
     };
@@ -30,6 +30,33 @@ pub(super) fn interpreters() -> Vec<String> {
             dirs.extend(versions.flatten().map(|e| e.path().join("bin")));
         }
     }
+    for root in ["/opt/homebrew/opt", "/usr/local/opt"] {
+        if let Ok(entries) = fs::read_dir(root) {
+            dirs.extend(
+                entries
+                    .flatten()
+                    .filter(|e| {
+                        e.file_name().to_str().is_some_and(|s| {
+                            s.strip_prefix("python@3.")
+                                .is_some_and(|minor| minor.parse::<u16>().is_ok())
+                        })
+                    })
+                    .map(|e| e.path().join("bin")),
+            );
+        }
+    }
+    discover(dirs, preferred)
+}
+
+fn minor_version(path: &str) -> Option<u16> {
+    std::path::Path::new(path)
+        .file_name()?
+        .to_str()?
+        .strip_prefix("python3.")?
+        .parse()
+        .ok()
+}
+fn discover(dirs: Vec<PathBuf>, preferred: Option<PathBuf>) -> Vec<String> {
     let mut found = BTreeSet::new();
     for bin in dirs {
         if bin.join("../pyvenv.cfg").exists() {
@@ -41,11 +68,7 @@ pub(super) fn interpreters() -> Vec<String> {
         for file in files.flatten() {
             let name = file.file_name();
             let Some(name) = name.to_str() else { continue };
-            if name != "python3"
-                && !name
-                    .strip_prefix("python3.")
-                    .is_some_and(|s| s.parse::<u16>().is_ok())
-            {
+            if name != "python3" && minor_version(name).is_none() {
                 continue;
             }
             if let Ok(path) = file.path().canonicalize()
@@ -59,6 +82,7 @@ pub(super) fn interpreters() -> Vec<String> {
         }
     }
     let mut list: Vec<_> = found.into_iter().rev().collect();
+    list.sort_by_key(|p| std::cmp::Reverse(minor_version(p)));
     if let Some(path) = preferred
         && !path
             .parent()
@@ -311,6 +335,42 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn discovers_distinct_python_versions_without_running_them() {
+        use std::os::unix::fs::symlink;
+        let root = std::env::temp_dir().join(format!(
+            "toolatlas-versions-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&root).unwrap();
+        for name in [
+            "python3.9",
+            "python3.13",
+            "python3.14",
+            "python3.15",
+            "python3.14-config",
+        ] {
+            let path = root.join(name);
+            fs::write(&path, []).unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        symlink(root.join("python3.15"), root.join("python3")).unwrap();
+        let list = discover(vec![root.clone()], None);
+        assert_eq!(
+            list.iter()
+                .filter_map(|p| minor_version(p))
+                .collect::<Vec<_>>(),
+            [15, 14, 13, 9]
+        );
+        let preferred = discover(vec![root.clone()], Some(root.join("python3.13")));
+        assert_eq!(minor_version(&preferred[0]), Some(13));
+        assert_eq!(preferred.len(), 4);
+        fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn protected_and_foreign_packages_never_offer_mutations() {
         let raw = json!({"installed":[
