@@ -90,12 +90,14 @@ fn query(candidates: &[(&str, &str)], cask: bool) -> Result<Vec<Offer>, String> 
 
 fn available(missing: &[String]) -> Result<Vec<Offer>, String> {
     let mut result = Vec::new();
+    let invalid = crate::local_paths::invalid_managers();
     for cask in [false, true] {
         let candidates: Vec<_> = PROVIDERS
             .iter()
             .copied()
             .filter(|(manager, provider)| {
                 missing.iter().any(|m| m == manager)
+                    && !invalid.iter().any(|m| m == manager)
                     && provider.starts_with("homebrew/cask/") == cask
             })
             .collect();

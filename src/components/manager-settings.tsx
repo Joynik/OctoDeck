@@ -129,7 +129,9 @@ export function ManagerSettings({
         let active = true;
         const timer = window.setTimeout(() => {
             const missing = Object.keys(managers).filter(
-                (m) => !status.installed.includes(m as Manager),
+                (m) =>
+                    !status.installed.includes(m as Manager) &&
+                    !status.invalidPaths?.includes(m as Manager),
             );
             void invoke<ManagerOffer[]>("manager_offers", { missing })
                 .then((offers) => {
@@ -141,7 +143,7 @@ export function ManagerSettings({
                 })
                 .catch((e: unknown) => {
                     if (active) {
-                        publishIssue("Homebrew · " + labels.managerSections[lang], String(e));
+                        publishIssue("Homebrew · " + labels.managerSections[lang], String(e), true);
                     }
                 });
         }, 50);
@@ -177,17 +179,24 @@ export function ManagerSettings({
                     const absent = !available.length;
                     const checked = enabled.includes(source) && !absent;
                     const missing = groups[source].filter((m) => !status.installed.includes(m));
-                    const description = absent
-                        ? labels.notDetected[lang]
-                        : source === "ollama"
-                          ? status.running
-                              ? labels.serviceRunning[lang]
-                              : labels.serviceStopped[lang]
-                          : missing.length
-                            ? missing.map((m) => managers[m][0]).join(", ") +
-                              " · " +
-                              labels.notDetected[lang]
-                            : labels.installed[lang];
+                    const unavailable = missing.filter((m) => status.invalidPaths?.includes(m));
+                    const description = unavailable.length
+                        ? unavailable.map((m) => managers[m][0]).join(", ") +
+                          " · " +
+                          labels.localPaths[lang] +
+                          " · " +
+                          labels.resetPath[lang]
+                        : absent
+                          ? labels.notDetected[lang]
+                          : source === "ollama"
+                            ? status.running
+                                ? labels.serviceRunning[lang]
+                                : labels.serviceStopped[lang]
+                            : missing.length
+                              ? missing.map((m) => managers[m][0]).join(", ") +
+                                " · " +
+                                labels.notDetected[lang]
+                              : labels.installed[lang];
                     const name =
                         source === "pip"
                             ? "Python · pip · pipx"

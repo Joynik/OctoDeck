@@ -39,6 +39,8 @@ fn running() -> bool {
 pub(crate) struct Status {
     pub(crate) installed: Vec<&'static str>,
     running: bool,
+    #[serde(rename = "invalidPaths")]
+    invalid_paths: Vec<String>,
 }
 pub(crate) fn detect() -> Status {
     scan(None)
@@ -79,6 +81,7 @@ fn scan(startup: Option<&[String]>) -> Status {
     Status {
         installed,
         running: live,
+        invalid_paths: crate::local_paths::invalid_managers(),
     }
 }
 

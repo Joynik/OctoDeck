@@ -201,7 +201,7 @@ export function enabledGroups(saved: string[]): Group[] {
     return enabled.length ? enabled : ["brew", "mas"];
 }
 
-export type ManagerStatus = { installed: Manager[]; running: boolean };
+export type ManagerStatus = { installed: Manager[]; running: boolean; invalidPaths?: Manager[] };
 export function membersFor(group: Group, status: ManagerStatus): Manager[] {
     return groups[group].filter((m) => status.installed.includes(m));
 }

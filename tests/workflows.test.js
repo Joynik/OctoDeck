@@ -58,6 +58,7 @@ const allManagers = [
     "skills",
 ];
 let installedManagers = [...allManagers];
+let invalidPaths = [];
 let corruptSettings = false;
 let ollamaRunning = false;
 const startup = Promise.withResolvers();
@@ -166,7 +167,11 @@ mock.module("@tauri-apps/api/core", () => ({
                 pip: "26.1",
                 pnpm: "11.0.0",
             },
-            manager_status: { installed: [...installedManagers], running: ollamaRunning },
+            manager_status: {
+                installed: [...installedManagers],
+                running: ollamaRunning,
+                invalidPaths,
+            },
             receipt_changes: {
                 incomplete: false,
                 rows: [
@@ -278,6 +283,7 @@ function appTest(name, scenario, options = {}) {
             calls.length = 0;
             localStorage.clear();
             installedManagers = allManagers.filter((m) => !options.missing?.includes(m));
+            invalidPaths = options.invalidPaths ?? [];
             firstLoad = !!options.slow;
             ollamaRunning = !!options.running;
             delayedMas = undefined;
@@ -1450,3 +1456,19 @@ test("a queued skill check survives leaving and reopening the page", async () =>
         forgetInventory("skills");
     }
 });
+
+appTest(
+    "unavailable custom paths do not trigger duplicate manager installation offers",
+    async () => {
+        await click("Settings");
+        await waitFor(() => calls.some(([cmd]) => cmd === "manager_offers"));
+        expect(calls.findLast(([cmd]) => cmd === "manager_offers")[1].missing).not.toContain(
+            "pnpm",
+        );
+        const row = document
+            .querySelector('.manager-options-grid button[value="pnpm"]')
+            .closest("label");
+        expect(row.textContent).toContain("Local paths");
+    },
+    { missing: ["pnpm"], invalidPaths: ["pnpm"] },
+);

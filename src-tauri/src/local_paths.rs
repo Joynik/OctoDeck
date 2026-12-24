@@ -79,6 +79,29 @@ fn chosen(paths: &Paths, key: &str) -> Result<Option<PathBuf>, String> {
         .then_some(Some(path))
         .ok_or_else(|| format!("CLI: {key}"))
 }
+fn unavailable(paths: &Paths) -> Vec<String> {
+    let mut result = Vec::new();
+    for (key, path) in paths {
+        if valid(key, path) {
+            continue;
+        }
+        let affected: &[&str] = match key.as_str() {
+            "python3" => &["pip"],
+            "sdkmanager" => &["android"],
+            "npx" => &["npx", "skills"],
+            "npm" => &["npm", "npx"],
+            "uv" => &["uv", "uvx"],
+            "bun" => &["bun", "bunx"],
+            "appdir" => continue,
+            other => &[other],
+        };
+        result.extend(affected.iter().map(|name| name.to_string()));
+    }
+    result
+}
+pub(crate) fn invalid_managers() -> Vec<String> {
+    unavailable(&PATHS.read().unwrap_or_else(|e| e.into_inner()))
+}
 pub(crate) fn brew() -> Result<PathBuf, String> {
     Ok(resolve("brew")?.unwrap_or_else(|| crate::brew::BREW.into()))
 }
@@ -169,6 +192,11 @@ mod tests {
             paths.insert(key.to_owned(), Path::new("/dev/null").join(key));
             assert!(chosen(&paths, key).is_err());
         }
+        paths.insert("npx".into(), "/dev/null/npx".into());
+        assert_eq!(
+            unavailable(&paths),
+            ["brew", "cargo", "npx", "skills", "pip", "android"]
+        );
     }
     #[test]
     fn both_standard_brew_layouts_resolve_to_their_own_prefix() {
