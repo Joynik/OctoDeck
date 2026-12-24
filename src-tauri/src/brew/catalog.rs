@@ -17,6 +17,18 @@ pub(super) fn index() -> Option<Value> {
     let (_, body) = bytes.split_at(bytes.iter().position(|&b| b == b'\n')?);
     serde_json::from_slice(body).ok()
 }
+fn installed_path(name: &str) -> PathBuf {
+    let default = Path::new("/Applications").join(name);
+    if default.exists() {
+        return default;
+    }
+    roots()
+        .into_iter()
+        .skip(1)
+        .map(|dir| dir.join(name))
+        .find(|p| p.is_dir())
+        .unwrap_or(default)
+}
 fn app_name(value: &Value) -> Option<&str> {
     let path = value.as_str()?;
     if !path.ends_with(".app") {
@@ -30,7 +42,7 @@ pub(super) fn app_path(item: &Value) -> Option<String> {
     let path = a["target"]
         .as_str()
         .map(PathBuf::from)
-        .or_else(|| Some(Path::new("/Applications").join(app_name(&a["app"][0])?)))?;
+        .or_else(|| Some(installed_path(app_name(&a["app"][0])?)))?;
     path.to_str().map(String::from)
 }
 pub(super) fn enrich(p: &mut Package, index: &Value) {
@@ -63,6 +75,11 @@ pub(crate) fn roots() -> Vec<PathBuf> {
     let mut roots = vec![PathBuf::from("/Applications")];
     if let Some(home) = std::env::var_os("HOME") {
         roots.push(PathBuf::from(home).join("Applications"))
+    }
+    if let Some(dir) = crate::local_paths::get("appdir")
+        && !roots.contains(&dir)
+    {
+        roots.push(dir);
     }
     roots
 }

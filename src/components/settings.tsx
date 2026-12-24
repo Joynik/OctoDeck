@@ -2,6 +2,7 @@ import {
     ArrowDown,
     ArrowUp,
     Boxes,
+    FolderOpen,
     HardDrive,
     History,
     Info,
@@ -20,6 +21,7 @@ import { TagSettings } from "./annotations";
 import Choice from "./choice";
 import { DiskAccess } from "./disk-access";
 import { HistorySettings } from "./history-settings";
+import { LocalPaths } from "./local-paths";
 import { ManagerSettings } from "./manager-settings";
 import { ecosystemName, ecosystems, type Group, managers as providers } from "./managers";
 import { Button } from "./ui/button";
@@ -48,6 +50,7 @@ const sections = [
     ["sidebarSections", PanelsTopLeft, optionalSections],
     ["tags", Tags, ["newTag"]],
     ["history", History, ["historyLimit", "historyDays"]],
+    ["localPaths", FolderOpen, ["appFolder"]],
     ["diskAccess", HardDrive, ["diskAuto"]],
     ["aboutApp", Info, ["feedback", "version"]],
 ] as const;
@@ -295,6 +298,9 @@ export default function Settings({ appearance, changeSection, reorder, ...manage
                             </div>
                         ))}
                     </>
+                )}
+                {page === "localPaths" && (
+                    <LocalPaths lang={lang} refresh={managers.refresh} busy={managers.busy} />
                 )}
                 {page === "managerSections" && <ManagerSettings {...managers} lang={lang} />}
                 {page === "history" && <HistorySettings lang={lang} />}

@@ -62,10 +62,12 @@ fn program(name: &str) -> Result<Command, String> {
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path).filter(|p| p.is_absolute()));
     }
-    let exe = dirs
-        .iter()
-        .map(|d| d.join(name))
-        .find(|p| availability::executable(p))
+    let exe = crate::local_paths::get(name)
+        .or_else(|| {
+            dirs.iter()
+                .map(|d| d.join(name))
+                .find(|p| availability::executable(p))
+        })
         .ok_or_else(|| format!("CLI: {name}"))?;
     let mut cmd = Command::new(exe);
     cmd.current_dir("/")

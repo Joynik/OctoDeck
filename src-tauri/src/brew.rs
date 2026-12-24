@@ -24,10 +24,25 @@ pub(crate) const BREW: &str = "/opt/homebrew/bin/brew";
 pub(crate) struct Store(Arc<Mutex<Vec<Package>>>);
 
 fn run(args: &[&str], warnings: &mut String) -> Result<String, String> {
-    if !Path::new(BREW).is_file() {
+    let brew = crate::local_paths::brew();
+    if !brew.is_file() {
         return Err("missing".into());
     }
-    let mut command = Command::new(BREW);
+    let mut command = Command::new(brew);
+    let appdir;
+    let mut expanded;
+    let args = if matches!(args.first(), Some(&("install" | "reinstall")))
+        && args.contains(&"--cask")
+        && !args.iter().any(|v| v.starts_with("--appdir="))
+        && let Some(dir) = crate::local_paths::get("appdir")
+    {
+        appdir = format!("--appdir={}", dir.display());
+        expanded = args.to_vec();
+        expanded.insert(1, &appdir);
+        &expanded
+    } else {
+        args
+    };
     if args.contains(&"--skip-link") {
         command.env("HOMEBREW_NO_INSTALL_CLEANUP", "1");
     }
@@ -355,7 +370,7 @@ pub(crate) async fn manage(
 #[tauri::command]
 pub(crate) async fn bootstrap() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| {
-    if Path::new(BREW).exists() {
+    if crate::local_paths::brew().exists() {
         return Err("stale".into());
     }
     const INSTALL: &str = r#"tell application "Terminal" to do script "/bin/bash -c \"$(/usr/bin/curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"""#;

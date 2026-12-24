@@ -1,0 +1,107 @@
+import { invoke } from "@tauri-apps/api/core";
+import { FolderOpen, Undo2 } from "lucide-react";
+import * as React from "react";
+
+import { labels } from "@/i18n";
+import { useIssue } from "@/issues";
+
+import { Button } from "./ui/button";
+
+type Paths = Record<string, string>;
+const names = [
+    "appdir",
+    "brew",
+    "mas",
+    "cargo",
+    "go",
+    "dart",
+    "python3",
+    "pipx",
+    "uv",
+    "uvx",
+    "npm",
+    "npx",
+    "pnpm",
+    "bun",
+    "mise",
+    "sdkmanager",
+    "ollama",
+];
+export function LocalPaths({
+    lang,
+    refresh,
+    busy,
+}: {
+    lang: number;
+    refresh: () => void;
+    busy: boolean;
+}) {
+    const [paths, set] = React.useState<Paths>();
+    const [pending, wait] = React.useState(false);
+    const [error, fail] = React.useState("");
+    useIssue(labels.localPaths[lang], error);
+    React.useEffect(() => {
+        let active = true;
+        void invoke<Paths>("local_paths", { key: null, reset: false })
+            .then((data) => active && set(data))
+            .catch((e: unknown) => active && fail(String(e)));
+        return () => {
+            active = false;
+        };
+    }, []);
+    const change = React.useCallback(
+        async (e: React.MouseEvent<HTMLButtonElement>) => {
+            const { value, dataset } = e.currentTarget;
+            wait(true);
+            try {
+                set(await invoke<Paths>("local_paths", { key: value, reset: !!dataset.reset }));
+                fail("");
+                refresh();
+            } catch {
+                fail(labels.invalidLocation[lang] + " · " + value);
+            } finally {
+                wait(false);
+            }
+        },
+        [refresh, lang],
+    );
+    return (
+        <>
+            <h2>{labels.localPaths[lang]}</h2>
+            {names.map((key) => {
+                const name = key === "appdir" ? labels.appFolder[lang] : key;
+                return (
+                    <div className="setting gap-2" key={key}>
+                        <span className="min-w-0 grow break-all">
+                            {name}
+                            <small>{paths?.[key] ?? labels.automatic[lang]}</small>
+                        </span>
+                        {paths?.[key] && (
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                title={labels.automatic[lang] + " · " + name}
+                                value={key}
+                                data-reset="true"
+                                disabled={busy || pending}
+                                onClick={change}
+                            >
+                                <Undo2 />
+                            </Button>
+                        )}
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            title={labels.localPaths[lang] + " · " + name}
+                            value={key}
+                            disabled={!paths || busy || pending}
+                            onClick={change}
+                        >
+                            <FolderOpen />
+                        </Button>
+                    </div>
+                );
+            })}
+        </>
+    );
+}

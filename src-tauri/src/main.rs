@@ -4,6 +4,7 @@ compile_error!("ToolAtlas requires Apple Silicon.");
 mod brew;
 mod disk;
 mod global;
+mod local_paths;
 mod locations;
 mod mac_apps;
 mod receipts;
@@ -23,6 +24,7 @@ fn main() -> tauri::Result<()> {
             storage::preferences,
             storage::previous_settings,
             locations::package_location,
+            local_paths::local_paths,
             mac_apps::mac_apps,
             global::availability::manager_status,
             global::versions::manager_versions,

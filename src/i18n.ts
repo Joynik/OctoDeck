@@ -21,6 +21,13 @@ export const labels = {
     duplicates: ["Duplicates", "Дубликаты", "Дублікати"],
     architecture: ["Architecture", "Архитектура", "Архітектура"],
     intel: ["Intel only", "Только Intel", "Лише Intel"],
+    localPaths: ["Local paths", "Локальные пути", "Локальні шляхи"],
+    appFolder: ["Cask application folder", "Папка приложений Cask", "Папка програм Cask"],
+    invalidLocation: [
+        "Check the path, file name and permissions",
+        "Проверьте путь, имя файла и права доступа",
+        "Перевірте шлях, ім’я файлу та права доступу",
+    ],
     fullHistory: ["View history", "Вся история", "Вся історія"],
     managerOrder: ["Manager order", "Порядок менеджеров", "Порядок менеджерів"],
     moveUp: ["Move up", "Переместить выше", "Перемістити вище"],

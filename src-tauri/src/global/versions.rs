@@ -38,7 +38,7 @@ fn revision(text: &str) -> Option<String> {
 
 fn version(name: &str) -> Option<String> {
     match name {
-        "brew" => read(Command::new(crate::brew::BREW).arg("--version")),
+        "brew" => read(Command::new(crate::local_paths::brew()).arg("--version")),
         "android" => {
             let cmd = android::program().ok()?;
             let path = Path::new(cmd.get_program()).canonicalize().ok()?;

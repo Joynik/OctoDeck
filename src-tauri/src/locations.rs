@@ -30,14 +30,15 @@ fn local(home: &Path, path: &Path) -> Option<PathBuf> {
     allowed(home, &path).then_some(path)
 }
 fn allowed(home: &Path, path: &Path) -> bool {
-    [
-        "/System/Applications",
-        "/opt/homebrew",
-        "/Applications",
-        "/usr/local",
-    ]
-    .iter()
-    .any(|base| path.starts_with(base))
+    crate::local_paths::get("appdir").is_some_and(|dir| path.starts_with(dir))
+        || [
+            "/System/Applications",
+            "/opt/homebrew",
+            "/Applications",
+            "/usr/local",
+        ]
+        .iter()
+        .any(|base| path.starts_with(base))
         || [
             "Applications",
             ".cargo",

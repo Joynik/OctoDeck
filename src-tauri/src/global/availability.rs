@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-pub(super) fn executable(path: &Path) -> bool {
+pub(crate) fn executable(path: &Path) -> bool {
     path.metadata()
         .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
@@ -57,7 +57,7 @@ fn scan(startup: Option<&[String]>) -> Status {
         }
     }
     for (name, found) in [
-        ("brew", executable(Path::new(crate::brew::BREW))),
+        ("brew", executable(&crate::local_paths::brew())),
         ("pip", needed("pip") && python::installed()),
         ("uvx", installed.contains(&"uv") && program("uvx").is_ok()),
         ("bunx", installed.contains(&"bun")),

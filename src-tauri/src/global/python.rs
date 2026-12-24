@@ -55,7 +55,18 @@ pub(super) fn interpreters() -> Vec<String> {
             }
         }
     }
-    found.into_iter().rev().collect()
+    let mut list: Vec<_> = found.into_iter().rev().collect();
+    if let Some(path) = crate::local_paths::get("python3")
+        && !path
+            .parent()
+            .is_some_and(|p| p.join("../pyvenv.cfg").exists())
+        && let Ok(real) = path.canonicalize()
+        && let Some(s) = real.to_str()
+    {
+        list.retain(|p| p != s);
+        list.insert(0, s.into());
+    }
+    list
 }
 
 pub(super) fn normalize(name: &str) -> String {
