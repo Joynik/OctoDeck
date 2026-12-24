@@ -16,6 +16,8 @@ pub(crate) struct Package {
     pub(super) current: String,
     pub(super) latest: String,
     pub(super) outdated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) app_version: Option<Box<app_version::AppVersion>>,
     pub(super) possible_update: bool,
     pub(super) auto_updates: bool,
     pub(super) pinned: bool,
@@ -168,6 +170,11 @@ impl Package {
             service: item.get("service").map(Value::is_object),
             download_size: item["download_size"].as_u64(),
             installed_size: item["installed_size"].as_u64(),
+            app_version: if cask && current.is_some() && item["auto_updates"] == true {
+                app_version::detect(item, location.as_deref())
+            } else {
+                None
+            },
             location,
             dependencies,
             id: id.into(),

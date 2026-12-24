@@ -83,7 +83,7 @@ pub(crate) fn roots() -> Vec<PathBuf> {
     }
     roots
 }
-fn allowed(path: &Path) -> bool {
+pub(super) fn allowed(path: &Path) -> bool {
     path.extension().is_some_and(|v| v == "app")
         && path.is_dir()
         && !path.is_symlink()

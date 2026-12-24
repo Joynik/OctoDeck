@@ -1,3 +1,6 @@
+mod app_version;
+#[cfg(test)]
+use app_version::newer_release;
 mod package;
 pub(crate) mod remote;
 pub(crate) use package::{Package, github_repository};
@@ -115,38 +118,23 @@ fn lookup(packages: &[Package], id: &str, cask: bool) -> Result<Package, String>
         .ok_or_else(|| "stale".into())
 }
 
-// Let Homebrew check the actual app bundle. Its installed receipt may predate a self-update.
-// Compare only numeric release components. Cask suffixes after a comma can be marketing names.
-fn newer_release(current: &str, latest: &str) -> bool {
-    fn numbers(version: &str) -> Option<Vec<u64>> {
-        let mut parts = version
-            .split(',')
-            .next()?
-            .split('.')
-            .map(|part| part.parse().ok())
-            .collect::<Option<Vec<u64>>>()?;
-        while parts.last() == Some(&0) {
-            parts.pop();
-        }
-        Some(parts)
-    }
-    matches!((numbers(current), numbers(latest)), (Some(a), Some(b)) if b > a)
-}
-
 fn check_auto_updates(
     rows: &mut [Package],
     warnings: &mut String,
     query: impl FnOnce(&[&str], &mut String) -> Result<String, String>,
 ) -> Result<(), String> {
-    let candidate = |p: &Package| {
-        p.auto_updates
-            && !p.outdated
-            && !p.current.is_empty()
-            && !p.latest.is_empty()
-            && p.latest != "latest"
-            && p.current != p.latest
-    };
-    if !rows.iter().any(candidate) {
+    let candidates: Vec<_> = rows
+        .iter_mut()
+        .filter_map(|p| {
+            (app_version::reconcile(p)
+                && !p.outdated
+                && !p.latest.is_empty()
+                && p.latest != "latest"
+                && p.current != p.latest)
+                .then_some(p)
+        })
+        .collect();
+    if candidates.is_empty() {
         return Ok(());
     }
     let result = query(
@@ -155,17 +143,14 @@ fn check_auto_updates(
     )?;
     let data: Value = serde_json::from_str(&result).map_err(|_| "format")?;
     let updates = data["casks"].as_array().ok_or("format")?;
-    for p in rows.iter_mut().filter(|p| candidate(p)) {
+    for p in candidates {
         let name = p.id.rsplit('/').next().unwrap_or_default();
         p.outdated = updates.iter().any(|item| {
             item["name"] == name
                 && item["current_version"] == p.latest
                 && item["installed_versions"][0] == p.current
         });
-        p.possible_update = !p.outdated
-            && !p.pinned
-            && !matches!(p.lifecycle, Some("disabled" | "unlisted"))
-            && newer_release(&p.current, &p.latest);
+        p.possible_update &= !p.outdated;
     }
     Ok(())
 }
@@ -202,6 +187,7 @@ fn apply(p: &Package, install: bool, reinstall: bool) -> Result<(), String> {
     let verb = p.action().ok_or("stale")?;
     let actual = inspect(p)?;
     if (verb == "install") != install
+        || actual.app_version != p.app_version
         || actual.current != p.current
         || actual.action() != Some(verb)
         || (!p.latest.is_empty() && actual.latest != p.latest)
@@ -367,6 +353,7 @@ fn manage_checked(
     }
     if actual.id != p.id
         || actual.cask != p.cask
+        || actual.app_version != p.app_version
         || actual.current != p.current
         || actual.pinned != p.pinned
         || (action == Action::Reinstall && actual.latest != p.latest)

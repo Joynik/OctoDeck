@@ -15,7 +15,7 @@ pub(crate) struct Metadata {
 }
 type Catalog = HashMap<String, Metadata>;
 
-fn download(file: &str) -> Option<Value> {
+pub(super) fn download_json(url: &str, timeout: &str) -> Option<Value> {
     let out = Command::new("/usr/bin/curl")
         .args([
             "-q",
@@ -25,11 +25,11 @@ fn download(file: &str) -> Option<Value> {
             "--max-redirs",
             "4",
             "--max-time",
-            "15",
+            timeout,
             "--max-filesize",
             "8388608",
         ])
-        .arg(format!("{RELEASE}/{file}"))
+        .arg(url)
         .output()
         .ok()?;
     if !out.status.success() {
@@ -61,7 +61,7 @@ fn asset(file: &str, field: &str, version: u8, bundled: &[u8], refresh: bool) ->
         .is_some_and(|age| age.as_secs() < 86400);
     if refresh
         && !fresh
-        && let Some(remote) = download(file).filter(compatible)
+        && let Some(remote) = download_json(&format!("{RELEASE}/{file}"), "15").filter(compatible)
         && date(&remote) >= date(&current)
     {
         if let Some(p) = path {

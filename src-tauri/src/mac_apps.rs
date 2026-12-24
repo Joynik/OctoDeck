@@ -77,15 +77,15 @@ fn arch(bytes: &[u8]) -> &'static str {
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct Info {
+pub(crate) struct Info {
     #[serde(rename = "CFBundleIdentifier")]
     bundle: String,
     #[serde(rename = "CFBundleExecutable")]
     exe: String,
     #[serde(rename = "CFBundleShortVersionString")]
-    version: String,
+    pub(crate) version: String,
     #[serde(rename = "CFBundleVersion")]
-    build: String,
+    pub(crate) build: String,
 }
 
 #[derive(Serialize)]
@@ -110,15 +110,21 @@ fn prefix(path: &Path, limit: u64) -> Option<Vec<u8>> {
         .ok()?;
     Some(bytes)
 }
+pub(crate) fn bundle_info(contents: &Path) -> Info {
+    if contents.is_symlink() {
+        return Info::default();
+    }
+    prefix(&contents.join("Info.plist"), 2_097_152)
+        .and_then(|b| plist::from_bytes(&b).ok())
+        .unwrap_or_default()
+}
 fn inspect(path: PathBuf) -> Option<App> {
     let name = path.file_stem()?.to_str()?.to_owned();
     let contents = path.join("Contents");
     if contents.is_symlink() {
         return None;
     }
-    let info: Info = prefix(&contents.join("Info.plist"), 2_097_152)
-        .and_then(|b| plist::from_bytes(&b).ok())
-        .unwrap_or_default();
+    let info = bundle_info(&contents);
     let bin = contents.join("MacOS");
     let architecture =
         if !bin.is_symlink() && Path::new(&info.exe).file_name() == Some(info.exe.as_ref()) {
