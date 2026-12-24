@@ -203,8 +203,8 @@ mock.module("@tauri-apps/api/core", () => ({
                 detected: { brew: "/opt/homebrew/bin/brew", appdir: "/Applications" },
             },
             github_status: calls.some(([action]) => action === "github_login")
-                ? "connected"
-                : "public",
+                ? { state: "connected", login: "octo-example" }
+                : { state: "public" },
             github_login: null,
             previous_settings: { githubCli: 0, historyLimit: 250 },
             configure_preferences: null,
@@ -1588,6 +1588,12 @@ appTest(
         expect(calls.some(([cmd]) => cmd === "github_login")).toBe(false);
         await click("Sign in to GitHub");
         expect(calls.filter(([cmd]) => cmd === "github_login")).toHaveLength(1);
+        await waitFor(() =>
+            document.querySelector(".settings section").textContent.includes("@octo-example"),
+        );
+        expect(document.querySelector(".settings section").textContent).not.toContain(
+            "gh auth login",
+        );
         window.dispatchEvent(new Event("focus"));
         await waitFor(() =>
             document.querySelector(".settings section").textContent.includes("Signed in"),

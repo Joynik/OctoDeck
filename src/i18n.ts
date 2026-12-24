@@ -123,9 +123,15 @@ export const labels = {
     ],
     ghLogin: ["Sign in to GitHub", "Войти в GitHub", "Увійти в GitHub"],
     ghFlow: [
-        "Follow the prompts in Terminal and your browser. Return here to check the session.",
-        "Следуйте подсказкам в Терминале и браузере. Вернитесь сюда для проверки входа.",
-        "Дотримуйтеся підказок у Терміналі та браузері. Поверніться сюди для перевірки входу.",
+        "Opens your browser and copies a one-time code.",
+        "Откроется браузер, код скопируется в буфер обмена.",
+        "Відкриється браузер, код скопіюється в буфер обміну.",
+    ],
+    ghPending: ["Waiting for GitHub", "Ждём подтверждения", "Очікуємо підтвердження"],
+    ghDevice: [
+        "Paste the code at github.com/login/device.",
+        "Вставьте код на github.com/login/device.",
+        "Вставте код на github.com/login/device.",
     ],
     ghConnected: ["Signed in", "Вход выполнен", "Вхід виконано"],
     ghMissing: ["CLI not found", "CLI не найден", "CLI не знайдено"],

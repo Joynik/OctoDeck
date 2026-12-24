@@ -47,118 +47,116 @@ export function GitHubStats({ name, lang }: { name: string; lang: number }) {
         </dl>
     );
 }
-const login = "gh auth login --hostname github.com --web";
+type Session =
+    | { state: "public" | "missing" }
+    | { state: "pending"; code: string }
+    | { state: "connected"; login: string };
 export function GitHubSettings({ lang, locked }: { lang: number; locked: boolean }) {
     const [mode, change] = usePreference("githubCli", 2);
-    const [status, set] = React.useState<"ghConnected" | "ghPublic" | "ghMissing" | "checking">();
+    const [session, set] = React.useState<Session>();
     const [error, fail] = React.useState("");
     useSettingsIssue("GitHub CLI", error);
     const [opening, open] = React.useState(false);
-    const requested = React.useRef(false);
-    const checking = React.useRef(false);
+    const sequence = React.useRef(0);
+    const pending = opening || session?.state === "pending";
     const check = React.useCallback(async () => {
-        if (checking.current) {
-            return;
-        }
-        checking.current = true;
-        set((previous) => previous ?? "checking");
-        fail("");
+        const id = ++sequence.current;
         try {
-            const value = await invoke<string>("github_status");
-            if (value === "connected" && requested.current) {
-                requested.current = false;
-                change(1);
+            const result = await invoke<Session>("github_status");
+            if (id === sequence.current) {
+                set(result);
             }
-            set(
-                value === "connected"
-                    ? "ghConnected"
-                    : value === "missing"
-                      ? "ghMissing"
-                      : "ghPublic",
-            );
         } catch (e) {
-            set(undefined);
-            fail(String(e));
-        } finally {
-            checking.current = false;
+            if (id === sequence.current) {
+                fail(String(e));
+                set({ state: "public" });
+            }
         }
-    }, [change]);
+    }, []);
     React.useEffect(() => {
         const refresh = () => void check();
         refresh();
         window.addEventListener("focus", refresh);
-        return () => window.removeEventListener("focus", refresh);
+        return () => {
+            window.removeEventListener("focus", refresh);
+        };
     }, [check]);
+    React.useEffect(() => {
+        if (!pending || (session?.state === "pending" && session.code && opening)) {
+            return undefined;
+        }
+        const timer = window.setTimeout(() => void check(), 1000);
+        return () => window.clearTimeout(timer);
+    }, [pending, check, session, opening]);
     const signIn = React.useCallback(async () => {
         open(true);
         fail("");
-        requested.current = true;
         try {
             await invoke("github_login");
+            change(1);
         } catch (e) {
-            requested.current = false;
             fail(String(e));
-        } finally {
-            open(false);
         }
-    }, []);
-
+        open(false);
+        await check();
+    }, [change, check]);
     const toggle = React.useCallback(
-        (value: boolean | string) => {
-            requested.current = false;
-            change(value === true ? 1 : 0);
-            if (value === true) {
-                void check();
-            }
-        },
-        [change, check],
+        (value: boolean | string) => change(value === true ? 1 : 0),
+        [change],
     );
+    const connected = session?.state === "connected";
+    const missing = session?.state === "missing";
+    const code = session?.state === "pending" ? session.code : "";
+    const status = !session
+        ? "checking"
+        : missing
+          ? "ghMissing"
+          : pending
+            ? "ghPending"
+            : connected
+              ? "ghConnected"
+              : "ghPublic";
     return (
         <>
             <h2>GitHub</h2>
             <div className="setting">
                 <span>
-                    GitHub CLI · {status && labels[status][lang]}
-                    {status === "ghMissing" ? (
+                    <strong>{connected ? "@" + session.login : "GitHub CLI"}</strong> ·{" "}
+                    {labels[status][lang]}
+                    {missing ? (
                         <small>https://cli.github.com</small>
                     ) : (
-                        status !== "ghConnected" && <small>{labels.ghFlow[lang]}</small>
+                        !connected && <small>{labels[pending ? "ghDevice" : "ghFlow"][lang]}</small>
                     )}
                 </span>
-                {status !== "ghConnected" && (
-                    <Button
-                        variant="outline"
-                        disabled={
-                            locked || opening || status === "checking" || status === "ghMissing"
-                        }
-                        onClick={signIn}
-                    >
+                {!connected && !missing && !pending && (
+                    <Button variant="outline" disabled={locked || !session} onClick={signIn}>
                         {labels.ghLogin[lang]}
                     </Button>
                 )}
                 <Button
                     variant="ghost"
                     title={labels.checkManagers[lang]}
-                    disabled={opening || status === "checking"}
+                    disabled={!session}
                     onClick={check}
                 >
                     {labels.checkManagers[lang]}
                 </Button>
             </div>
+            {code && (
+                <div className="setting">
+                    <code className="select-text text-lg tracking-widest">{code}</code>
+                    <CopyButton text={code} lang={lang} />
+                </div>
+            )}
             <label className="setting">
                 <span>
                     {labels.githubCli[lang]}
                     <small>{labels.ghHint[lang]}</small>
                 </span>
-                <Checkbox checked={!!mode} onCheckedChange={toggle} />
+                <Checkbox disabled={pending} checked={!!mode} onCheckedChange={toggle} />
             </label>
-            {status !== "ghConnected" && status !== "ghMissing" && (
-                <div className="setting">
-                    <code>{login}</code>
-                    <CopyButton text={login} lang={lang} />
-                </div>
-            )}
-            {!!mode && status === "ghConnected" && <Backup locked={locked} lang={lang} />}{" "}
+            {!!mode && connected && <Backup key={session.login} locked={locked} lang={lang} />}
         </>
     );
 }
