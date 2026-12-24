@@ -126,17 +126,25 @@ export default function PackageLibrary({
     const state = response?.request === request ? response.data : undefined;
     const [error, fail] = React.useState("");
     const [sets, update] = React.useState(() => saved("packageSets"));
-    const [active, select] = React.useState("");
+    const [active, select] = React.useState(presets.name);
     const [name, rename] = React.useState("");
     const [selected, pick] = React.useState<string[]>([]);
-    const [prepared, show] = React.useState<{ state: Capture; plans: Preview[] }>();
-    const plans = prepared && prepared.state === state ? prepared.plans : undefined;
+    const [prepared, show] = React.useState<{
+        state: Capture;
+        collection: PackageSet;
+        plans: Preview[];
+    }>();
+
     const [loading, wait] = React.useState(false);
     const [confirm, ask] = React.useState(false);
     const [path, report] = React.useState("");
     const input = React.useRef<HTMLInputElement>(null);
     const browse = React.useCallback(() => input.current?.click(), []);
-    const current = sets.find((s) => s.name === active) ?? presets;
+    const current = sets.find((s) => s.name === (active || presets.name)) ?? presets;
+    const plans =
+        prepared && prepared.state === state && prepared.collection === current
+            ? prepared.plans
+            : undefined;
     useIssue(t("snapshots"), error);
     React.useEffect(() => {
         if (request.busy) {
@@ -273,9 +281,9 @@ export default function PackageLibrary({
         }
         wait(true);
         const result = await preview(chosen, state);
-        show({ state, plans: result });
+        show({ state, collection: current, plans: result });
         wait(false);
-    }, [chosen, state]);
+    }, [chosen, state, current]);
     const cancel = React.useCallback(() => show(undefined), []);
     const run = React.useCallback(() => {
         if (plans?.length) {
@@ -290,7 +298,7 @@ export default function PackageLibrary({
                     <Button variant="ghost" size="icon" onClick={back} title={t("back")}>
                         <ArrowLeft />
                     </Button>
-                    <Button variant="outline" onClick={browse}>
+                    <Button variant="outline" onClick={browse} disabled={loading}>
                         <Upload />
                         {t("chooseFile")}
                     </Button>

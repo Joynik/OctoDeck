@@ -4,7 +4,7 @@ import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
 import { labels } from "@/i18n";
-import { useIssue } from "@/issues";
+import { useSettingsIssue } from "@/issues";
 
 import type { Group } from "./managers";
 import { Button } from "./ui/button";
@@ -16,7 +16,7 @@ export function DiskAccess({ lang, enabled }: { lang: number; enabled: Group[] }
     const [error, fail] = useState("");
     const [busy, wait] = useState(false);
     const t = (k: keyof typeof labels) => labels[k][lang];
-    useIssue(t("diskAccess"), error);
+    useSettingsIssue(t("diskAccess"), error);
     const load = useCallback(
         (recheck: boolean) =>
             invoke<Access[]>("disk_access", { recheck, enabled })

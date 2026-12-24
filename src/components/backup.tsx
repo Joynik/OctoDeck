@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import * as React from "react";
 
 import { labels, message } from "@/i18n";
-import { useIssue } from "@/issues";
+import { useSettingsIssue } from "@/issues";
 import { persisted, portable, saveSettings } from "@/preferences";
 
 import { Button } from "./ui/button";
@@ -24,7 +24,7 @@ export function Backup({ lang, locked }: { lang: number; locked: boolean }) {
     const [error, fail] = React.useState("");
     const [done, success] = React.useState(false);
     const t = (k: keyof typeof labels) => labels[k][lang];
-    useIssue("GitHub · " + t("backup"), message(error, lang));
+    useSettingsIssue("GitHub · " + t("backup"), message(error, lang));
     const edit = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         set(e.currentTarget.value);
         show(undefined);

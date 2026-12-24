@@ -10,12 +10,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { labels, message } from "@/i18n";
-import { publishIssue, useIssues } from "@/issues";
+import { isSettingsIssue, publishIssue, useIssues } from "@/issues";
 import { notifications, trustTarget } from "@/notifications";
 
 const icons = { warning: TriangleAlert, failure: CircleX, info: Info };
 
 type Props = {
+    issuesOnly?: boolean;
     setBusy: (value: "updating" | null) => void;
     refresh: (result: string) => string;
     warning: string;
@@ -142,6 +143,7 @@ function HideIssue({ source, lang }: { source: string; lang: number }) {
 const dismissed = new Set<string>();
 
 export function Notifications({
+    issuesOnly,
     warning,
     error,
     lang,
@@ -161,12 +163,17 @@ export function Notifications({
         [warning, error, lang, hidden],
     );
     const issues = useIssues();
-    const extra = Object.entries(issues).map(([source, text]) => ({
-        source,
-        severity: "failure" as const,
-        text: source + " · " + text,
-    }));
-    const all = [...extra, ...rows];
+    const extra = Object.entries(issues)
+        .filter(([source]) => !issuesOnly || isSettingsIssue(source))
+        .map(([source, text]) => ({
+            source,
+            severity: "failure" as const,
+            text: source + " · " + text,
+        }));
+    if (issuesOnly && !extra.length) {
+        return null;
+    }
+    const all = issuesOnly ? extra : [...extra, ...rows];
     const seen = new Map<string, number>();
     const tone = all.some((r) => r.severity === "failure")
         ? "danger"

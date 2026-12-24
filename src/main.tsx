@@ -816,6 +816,7 @@ function App({
             if (position < 0 || !id) {
                 return;
             }
+            clearTags(0);
             navigate(0, true);
             changeMode({ base: defaultMode, mode: 0 });
             setPage(Math.floor(position / pageSize));
@@ -836,7 +837,7 @@ function App({
                 document.querySelector("aside")?.scrollTo?.(0, 0);
             });
         },
-        [select, setPage, installed, navigate, defaultMode],
+        [select, setPage, installed, navigate, defaultMode, clearTags],
     );
     const goUpdates = useCallback(() => navigate(1), [navigate]);
     const title = pages[tab];
@@ -1106,20 +1107,19 @@ function App({
                         </Button>
                     )}
                     <div className="grow" />
-                    {!settings && (
-                        <React.Suspense fallback={notificationSpace}>
-                            <Notifications
-                                lang={lang}
-                                warning={warning}
-                                error={error}
-                                busy={!!busy}
-                                updates={globalPage ? undefined : updates.length}
-                                goUpdates={goUpdates}
-                                setBusy={setBusy}
-                                refresh={applyTrust}
-                            />
-                        </React.Suspense>
-                    )}
+                    <React.Suspense fallback={settings ? null : notificationSpace}>
+                        <Notifications
+                            issuesOnly={settings}
+                            lang={lang}
+                            warning={warning}
+                            error={error}
+                            busy={!!busy}
+                            updates={settings || globalPage ? undefined : updates.length}
+                            goUpdates={goUpdates}
+                            setBusy={setBusy}
+                            refresh={applyTrust}
+                        />
+                    </React.Suspense>
                     <QueueBar queue={queue} lang={lang} hidden={settings} />
                     {!settings && !dashboard && !operational && (
                         <Button

@@ -433,6 +433,13 @@ test("history and queue share the main toolbar only", async () => {
     );
     expect(document.querySelectorAll(".settings-nav button")).toHaveLength(1);
     expect(document.querySelectorAll("header button:not([hidden])")).toHaveLength(1);
+    const { publishIssue } = await import("../src/issues");
+    publishIssue("Settings", "Failed to read paths", true);
+    try {
+        await waitFor(() => button("Notifications"));
+    } finally {
+        publishIssue("Settings", "");
+    }
     await click("Back");
     expect(document.querySelector(".manager-rail").hidden).toBe(false);
 });
@@ -1158,5 +1165,36 @@ test("library cannot save the previous inventory while a fresh snapshot is pendi
         delayedMas = undefined;
         root.unmount();
         box.remove();
+    }
+});
+
+test("reopening the library keeps the saved version of the built-in collection", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { createElement } = await import("react");
+    const { default: Library } = await import("../src/components/package-library");
+    const { saved, save } = await import("../src/preferences");
+    const { makeSet } = await import("../src/package-set");
+    const previous = saved("packageSets");
+    const box = document.createElement("div");
+    const root = createRoot(box);
+    try {
+        save("packageSets", [
+            makeSet("Graphics & Design", "collection", [
+                {
+                    manager: "brew",
+                    source: "homebrew/cask",
+                    cask: true,
+                    id: "custom-editor",
+                    version: "",
+                },
+            ]),
+        ]);
+        root.render(createElement(Library, { lang: 0, ids: ["brew"], installed: [], busy: false }));
+        await waitFor(() => box.querySelector(".library-grid .setting"));
+        expect(box.textContent).toContain("custom-editor");
+        expect(box.textContent).not.toContain("inkscape");
+    } finally {
+        root.unmount();
+        save("packageSets", previous);
     }
 });

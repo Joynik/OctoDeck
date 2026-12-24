@@ -3,7 +3,7 @@ import { FolderOpen, Undo2 } from "lucide-react";
 import * as React from "react";
 
 import { labels } from "@/i18n";
-import { useIssue } from "@/issues";
+import { useSettingsIssue } from "@/issues";
 
 import { Button } from "./ui/button";
 
@@ -40,7 +40,7 @@ export function LocalPaths({
     const [paths, set] = React.useState<Paths>();
     const [pending, wait] = React.useState(false);
     const [error, fail] = React.useState("");
-    useIssue(labels.localPaths[lang], error);
+    useSettingsIssue(labels.localPaths[lang], error);
     React.useEffect(() => {
         let active = true;
         void invoke<Paths>("local_paths", { key: null, reset: false })

@@ -11,7 +11,7 @@ import {
     membersFor,
     orderedGroups,
 } from "@/components/managers";
-import { useIssue } from "@/issues";
+import { useSettingsIssue } from "@/issues";
 import { save, saved } from "@/preferences";
 
 import { labels } from "./i18n";
@@ -92,7 +92,7 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
         }
         return undefined;
     }, [settings, scan, deferredScan]);
-    useIssue(
+    useSettingsIssue(
         "ToolAtlas · " + labels.managerSections[lang],
         failedScan ? labels.scanFailed[lang] : "",
     );

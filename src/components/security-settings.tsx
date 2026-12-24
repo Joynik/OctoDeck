@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import * as React from "react";
 
 import { labels, message } from "@/i18n";
-import { useIssue } from "@/issues";
+import { useSettingsIssue } from "@/issues";
 import type { Guard } from "@/queue";
 
 import { Checkbox } from "./ui/checkbox";
@@ -13,7 +13,7 @@ export function SecuritySettings({ lang }: { lang: number }) {
     const [data, set] = React.useState<Rules>();
     const [error, fail] = React.useState("");
     const [busy, wait] = React.useState(false);
-    useIssue(labels.security[lang], message(error, lang));
+    useSettingsIssue(labels.security[lang], message(error, lang));
     React.useEffect(() => {
         let active = true;
         void invoke<Rules>("security_rules", { next: null, unlock: false })

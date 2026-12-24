@@ -3,7 +3,7 @@ import * as React from "react";
 
 import { usePreference } from "@/appearance";
 import { labels } from "@/i18n";
-import { useIssue } from "@/issues";
+import { useSettingsIssue } from "@/issues";
 
 import { cached } from "../cached-request";
 import { Backup } from "./backup";
@@ -52,7 +52,7 @@ export function GitHubSettings({ lang, locked }: { lang: number; locked: boolean
     const [mode, change] = usePreference("githubCli", 2);
     const [status, set] = React.useState<"ghConnected" | "ghPublic" | "ghMissing" | "checking">();
     const [error, fail] = React.useState("");
-    useIssue("GitHub CLI", error);
+    useSettingsIssue("GitHub CLI", error);
     const check = React.useCallback(async () => {
         set("checking");
         fail("");
