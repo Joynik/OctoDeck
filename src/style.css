@@ -2029,7 +2029,7 @@ main nav [data-slot="button"] {
 }
 .disk-row {
     display: grid;
-    grid-template-columns: 12px 1fr auto auto;
+    grid-template-columns: 12px minmax(0, 1fr) 48px auto auto;
     gap: 8px;
     align-items: center;
     min-height: 29px;
@@ -2037,6 +2037,11 @@ main nav [data-slot="button"] {
 .disk-row svg {
     width: 10px;
     height: 10px;
+}
+.disk-row .trend {
+    width: 48px;
+    height: 16px;
+    color: var(--blue);
 }
 .disk-row small:empty {
     display: none;

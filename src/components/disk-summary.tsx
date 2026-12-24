@@ -6,11 +6,12 @@ import { InventoryCache } from "@/inventory-cache";
 import { publishIssue } from "@/issues";
 
 import { type Manager, managers } from "./managers";
+import { Trend } from "./ui/trend";
 import { portionColor, UsageRing } from "./ui/usage-ring";
 
 const brew = ["formula", "cask", "brewCache", "brewLogs"] as const;
 type Source = Manager | (typeof brew)[number];
-type Usage = { available: boolean; points: [number, number][] };
+type Usage = { older?: number; available: boolean; points: [number, number][] };
 const reads = new InventoryCache<Usage>();
 function size(bytes: number) {
     const unit = Math.max(0, Math.min(4, Math.floor(Math.log2(bytes || 1) / 10)));
@@ -89,6 +90,7 @@ export function DiskSummary({
         return {
             k,
             label: name,
+            points,
             amount: latest?.[1] ?? 0,
             latest,
             delta: latest ? latest[1] - points[0][1] : 0,
@@ -126,6 +128,7 @@ export function DiskSummary({
                                     />
                                 </svg>
                                 <span>{label}</span>
+                                <Trend points={row.points} />
                                 <strong>{latest ? size(row.amount) : "—"}</strong>
                                 <small>
                                     {usage[k]?.available === false && latest
@@ -139,6 +142,11 @@ export function DiskSummary({
                     })}
                 </div>
             </div>
+            {!!usage.formula?.older && keys.includes("formula") && (
+                <p>
+                    {labels.olderVersions[lang]} · {size(usage.formula.older)}
+                </p>
+            )}
             <small>{labels.diskScope[lang]}</small>
         </div>
     );

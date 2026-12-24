@@ -382,10 +382,15 @@ export const labels = {
     brewCache: ["Homebrew cache", "Кэш Homebrew", "Кеш Homebrew"],
     brewLogs: ["Homebrew logs", "Журналы Homebrew", "Журнали Homebrew"],
     measured: ["Measured", "Измерено", "Виміряно"],
+    olderVersions: [
+        "Other installed formula versions (estimate, included above)",
+        "Другие версии формул (оценка, включены в итог)",
+        "Інші версії формул (оцінка, враховані в підсумку)",
+    ],
     diskScope: [
-        "Standard folders only. Caskroom excludes moved apps. Change since first measurement.",
-        "Стандартные папки. Caskroom не включает перенесённые приложения. Изменение с первого замера.",
-        "Стандартні теки. Caskroom не включає переміщені програми. Зміна від першого вимірювання.",
+        "Estimates for known folders and Cask apps. Change since first measurement. Check cleanup before removing anything.",
+        "Оценка по известным папкам и приложениям Cask. Изменение с первого замера. Уточните объём удаления в разделе очистки.",
+        "Оцінка за відомими папками та програмами Cask. Зміна від першого вимірювання. Уточніть обсяг видалення в розділі очищення.",
     ],
     diskUsage: ["Size on disk", "Размер на диске", "Розмір на диску"],
     bundleVersion: ["App version", "Версия приложения", "Версія програми"],

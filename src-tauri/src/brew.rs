@@ -23,6 +23,21 @@ pub(crate) const BREW: &str = "/opt/homebrew/bin/brew";
 #[derive(Default, Clone)]
 pub(crate) struct Store(Arc<Mutex<Vec<Package>>>);
 
+impl Store {
+    pub(crate) fn installed_locations(&self, cask: bool) -> Option<Vec<std::path::PathBuf>> {
+        let items = self.0.try_lock().ok()?;
+        if items.is_empty() {
+            return None;
+        }
+        Some(
+            items
+                .iter()
+                .filter(|p| p.cask == cask && !p.current.is_empty())
+                .filter_map(|p| p.location.as_deref().map(Into::into))
+                .collect(),
+        )
+    }
+}
 fn run(args: &[&str], warnings: &mut String) -> Result<String, String> {
     let brew = crate::local_paths::brew();
     if !brew.is_file() {

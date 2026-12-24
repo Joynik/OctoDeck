@@ -35,30 +35,63 @@ fn location(key: &str) -> Option<PathBuf> {
 }
 
 // Count allocated file blocks once per inode. Never descend through a link or a mount point.
+#[cfg(test)]
 fn measure(root: &Path) -> Option<u64> {
-    let info = root.symlink_metadata().ok()?;
-    if !info.is_dir() {
-        return None;
-    }
-    let mut pending = vec![root.to_owned()];
+    measure_roots(&[root.to_owned()], &HashSet::new()).map(|v| v.0)
+}
+
+fn measure_roots(roots: &[PathBuf], old: &HashSet<PathBuf>) -> Option<(u64, u64)> {
     let mut links = HashSet::new();
+    let mut directories = HashSet::new();
     let mut size = 0u64;
-    while let Some(dir) = pending.pop() {
-        for entry in fs::read_dir(dir).ok()? {
-            let entry = entry.ok()?;
-            let metadata = entry.metadata().ok()?;
-            if metadata.dev() != info.dev() {
+    let mut older = 0u64;
+    for root in roots {
+        let info = root.symlink_metadata().ok()?;
+        if !info.is_dir() {
+            return None;
+        }
+        let mut pending = vec![(root.clone(), false)];
+        while let Some((dir, previous)) = pending.pop() {
+            if !directories.insert(dir.clone()) {
                 continue;
             }
-            if metadata.is_dir() {
-                pending.push(entry.path());
-            } else if metadata.is_file() && (metadata.nlink() == 1 || links.insert(metadata.ino()))
-            {
-                size = size.saturating_add(metadata.blocks().saturating_mul(512));
+            for entry in fs::read_dir(&dir).ok()? {
+                let entry = entry.ok()?;
+                let metadata = entry.metadata().ok()?;
+                if metadata.dev() != info.dev() {
+                    continue;
+                }
+                if metadata.is_dir() {
+                    let path = entry.path();
+                    let prior = previous || (!old.is_empty() && old.contains(&path));
+                    pending.push((path, prior));
+                } else if metadata.is_file()
+                    && (metadata.nlink() == 1 || links.insert((metadata.dev(), metadata.ino())))
+                {
+                    let bytes = metadata.blocks().saturating_mul(512);
+                    size = size.saturating_add(bytes);
+                    if previous {
+                        older = older.saturating_add(bytes);
+                    }
+                }
             }
         }
     }
-    Some(size)
+    Some((size, older))
+}
+
+fn previous_versions(cellar: &Path, current: &[PathBuf]) -> HashSet<PathBuf> {
+    let active: HashSet<_> = current.iter().collect();
+    current
+        .iter()
+        .filter_map(|dir| dir.parent())
+        .filter(|rack| rack.parent() == Some(cellar))
+        .filter_map(|rack| rack.read_dir().ok())
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| !active.contains(p) && p.join("INSTALL_RECEIPT.json").is_file())
+        .collect()
 }
 fn record(points: &mut Vec<(u64, u64)>, now: u64, bytes: u64) {
     points
@@ -69,9 +102,16 @@ fn record(points: &mut Vec<(u64, u64)>, now: u64, bytes: u64) {
 pub(crate) struct Usage {
     points: Vec<(u64, u64)>,
     available: bool,
+    #[serde(default)]
+    older: Option<u64>,
 }
 #[tauri::command]
-pub(crate) async fn disk_usage(key: String, refresh: bool) -> Result<Usage, String> {
+pub(crate) async fn disk_usage(
+    store: tauri::State<'_, crate::brew::Store>,
+    key: String,
+    refresh: bool,
+) -> Result<Usage, String> {
+    let inventory = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let path = location(&key).ok_or("invalid")?;
         let cache = storage::root()
@@ -91,9 +131,30 @@ pub(crate) async fn disk_usage(key: String, refresh: bool) -> Result<Usage, Stri
                 .last()
                 .is_some_and(|(time, _)| *time <= now && now - time < 3600)
         {
-            let size = measure(&path);
+            let mut roots = vec![path.clone()];
+            let mut old = HashSet::new();
+            if key == "cask" {
+                let Some(paths) = inventory.installed_locations(true) else {
+                    return Ok(usage);
+                };
+                let allowed = crate::brew::catalog::roots();
+                roots.extend(paths.into_iter().filter(|p| {
+                    p.extension().is_some_and(|ext| ext == "app")
+                        && p.parent()
+                            .is_some_and(|base| allowed.iter().any(|r| r == base))
+                        && p.is_dir()
+                        && !p.is_symlink()
+                }));
+            } else if key == "formula" {
+                let Some(paths) = inventory.installed_locations(false) else {
+                    return Ok(usage);
+                };
+                old = previous_versions(&path, &paths);
+            }
+            let size = measure_roots(&roots, &old);
             usage.available = size.is_some();
-            if let Some(bytes) = size {
+            if let Some((bytes, older)) = size {
+                usage.older = (key == "formula").then_some(older);
                 record(&mut usage.points, now, bytes);
                 storage::write(&cache, &usage).map_err(|e| e.to_string())?;
             }
@@ -107,6 +168,22 @@ pub(crate) async fn disk_usage(key: String, refresh: bool) -> Result<Usage, Stri
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+    #[test]
+    fn counts_superseded_receipts_only_within_the_same_rack() {
+        let root = std::env::temp_dir().join(format!("atlas-old-{}", std::process::id()));
+        let current = root.join("demo/2");
+        let old = root.join("demo/1");
+        for path in [&old, &current] {
+            fs::create_dir_all(path).unwrap();
+            fs::write(path.join("INSTALL_RECEIPT.json"), [1; 8192]).unwrap();
+        }
+        let previous = previous_versions(&root, &[current]);
+        assert_eq!(previous, HashSet::from([old]));
+        let (total, older) = measure_roots(&[root.clone(), root.clone()], &previous).unwrap();
+        assert!(older > 0);
+        assert_eq!(total, older * 2);
+        fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn inventory_deduplicates_links_and_skips_external_targets() {
         let root = std::env::temp_dir().join(format!("atlas-measure-{}", std::process::id()));
