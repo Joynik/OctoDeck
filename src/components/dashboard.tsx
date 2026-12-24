@@ -28,6 +28,9 @@ type Props = {
     enabled: Group[];
     status: ManagerStatus;
     installed: Package[];
+    lastCheck: number;
+    hidden: string[];
+    openBrew: (destination: "clean" | "diagnostics" | "problems" | "pinned") => void;
     updateCount: number;
     original: boolean;
     choose: (m: Manager, v: View) => void;
@@ -98,6 +101,9 @@ export default function Dashboard({
     status,
     installed,
     updateCount,
+    lastCheck,
+    hidden,
+    openBrew,
     choose,
     report,
     busy,
@@ -137,16 +143,27 @@ export default function Dashboard({
             ),
         [choose],
     );
+    const handleTool = React.useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) =>
+            openBrew(e.currentTarget.value as Parameters<Props["openBrew"]>[0]),
+        [openBrew],
+    );
+    const hasBrew = ids.includes("brew");
+    const issues = React.useMemo(() => installed.filter((p) => p.lifecycle).length, [installed]);
     const rows = ids.map((id) => ({
         id,
         stats:
             id === "brew"
-                ? {
-                      installed: installed.length,
-                      pinned: installed.filter((p) => p.pinned).length,
-                      updates: updateCount,
-                  }
-                : data[id],
+                ? lastCheck
+                    ? {
+                          installed: installed.length,
+                          pinned: installed.filter((p) => p.pinned).length,
+                          updates: updateCount,
+                      }
+                    : undefined
+                : failed.includes(id)
+                  ? undefined
+                  : data[id],
     }));
 
     const sum = (key: keyof Summary, subset = rows) =>
@@ -156,7 +173,22 @@ export default function Dashboard({
     return (
         <section className="dashboard">
             <div className="dashboard-inner">
-                <PageHeader title={t("dashboard")} />
+                <PageHeader title={t("dashboard")}>
+                    {hasBrew &&
+                        (["diagnostics", "clean"] as const)
+                            .filter((k) => !hidden.includes(k))
+                            .map((k) => (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    key={k}
+                                    value={k}
+                                    onClick={handleTool}
+                                >
+                                    {t(k)}
+                                </Button>
+                            ))}
+                </PageHeader>
                 <div className="summary-totals">
                     {(["installed", "updates", "pinned"] as const).map((k) => (
                         <div key={k}>
@@ -164,6 +196,17 @@ export default function Dashboard({
                             <strong>{sum(k)}</strong>
                         </div>
                     ))}
+                    {hasBrew && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            value="problems"
+                            title={"Homebrew · " + t("problems")}
+                            onClick={handleTool}
+                        >
+                            {t("problems")} · Homebrew <strong>{lastCheck ? issues : "—"}</strong>
+                        </Button>
+                    )}
                 </div>
                 <div className="ecosystem-grid">
                     {ecosystems(enabled).map((group) => {
@@ -186,7 +229,11 @@ export default function Dashboard({
                             <div className="ecosystem-stats" key={group}>
                                 <Button
                                     variant="ghost"
-                                    title={detail}
+                                    title={
+                                        group === "brew" && lastCheck
+                                            ? detail + " · " + new Date(lastCheck).toLocaleString()
+                                            : detail
+                                    }
                                     value={members[0]}
                                     onClick={visit}
                                 >

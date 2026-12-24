@@ -563,6 +563,20 @@ function App({
         },
         [select, setPage],
     );
+    const openBrew = useCallback(
+        (destination: "adopt" | "diagnostics" | "clean" | "problems" | "pinned") => {
+            chooseManager("brew");
+            if (destination === "pinned" || destination === "problems") {
+                navigate(0, true);
+                changeMode({ base: defaultMode, mode: 0 });
+                setStatus(destination === "pinned" ? 2 : 3);
+            } else {
+                navigate(pages.indexOf(destination));
+            }
+        },
+        [chooseManager, navigate, defaultMode, setStatus],
+    );
+    const adoptApps = useCallback(() => openBrew("adopt"), [openBrew]);
     const switchTab = useCallback(
         function (e: React.MouseEvent<HTMLButtonElement>) {
             navigate(Number(e.currentTarget.value));
@@ -740,7 +754,7 @@ function App({
     const changeSection = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
             const sectionName = e.currentTarget.value;
-            if (sectionName === title) {
+            if (sectionName === title || (sectionName === "macApps" && title === "adopt")) {
                 restore(0);
             }
             if (sectionName === view) {
@@ -1087,6 +1101,9 @@ function App({
                 {dashboard && !settings && (
                     <React.Suspense fallback={t("loading")}>
                         <Dashboard
+                            openBrew={openBrew}
+                            hidden={hidden}
+                            lastCheck={lastCheck}
                             lang={lang}
                             enabled={enabled}
                             status={availability}
@@ -1134,6 +1151,9 @@ function App({
                     <React.Suspense fallback={t("loading")}>
                         {macApps ? (
                             <MacApps
+                                adopt={
+                                    brewEnabled && !hidden.includes("adopt") ? adoptApps : undefined
+                                }
                                 lang={lang}
                                 installed={installed}
                                 side={side}

@@ -73,7 +73,7 @@ export function BrewSidebar({
         [
             ["brewCatalog", [11, 12, 13, 2]],
             ["library", [0, 1, 10, 14]],
-            ["manageGroup", [3, 4, 16, 5]],
+            ["manageGroup", [3, 4, 16]],
             ["toolGroup", [6, 7, 8, 15]],
         ] as const
     ).map(([name, indices]) => {
@@ -89,8 +89,12 @@ export function BrewSidebar({
                                 title={t(pages[i])}
                                 aria-label={t(pages[i])}
                                 key={i}
-                                variant={tab === i ? "secondary" : "ghost"}
-                                aria-current={tab === i ? "page" : undefined}
+                                variant={
+                                    tab === i || (tab === 5 && i === 16) ? "secondary" : "ghost"
+                                }
+                                aria-current={
+                                    tab === i || (tab === 5 && i === 16) ? "page" : undefined
+                                }
                                 value={i}
                                 onClick={switchTab}
                             >

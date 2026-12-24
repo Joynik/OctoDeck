@@ -26,10 +26,11 @@ type App = {
 export default function MacApps({
     lang,
     installed,
+    adopt,
     side,
     drag,
     reveal,
-}: SideProps & { lang: number; installed: Package[] }) {
+}: SideProps & { lang: number; installed: Package[]; adopt?: () => void }) {
     const [apps, set] = React.useState<App[]>([]);
     const [query, search] = React.useState("");
     const [filter, choose] = React.useState(0);
@@ -127,6 +128,11 @@ export default function MacApps({
         <>
             <section className="global-packages">
                 <PageHeader title={t("macApps")} count={rows.length}>
+                    {adopt && (
+                        <Button variant="outline" onClick={adopt}>
+                            {t("adopt")}
+                        </Button>
+                    )}
                     <Button
                         variant="ghost"
                         size="icon"

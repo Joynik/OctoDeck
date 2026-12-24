@@ -338,6 +338,7 @@ test("settings, exclusions, batch failure, tools and explicit cleanup confirmati
     expect(calls.filter(([, a]) => a.tool === "taps")).toHaveLength(reads);
     await click("Services");
     await waitFor(() => button("Restart"));
+    await click("Mac apps");
     await click("Adopt apps");
     await waitFor(() => document.querySelector(".operations").textContent.includes("Beta.app"));
     await click("Beta");
