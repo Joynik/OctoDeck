@@ -350,6 +350,11 @@ export const labels = {
         "Підписи до піктограм менеджерів",
     ],
     showLabels: ["Show", "Показывать", "Показувати"],
+    pythonDefault: [
+        "Default after restart. Switching in pip is temporary.",
+        "По умолчанию после перезапуска. В pip можно временно выбрать другую версию.",
+        "Типова версія після перезапуску. У pip можна тимчасово вибрати іншу.",
+    ],
     pythonInterpreter: ["Python interpreter", "Интерпретатор Python", "Інтерпретатор Python"],
     pipGlobal: [
         "Global packages of this Python installation.",

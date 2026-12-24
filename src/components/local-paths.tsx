@@ -8,6 +8,7 @@ import { useSettingsIssue } from "@/issues";
 import { Button } from "./ui/button";
 
 type Paths = {
+    home?: string;
     interpreters: string[];
     manual: Record<string, string>;
     detected: Record<string, string>;
@@ -21,7 +22,6 @@ const names = [
     "rustup",
     "go",
     "dart",
-
     "pipx",
     "uv",
     "uvx",
@@ -36,12 +36,10 @@ const names = [
 export function LocalPaths({
     lang,
     refresh,
-    python,
     busy,
 }: {
     lang: number;
-    python?: string;
-    refresh: (key: string, interpreter?: string) => void;
+    refresh: (key: string) => void;
     busy: boolean;
 }) {
     const [paths, set] = React.useState<Paths>();
@@ -60,32 +58,36 @@ export function LocalPaths({
     const change = React.useCallback(
         async (e: React.MouseEvent<HTMLButtonElement>) => {
             const { value, dataset } = e.currentTarget;
+            const key = dataset.interpreter ? "python3" : value;
             wait(true);
             try {
                 const next = await invoke<Paths>("local_paths", {
-                    key: value,
-
+                    key,
+                    interpreter: dataset.interpreter,
                     reset: !!dataset.reset,
                 });
                 set(next);
                 fail("");
-                if (next.manual[value] !== paths?.manual[value]) {
-                    refresh(value);
+                if (dataset.interpreter || next.manual[key] !== paths?.manual[key]) {
+                    refresh(key);
                 }
             } catch {
-                fail(labels.invalidLocation[lang] + " · " + value);
+                fail(labels.invalidLocation[lang] + " · " + key);
             } finally {
                 wait(false);
             }
         },
         [refresh, lang, paths],
     );
-    const choosePython = React.useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => refresh("python3", e.currentTarget.value),
-        [refresh],
-    );
     const interpreters = paths?.interpreters ?? [];
-    const active = python ?? interpreters[0];
+    const active = interpreters[0];
+    const home = paths?.home;
+    const display = (path?: string) =>
+        home && path?.startsWith(home + "/")
+            ? "~" + path.slice(home.length)
+            : path === home && home
+              ? "~"
+              : path;
     return (
         <>
             <h2>{labels.localPaths[lang]}</h2>
@@ -98,12 +100,14 @@ export function LocalPaths({
                           ? labels.appFolder[lang]
                           : key;
                     const manual = paths?.manual[key];
-                    const location = manual ?? paths?.detected[key];
+                    const location = display(manual ?? paths?.detected[key]);
                     return (
                         <div className="setting gap-2" key={key} data-python={isPython}>
                             <span className="min-w-0 grow break-all">
                                 {name}
-                                {isPython && interpreters.length > 0 && !manual ? null : (
+                                {isPython && interpreters.length > 0 ? (
+                                    <small>{labels.pythonDefault[lang]}</small>
+                                ) : (
                                     <small className="select-text" title={location}>
                                         {location ?? (paths ? labels.notDetected[lang] : "…")}
                                     </small>
@@ -139,10 +143,11 @@ export function LocalPaths({
                                             variant="outline"
                                             key={path}
                                             value={path}
-                                            title={path}
+                                            title={display(path)}
+                                            data-interpreter={path}
                                             disabled={busy || pending}
                                             aria-pressed={active === path}
-                                            onClick={choosePython}
+                                            onClick={change}
                                         >
                                             <Check
                                                 className={
@@ -155,7 +160,7 @@ export function LocalPaths({
                                                     .pop()
                                                     ?.replace(/^python3\./, "Python 3.")}
                                             </span>
-                                            <small>{path}</small>
+                                            <small>{display(path)}</small>
                                         </Button>
                                     ))}
                                 </div>

@@ -400,7 +400,6 @@ export default function Settings({
                 )}
                 {page === "localPaths" && (
                     <LocalPaths
-                        python={managers.python}
                         lang={lang}
                         refresh={pathChanged}
                         busy={managers.busy || managers.reserved.size > 0}

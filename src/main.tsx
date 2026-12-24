@@ -337,13 +337,10 @@ function App({
         clearPicked,
     });
     const pathChanged = useCallback(
-        (pathKey: string, interpreter?: string) => {
+        (pathKey: string) => {
             if (pathKey === "python3") {
                 forgetInventory("pip");
-                setPython(interpreter);
-                if (interpreter) {
-                    return;
-                }
+                setPython(undefined);
             }
             if (pathKey === "brew" || pathKey === "appdir") {
                 changeRoot();

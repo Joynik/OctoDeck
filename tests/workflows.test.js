@@ -59,6 +59,7 @@ const allManagers = [
 ];
 let installedManagers = [...allManagers];
 let invalidPaths = [];
+let defaultPython;
 let tagged = false;
 let corruptSettings = false;
 let ollamaRunning = false;
@@ -94,6 +95,9 @@ const extra = {
 mock.module("@tauri-apps/api/core", () => ({
     invoke: (cmd, args = {}) => {
         calls.push([cmd, args]);
+        if (cmd === "local_paths" && args.key === "python3") {
+            defaultPython = args.reset ? undefined : args.interpreter;
+        }
         if (cmd === "global_action" && args.manager === "skills") {
             return Promise.resolve(
                 args.confirmed ? "↑ test-package has an update" : "skills check",
@@ -208,9 +212,29 @@ mock.module("@tauri-apps/api/core", () => ({
             })),
             preferences: corruptSettings ? { githubCli: 1, annotations: null } : args.initial,
             local_paths: {
-                interpreters: ["/example/python3.15", "/example/python3.14", "/example/python3.13"],
-                manual: args.key === "brew" && !args.reset ? { brew: "/usr/local/bin/brew" } : {},
-                detected: { brew: "/opt/homebrew/bin/brew", appdir: "/Applications" },
+                home: "/Users/demo",
+                interpreters: [
+                    ...new Set(
+                        [
+                            defaultPython,
+                            "/example/python3.15",
+                            "/example/python3.14",
+                            "/example/python3.13",
+                        ].filter(Boolean),
+                    ),
+                ],
+                manual:
+                    args.key === "brew" && !args.reset
+                        ? { brew: "/usr/local/bin/brew" }
+                        : defaultPython
+                          ? { python3: defaultPython }
+                          : {},
+                detected: {
+                    brew: "/opt/homebrew/bin/brew",
+                    appdir: "/Applications",
+                    cargo: "/Users/demo/.cargo/bin/cargo",
+                    go: "/Users/demo2/go",
+                },
             },
             github_status: calls.some(([action]) => action === "github_login")
                 ? { state: "connected", login: "octo-example" }
@@ -228,7 +252,7 @@ mock.module("@tauri-apps/api/core", () => ({
                                   "/example/python3.14",
                                   "/example/python3.13",
                               ],
-                              selected: args.python ?? "/example/python3.15",
+                              selected: args.python ?? defaultPython ?? "/example/python3.15",
                               writable: false,
                           }
                         : undefined,
@@ -319,6 +343,7 @@ function appTest(name, scenario, options = {}) {
             const { mount } = await import("../src/main.tsx");
             const { readInventory, forgetInventory } = await import("../src/global-inventory");
             calls.length = 0;
+            defaultPython = undefined;
             localStorage.clear();
             installedManagers = allManagers.filter((m) => !options.missing?.includes(m));
             invalidPaths = options.invalidPaths ?? [];
@@ -1636,19 +1661,21 @@ appTest(
         await click("Settings");
         await click("Local paths");
         await waitFor(() => document.querySelectorAll(".python-paths button").length === 3);
-        const choice = document.querySelector('.python-paths [value="/example/python3.13"]');
-        choice.click();
-        await waitFor(() => choice.getAttribute("aria-pressed") === "true");
+        const content = document.querySelector(".settings section").textContent;
+        expect(content).toContain("~/.cargo/bin/cargo");
+        expect(content).toContain("/Users/demo2/go");
+        document.querySelector('.python-paths [value="/example/python3.13"]').click();
+        await waitFor(() => defaultPython === "/example/python3.13");
         await click("Back");
-        await click("Python");
+        await click("Settings");
+        await click("Local paths");
         await waitFor(() =>
-            calls.some(
-                ([cmd, a]) =>
-                    cmd === "inventory_global" &&
-                    a.manager === "pip" &&
-                    a.python === "/example/python3.13",
+            document.querySelector(
+                '.python-paths [value="/example/python3.13"][aria-pressed="true"]',
             ),
         );
+        await click("Back");
+        await click("Python");
         await waitFor(
             () =>
                 document.querySelector('button[aria-label="Python interpreter"]')?.title ===

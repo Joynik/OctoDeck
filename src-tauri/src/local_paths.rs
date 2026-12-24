@@ -147,6 +147,15 @@ pub(crate) struct Locations {
     manual: Paths,
     detected: Paths,
     interpreters: Vec<String>,
+    home: Option<PathBuf>,
+}
+
+fn select_python(requested: &str, available: Vec<String>) -> Result<PathBuf, String> {
+    available
+        .into_iter()
+        .find(|path| path == requested)
+        .map(PathBuf::from)
+        .ok_or_else(|| "stale".into())
 }
 
 #[tauri::command]
@@ -154,10 +163,22 @@ pub(crate) async fn local_paths(
     store: tauri::State<'_, crate::brew::Store>,
     key: Option<String>,
     reset: bool,
+    interpreter: Option<String>,
 ) -> Result<Locations, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let change = match key {
+            Some(k) if k == "python3" && !reset && interpreter.is_some() => {
+                let path = select_python(
+                    interpreter.as_deref().ok_or("invalid")?,
+                    crate::global::interpreters(),
+                )?;
+                if !valid(&k, &path) {
+                    return Err("invalid".into());
+                }
+                Some((k, Some(path)))
+            }
+            _ if interpreter.is_some() => return Err("invalid".into()),
             Some(k) if KEYS.contains(&k.as_str()) => {
                 if reset {
                     Some((k, None))
@@ -195,6 +216,7 @@ pub(crate) async fn local_paths(
             manual,
             detected,
             interpreters: crate::global::interpreters(),
+            home: crate::storage::home().ok(),
         })
     })
     .await
@@ -203,6 +225,18 @@ pub(crate) async fn local_paths(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn default_python_must_match_a_discovered_executable() {
+        let list = vec![
+            "/example/python3.13".to_string(),
+            "/example/python3.15".into(),
+        ];
+        assert!(select_python("/other/python3.13", list.clone()).is_err());
+        assert_eq!(
+            select_python("/example/python3.13", list).unwrap(),
+            PathBuf::from("/example/python3.13")
+        );
+    }
     #[test]
     fn missing_explicit_path_never_selects_another_installation() {
         let mut paths = Paths::new();
