@@ -43,7 +43,6 @@ import {
     providerKey,
     type View,
 } from "@/components/managers";
-import { Artwork, RowIcon, Source } from "@/components/media";
 import { QueueBar, useOperationQueue } from "@/components/operation-queue";
 import { Side } from "@/components/side";
 import { Button } from "@/components/ui/button";
@@ -81,6 +80,9 @@ const badge = (p: { cask: boolean }) => (
     <span className={p.cask ? "tag cask" : "tag"}>{p.cask ? "Cask" : "Formula"}</span>
 );
 
+const Artwork = React.lazy(async () => ({ default: (await import("./components/media")).Artwork }));
+const RowIcon = React.lazy(async () => ({ default: (await import("./components/media")).RowIcon }));
+const Source = React.lazy(async () => ({ default: (await import("./components/media")).Source }));
 const Console = React.lazy(async () => ({
     default: (await import("./components/console")).Console,
 }));
@@ -1676,25 +1678,27 @@ function App({
                             <Side drag={drag} label={t("details")}>
                                 {item ? (
                                     <div className="inspector" key={key(item)}>
-                                        <div className="hero">
-                                            <Artwork
-                                                key={key(item)}
-                                                item={item}
-                                                label={t("screenshot")}
-                                            />
-                                            <div className="identity">
-                                                <h2 title={item.name}>{item.name}</h2>
-                                                {badge(item)} <Source item={item} lang={lang} />
-                                                {item.current && (
-                                                    <UpdateEye
-                                                        excluded={exclusions.has(key(item))}
-                                                        lang={lang}
-                                                    />
-                                                )}
+                                        <React.Suspense fallback={null}>
+                                            <div className="hero">
+                                                <Artwork
+                                                    key={key(item)}
+                                                    item={item}
+                                                    label={t("screenshot")}
+                                                />
+                                                <div className="identity">
+                                                    <h2 title={item.name}>{item.name}</h2>
+                                                    {badge(item)} <Source item={item} lang={lang} />
+                                                    {item.current && (
+                                                        <UpdateEye
+                                                            excluded={exclusions.has(key(item))}
+                                                            lang={lang}
+                                                        />
+                                                    )}
+                                                </div>
+                                                {star(item)}
+                                                {menu(item)}
                                             </div>
-                                            {star(item)}
-                                            {menu(item)}
-                                        </div>
+                                        </React.Suspense>
                                         <p>
                                             {infoLoading
                                                 ? t("loading")
