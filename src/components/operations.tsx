@@ -28,6 +28,7 @@ import { publishIssue, useIssue } from "@/issues";
 import { hasConsole } from "@/operation-types";
 
 import { Brewfile } from "./brewfile";
+import { DiskSummary } from "./disk-summary";
 import { RowIcon } from "./media";
 import { HistoryInfo, OperationHistory, useHistoryFilter } from "./operation-history";
 import { ServiceInfo, ServiceList } from "./service-list";
@@ -72,6 +73,7 @@ const previews = new Set([
     "import",
     "adopt",
 ]);
+const brewOnly = ["brew"] as ["brew"];
 const readOnly = new Set(["doctor", "config", "export"]);
 
 function candidates(packages: Package[], apps: string[]) {
@@ -210,7 +212,13 @@ export function Operations({
             focusOn(arg || command);
             const trust = command === "trust" || command === "untrust";
             const isPreview = previews.has(command) && confirmed === null;
-            setBusy(isPreview || readOnly.has(command) ? "loading" : "updating");
+            setBusy(
+                hasConsole(page)
+                    ? "updating"
+                    : isPreview || readOnly.has(command)
+                      ? "loading"
+                      : "updating",
+            );
             cancel();
             setError("");
             setOutput("");
@@ -619,6 +627,9 @@ export function Operations({
                         resetFile={resetFile}
                         setError={setError}
                     />
+                )}
+                {page === "clean" && (
+                    <DiskSummary lang={lang} paused={busy} ids={brewOnly} cleanup />
                 )}
                 {(page === "clean" || page === "diagnostics") &&
                     (page === "clean"

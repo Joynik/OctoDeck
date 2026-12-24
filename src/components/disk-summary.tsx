@@ -10,7 +10,8 @@ import { Trend } from "./ui/trend";
 import { portionColor, UsageRing } from "./ui/usage-ring";
 
 const brew = ["formula", "cask", "brewCache", "brewLogs"] as const;
-type Source = Manager | (typeof brew)[number];
+const maintenance = ["formula", "brewCache", "brewDownloads", "brewLogs", "screenshots"] as const;
+type Source = (typeof maintenance)[number] | Manager | (typeof brew)[number];
 type Usage = { older?: number; available: boolean; points: [number, number][] };
 const reads = new InventoryCache<Usage>();
 function size(bytes: number) {
@@ -25,17 +26,21 @@ export function DiskSummary({
     ids,
     lang,
     paused,
+    cleanup = false,
 }: {
     ids: Manager[];
     lang: number;
     paused: boolean;
+    cleanup?: boolean;
 }) {
     const keys = React.useMemo(
         () =>
-            ids.flatMap<Source>((m) =>
-                m === "brew" ? brew : m === "mas" || m === "bunx" ? [] : [m],
-            ),
-        [ids],
+            cleanup
+                ? [...maintenance]
+                : ids.flatMap<Source>((m) =>
+                      m === "brew" ? brew : m === "mas" || m === "bunx" ? [] : [m],
+                  ),
+        [ids, cleanup],
     );
     const [usage, set] = React.useState<Partial<Record<Source, Usage>>>({});
     React.useEffect(() => {
@@ -84,7 +89,7 @@ export function DiskSummary({
     }
     const rows = keys.map((k) => {
         const name =
-            k in managers ? managers[k as Manager][0] : labels[k as (typeof brew)[number]][lang];
+            k in managers ? managers[k as Manager][0] : labels[k as Exclude<Source, Manager>][lang];
         const points = usage[k]?.points ?? [];
         const latest = points.at(-1);
         return {
@@ -96,6 +101,33 @@ export function DiskSummary({
             delta: latest ? latest[1] - points[0][1] : 0,
         };
     });
+    if (cleanup) {
+        return (
+            <details className="my-3">
+                <summary>{labels.diskUsage[lang]}</summary>
+                <dl className="facts">
+                    {rows.map(({ k, label, latest }) => {
+                        const amount = k === "formula" ? usage.formula?.older : latest?.[1];
+                        return (
+                            <React.Fragment key={k}>
+                                <dt>{k === "formula" ? labels.olderVersions[lang] : label}</dt>
+                                <dd
+                                    title={
+                                        latest ? new Date(latest[0] * 1000).toLocaleString() : "—"
+                                    }
+                                >
+                                    {amount === undefined || usage[k]?.available === false
+                                        ? "—"
+                                        : size(amount)}
+                                </dd>
+                            </React.Fragment>
+                        );
+                    })}
+                </dl>
+                <small>{labels.cleanupScope[lang]}</small>
+            </details>
+        );
+    }
     const parts = rows.filter((r) => r.latest).toSorted((a, b) => b.amount - a.amount);
     return (
         <div className="disk-summary">

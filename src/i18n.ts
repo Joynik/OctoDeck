@@ -1,5 +1,12 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    brewDownloads: ["Of which downloads", "Из них загрузки", "З них завантаження"],
+    screenshots: ["Local screenshots", "Локальные снимки экрана", "Локальні знімки екрана"],
+    cleanupScope: [
+        "Folder sizes are estimates. Only paths in the preview are cleanup candidates.",
+        "Размеры папок приблизительны. Проверяйте список путей в предпросмотре очистки.",
+        "Розміри тек приблизні. Перевіряйте список шляхів у попередньому перегляді очищення.",
+    ],
     yanked: ["Version withdrawn", "Версия отозвана", "Версію відкликано"],
     advisories: ["Known vulnerabilities", "Известные уязвимости", "Відомі вразливості"],
     noReports: [

@@ -12,6 +12,8 @@ fn location(key: &str) -> Option<PathBuf> {
     let relative = match key {
         "formula" => return Some("/opt/homebrew/Cellar".into()),
         "cask" => return Some("/opt/homebrew/Caskroom".into()),
+        "screenshots" => return Some(storage::root().ok()?.join("screenshots")),
+        "brewDownloads" => "Library/Caches/Homebrew/downloads",
         "brewCache" => "Library/Caches/Homebrew",
         "brewLogs" => "Library/Logs/Homebrew",
         "cargo" => ".cargo",
