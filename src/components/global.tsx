@@ -19,7 +19,6 @@ import {
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
-import { TagFilter } from "./annotations";
 import { GlobalBatch } from "./global-batch";
 import { CachedVersions, type Operation, PackageControls, type RunAction } from "./global-controls";
 import { GlobalMetadata } from "./global-metadata";
@@ -27,6 +26,7 @@ import { type Locale, type Manager, ManagerIcon, managers, type View, viewLabel 
 import { type Submit } from "./operation-queue";
 import { Side, type SideProps } from "./side";
 import { StartOllama } from "./start-ollama";
+import { TagFilter } from "./tag-filter";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import {

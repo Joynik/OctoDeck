@@ -59,6 +59,7 @@ const allManagers = [
 ];
 let installedManagers = [...allManagers];
 let invalidPaths = [];
+let tagged = false;
 let corruptSettings = false;
 let ollamaRunning = false;
 const startup = Promise.withResolvers();
@@ -224,7 +225,23 @@ mock.module("@tauri-apps/api/core", () => ({
                     },
                 ],
             },
-            load: [args.catalog ? [pkg, extra] : [pkg], ""],
+            load: [
+                tagged
+                    ? [
+                          { ...pkg, dependencies: [["libdemo", false]] },
+                          {
+                              ...pkg,
+                              name: "LibDemo",
+                              id: "libdemo",
+                              dependency: true,
+                              outdated: false,
+                          },
+                      ]
+                    : args.catalog
+                      ? [pkg, extra]
+                      : [pkg],
+                "",
+            ],
             release_notes: [
                 { date: "2026-01-03", tag: "v3", body: "newest changes" },
                 { date: "2026-01-02", tag: "v2", body: "matching changes" },
@@ -284,6 +301,16 @@ function appTest(name, scenario, options = {}) {
             localStorage.clear();
             installedManagers = allManagers.filter((m) => !options.missing?.includes(m));
             invalidPaths = options.invalidPaths ?? [];
+            tagged = !!options.tagged;
+            if (tagged) {
+                localStorage.setItem(
+                    "annotations",
+                    JSON.stringify({
+                        tags: ["Work"],
+                        entries: { "brew:false:alpha": { note: "", tags: ["Work"] } },
+                    }),
+                );
+            }
             firstLoad = !!options.slow;
             ollamaRunning = !!options.running;
             delayedMas = undefined;
@@ -1471,4 +1498,24 @@ appTest(
         expect(row.textContent).toContain("Local paths");
     },
     { missing: ["pnpm"], invalidPaths: ["pnpm"] },
+);
+
+appTest(
+    "opening a dependency clears the tag that would hide it",
+    async () => {
+        const selector = '[role="combobox"][aria-label="Tags"]';
+        await waitFor(() => document.querySelector(selector));
+        document
+            .querySelector(selector)
+            .dispatchEvent(new win.KeyboardEvent("keydown", { key: "#", bubbles: true }));
+        await waitFor(() => document.querySelector(selector)?.textContent.includes("#Work"));
+        const dependency = 'aside .relation [data-id="false:libdemo"]';
+        await waitFor(() => document.querySelector(dependency));
+        document.querySelector(dependency).click();
+        await waitFor(() =>
+            document.querySelector('tr[data-id="false:libdemo"][data-state="selected"]'),
+        );
+        expect(document.querySelector(selector).textContent).not.toContain("#Work");
+    },
+    { tagged: true },
 );

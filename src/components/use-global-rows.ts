@@ -11,8 +11,8 @@ import {
 } from "@/global-inventory";
 import { save, saved } from "@/preferences";
 
-import { useTagFilter } from "./annotations";
 import { type Manager, type View } from "./managers";
+import { useTagFilter } from "./tag-filter";
 
 export function useGlobalRows(
     manager: Manager,

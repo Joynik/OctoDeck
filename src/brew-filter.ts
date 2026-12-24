@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import { key, type Package } from "./brew-package";
 import { categories, membership } from "./catalog";
-import { useTagFilter } from "./components/annotations";
+import { useTagFilter } from "./components/tag-filter";
 import { installationMatches, problem } from "./package-status";
 type Filter = {
     globalPage: boolean;
