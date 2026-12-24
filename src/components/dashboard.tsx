@@ -3,7 +3,7 @@ import * as React from "react";
 
 import type { Package } from "@/brew-package";
 import { PageHeader } from "@/components/ui/page-header";
-import { applyPins, readInventory } from "@/global-inventory";
+import { applyPins, cachedInventory, type Inventory, readInventory } from "@/global-inventory";
 import { labels } from "@/i18n";
 import type { Activity, RecordEntry } from "@/operation-types";
 import { saved } from "@/preferences";
@@ -45,8 +45,25 @@ type Props = {
     showHistory: () => void;
     python?: string;
 };
+function summarize(m: Manager, data: Inventory, check: boolean): Summary {
+    const items = applyPins(m, data.items, saved("uvxPins"));
+    return {
+        installed: items.length,
+        pinned: items.filter((p) => p.pinned).length,
+        updates: check && !data.notice ? items.filter((p) => p.latest).length : undefined,
+    };
+}
 function useSummaries(ids: Manager[], paused: boolean, report: Props["report"], python?: string) {
-    const [data, set] = React.useState<Partial<Record<Manager, Summary>>>({});
+    const [data, set] = React.useState<Partial<Record<Manager, Summary>>>(() => {
+        const cached: Partial<Record<Manager, Summary>> = {};
+        for (const m of ids) {
+            const snapshot = cachedInventory(m, m === "pip" ? python : undefined);
+            if (snapshot) {
+                cached[m] = summarize(m, snapshot, false);
+            }
+        }
+        return cached;
+    });
     const [failed, fail] = React.useState<Manager[]>([]);
     React.useEffect(() => {
         if (paused) {
@@ -62,27 +79,15 @@ function useSummaries(ids: Manager[], paused: boolean, report: Props["report"], 
             }
             try {
                 const check = m !== "ollama" && m !== "skills";
-                const { items: raw, notice } = await readInventory(
-                    m,
-                    m === "pip" ? python : undefined,
-                    check,
-                );
+                const inventory = await readInventory(m, m === "pip" ? python : undefined, check);
                 if (stopped) {
                     return;
                 }
-                const items = applyPins(m, raw, saved("uvxPins"));
-                const updates = check && !notice ? items.filter((p) => p.latest).length : undefined;
-                if (updates !== undefined) {
-                    report(m, updates);
+                const summary = summarize(m, inventory, check);
+                if (summary.updates !== undefined) {
+                    report(m, summary.updates);
                 }
-                set((prev) => ({
-                    ...prev,
-                    [m]: {
-                        installed: items.length,
-                        pinned: items.filter((p) => p.pinned).length,
-                        updates,
-                    },
-                }));
+                set((prev) => ({ ...prev, [m]: summary }));
                 fail((prev) => prev.filter((id) => id !== m));
             } catch {
                 if (!stopped) {

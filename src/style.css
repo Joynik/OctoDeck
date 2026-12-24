@@ -2134,3 +2134,12 @@ main nav [data-slot="button"] {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+.operations > details,
+.scroll > details {
+    max-height: none;
+    white-space: normal;
+}
+.global-packages > details {
+    max-height: min(42vh, 360px);
+    white-space: normal;
+}
