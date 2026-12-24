@@ -4,14 +4,14 @@ import * as React from "react";
 
 import { labels, message } from "@/i18n";
 import { publishIssue } from "@/issues";
+import { finish, type Job, schedule } from "@/queue";
 
-import { type Manager, managers } from "./managers";
+import { managers } from "./managers";
 import { Button } from "./ui/button";
 
-type Job = { manager: Manager; keys: string[]; title: string; run: () => Promise<void> };
-export type Submit = (job: Job) => void;
+export type Submit = (job: Job | Job[]) => void;
 type Result = Pick<Job, "manager" | "title"> & { error: string; id: number };
-type State = { running?: Job; jobs: Job[]; prompt?: Job; recent: Result[] };
+type State = { running?: Job; jobs: Job[]; prompt?: Job[]; recent: Result[] };
 export function useOperationQueue(held: boolean) {
     const [state, set] = React.useState<State>({ jobs: [], recent: [] });
     const head = state.jobs[0];
@@ -21,15 +21,14 @@ export function useOperationQueue(held: boolean) {
     const submit = React.useCallback<Submit>(
         (job) => {
             set((prev) => {
-                if (
-                    prev.prompt ||
-                    prev.jobs.some((j) => j.keys.some((k) => job.keys.includes(k)))
-                ) {
+                if (prev.prompt) {
                     return prev;
                 }
-                return prev.jobs.length || held
-                    ? { ...prev, prompt: job }
-                    : { ...prev, jobs: [job] };
+                const jobs = schedule(prev.jobs, Array.isArray(job) ? job : [job]);
+                if (!jobs.length) {
+                    return prev;
+                }
+                return prev.jobs.length || held ? { ...prev, prompt: jobs } : { ...prev, jobs };
             });
         },
         [held],
@@ -38,7 +37,7 @@ export function useOperationQueue(held: boolean) {
         () =>
             set((prev) =>
                 prev.prompt
-                    ? { ...prev, jobs: [...prev.jobs, prev.prompt], prompt: undefined }
+                    ? { ...prev, jobs: [...prev.jobs, ...prev.prompt], prompt: undefined }
                     : prev,
             ),
         [],
@@ -72,7 +71,7 @@ export function useOperationQueue(held: boolean) {
             const result = { manager, title, id, error };
             set((prev) => ({
                 ...prev,
-                jobs: prev.jobs.slice(1),
+                jobs: finish(prev.jobs, error),
                 running: undefined,
                 recent: [result, ...prev.recent].slice(0, 10),
             }));
@@ -182,7 +181,8 @@ export function QueueBar({ queue, lang, hidden }: { queue: Queue; lang: number; 
                     <Dialog.Content className="confirmation modal">
                         <Dialog.Title>{labels.queueQuestion[lang]}</Dialog.Title>
                         <Dialog.Description>
-                            {prompt && managers[prompt.manager][0]} · {prompt?.title}
+                            {prompt && managers[prompt[0].manager][0]} · {prompt?.[0].title}{" "}
+                            {prompt && prompt.length > 1 && " + " + (prompt.length - 1)}
                         </Dialog.Description>
                         <p>{labels.queueHint[lang]}</p>
                         <Button onClick={queue.accept}>{labels.enqueue[lang]}</Button>
