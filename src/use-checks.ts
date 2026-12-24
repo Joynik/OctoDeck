@@ -52,7 +52,7 @@ export function useChecks(
         };
     }, [paused, ids, load, catalog, report, lang, python]);
 }
-async function check(
+export async function check(
     focus: boolean,
     signal: AbortSignal,
     last: Record<"appCheck" | "catalogCheck" | "packageCheck", number>,
@@ -68,20 +68,15 @@ async function check(
         return;
     }
     const now = Date.now();
-    const take = (k: keyof typeof last) => {
-        if (!due(saved(k), last[k], now, focus)) {
-            return false;
-        }
-        last[k] = now;
-        return true;
-    };
+    const ready = (k: keyof typeof last) => due(saved(k), last[k], now, focus);
     running.current = true;
     try {
-        if (take("appCheck")) {
+        if (ready("appCheck")) {
             const releases = await invoke<{ tag: string }[]>("release_notes", {
                 repository: "Joynik/ToolAtlas",
             }).catch(() => null);
             if (!signal.aborted) {
+                last.appCheck = Date.now();
                 const tag = releases?.[0]?.tag;
                 publishIssue(
                     "ToolAtlas · GitHub",
@@ -96,8 +91,8 @@ async function check(
         if (signal.aborted) {
             return;
         }
-        const packages = take("packageCheck");
-        const refresh = ids.includes("brew") && take("catalogCheck");
+        const packages = ready("packageCheck");
+        const refresh = ids.includes("brew") && ready("catalogCheck");
         if (packages) {
             for (const m of ids) {
                 if (signal.aborted) {
@@ -127,8 +122,18 @@ async function check(
                 }
             }
         }
-        if (!signal.aborted && ids.includes("brew") && (refresh || packages)) {
+        if (signal.aborted) {
+            return;
+        }
+        // Starting load sets the UI busy and disposes this effect. The dispatched load still completes.
+        if (ids.includes("brew") && (refresh || packages)) {
             await load(refresh || catalog);
+        }
+        if (packages) {
+            last.packageCheck = Date.now();
+        }
+        if (refresh) {
+            last.catalogCheck = Date.now();
         }
     } finally {
         running.current = false;

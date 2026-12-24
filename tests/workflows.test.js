@@ -1223,3 +1223,44 @@ test("each skills location has its own Finder control", async () => {
         root.unmount();
     }
 });
+
+test("aborted automatic checks do not consume the next package or catalog interval", async () => {
+    const { check } = await import("../src/use-checks");
+    const { saved, saveSettings } = await import("../src/preferences");
+    const previous = { packageCheck: saved("packageCheck"), catalogCheck: saved("catalogCheck") };
+    const last = { appCheck: Date.now(), packageCheck: 0, catalogCheck: 0 };
+    const controller = new AbortController();
+    const running = { current: false };
+    let loads = 0;
+    const tick = (signal) =>
+        check(
+            false,
+            signal,
+            last,
+            running,
+            ["mas", "brew"],
+            async () => {
+                loads++;
+            },
+            false,
+            () => {},
+            0,
+        );
+    try {
+        saveSettings({ packageCheck: 2, catalogCheck: 2 });
+        delayedMas = Promise.withResolvers();
+        const pendingCheck = tick(controller.signal);
+        controller.abort();
+        delayedMas.resolve({ items: [], notice: "" });
+        await pendingCheck;
+        expect(last.packageCheck).toBe(0);
+        expect(last.catalogCheck).toBe(0);
+        await tick(new AbortController().signal);
+        expect(loads).toBe(1);
+        expect(last.packageCheck).toBeGreaterThan(0);
+        expect(last.catalogCheck).toBeGreaterThan(0);
+    } finally {
+        delayedMas = undefined;
+        saveSettings(previous);
+    }
+});
