@@ -164,18 +164,21 @@ fn tap_info(target: &str) -> Result<Vec<Value>, String> {
         .collect())
 }
 fn export_text() -> Result<String, String> {
+    Ok(render_brewfile(&taps()?, &inventory()?))
+}
+fn render_brewfile(names: &str, packages: &[Package]) -> String {
     let mut lines = Vec::new();
-    for name in taps()?.lines().filter(|s| tap_name(s)) {
+    for name in names.lines().filter(|s| tap_name(s)) {
         lines.push(format!("tap \"{name}\""));
     }
-    for p in inventory()? {
+    for p in packages {
         if p.dependency || !valid(&p.id) {
             continue;
         }
         let kind = if p.cask { "cask" } else { "brew" };
         lines.push(format!("{kind} \"{}\"", p.id));
     }
-    Ok(lines.join("\n"))
+    lines.join("\n")
 }
 fn export() -> Result<String, String> {
     let text = export_text()?;
@@ -354,6 +357,21 @@ pub(crate) async fn tool(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn brewfile_fixture_round_trip_preserves_explicit_packages() {
+        let mut dep = catalog_package("dep", false);
+        dep.dependency = true;
+        let packages = [
+            catalog_package("foo/bar/app", true),
+            catalog_package("git", false),
+            dep,
+        ];
+        let text = render_brewfile("foo/bar", &packages);
+        assert_eq!(text, "tap \"foo/bar\"\ncask \"foo/bar/app\"\nbrew \"git\"");
+        let plan = import_plan(&text, "foo/bar", &[]).unwrap();
+        assert_eq!(plan[0], ["install", "--cask", "foo/bar/app"]);
+        assert_eq!(plan[1], ["install", "--formula", "git"]);
+    }
     #[test]
     fn brewfile_allows_data_only() {
         for line in [

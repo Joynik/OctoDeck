@@ -23,6 +23,7 @@ fn main() -> tauri::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             storage::preferences,
+            storage::export_data,
             github::github_status,
             storage::previous_settings,
             locations::package_location,

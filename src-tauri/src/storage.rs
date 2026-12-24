@@ -158,6 +158,38 @@ pub(crate) async fn snapshot() -> Option<Value> {
     .ok()
 }
 
+#[tauri::command]
+pub(crate) async fn export_data(data: Value) -> Result<String, String> {
+    on_disk(move || {
+        let bytes = serde_json::to_vec_pretty(&data)?;
+        if bytes.len() > 8 * 1024 * 1024 || !data.is_object() {
+            return Err(io::Error::other("ToolAtlas JSON"));
+        }
+        let dir = home()?.join("Downloads");
+        for n in 0..1000 {
+            let path = dir.join(format!("ToolAtlas-{n}.json"));
+            match OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .mode(0o600)
+                .open(&path)
+            {
+                Ok(mut f) => {
+                    if let Err(e) = f.write_all(&bytes).and_then(|()| f.sync_all()) {
+                        let _ = fs::remove_file(&path);
+                        return Err(e);
+                    }
+                    return Ok(path.display().to_string());
+                }
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e),
+            }
+        }
+        Err(io::Error::other("Downloads"))
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
