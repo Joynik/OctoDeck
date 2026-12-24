@@ -267,6 +267,7 @@ pub(crate) struct Assessment {
     signature: Option<bool>,
     gatekeeper: Option<bool>,
     quarantine: Option<bool>,
+    bound: bool,
 }
 
 fn assess(app: &Path) -> Assessment {
@@ -298,6 +299,7 @@ fn assess(app: &Path) -> Assessment {
         signature,
         gatekeeper,
         quarantine,
+        bound: false,
     }
 }
 
@@ -309,6 +311,29 @@ fn installed_application(store: &Store, id: &str) -> Result<PathBuf, String> {
         .map(PathBuf::from)
         .filter(|p| allowed(p))
         .ok_or_else(|| "stale".into())
+}
+
+fn linked_app(root: &Path, id: &str, version: &str, app: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    if !valid(id) || version.is_empty() || version.starts_with('.') || version.contains('/') {
+        return None;
+    }
+    let link = root
+        .join(id.rsplit('/').next()?)
+        .join(version)
+        .join(app.file_name()?);
+    if !link.is_symlink() || link.canonicalize().ok()? != app.canonicalize().ok()? {
+        return None;
+    }
+    let meta = app.symlink_metadata().ok()?;
+    meta.is_dir().then_some((meta.dev(), meta.ino()))
+}
+
+fn binding(store: &Store, id: &str, app: &Path) -> Option<(u64, u64, String)> {
+    let package = lookup(&store.0.try_lock().ok()?[..], id, true).ok()?;
+    let root = crate::local_paths::brew_prefix().join("Caskroom");
+    let (device, inode) = linked_app(&root, id, &package.current, app)?;
+    Some((device, inode, bundle(app, "CFBundleIdentifier")?))
 }
 
 fn safe_to_release(data: &Assessment) -> bool {
@@ -326,8 +351,12 @@ pub(crate) async fn release_quarantine(
         if confirmed != app.to_string_lossy() || !safe_to_release(&assess(&app)) {
             return Err("stale".into());
         }
+        let original = binding(&store, &id, &app).ok_or("stale")?;
         crate::auth::check("quarantine")?;
-        if installed_application(&store, &id)? != app || !safe_to_release(&assess(&app)) {
+        if installed_application(&store, &id)? != app
+            || !safe_to_release(&assess(&app))
+            || binding(&store, &id, &app) != Some(original)
+        {
             return Err("stale".into());
         }
         let output = journal::query(
@@ -374,9 +403,14 @@ pub(crate) async fn protection(
     id: String,
 ) -> Result<Assessment, String> {
     let path = installed_application(&store, &id)?;
-    tauri::async_runtime::spawn_blocking(move || assess(&path))
-        .await
-        .map_err(|e| e.to_string())
+    let store = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut result = assess(&path);
+        result.bound = binding(&store, &id, &path).is_some();
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 pub(crate) fn fetch(url: &str) -> Result<Value, String> {
@@ -578,6 +612,24 @@ mod tests {
         let list = published(&data).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].tag, "v1");
+    }
+    #[test]
+    fn quarantine_binding_rejects_namesakes_and_broken_links() -> std::io::Result<()> {
+        let root = std::env::temp_dir().join(format!("atlas-binding-{}", std::process::id()));
+        fs::create_dir(&root)?;
+        let app = root.join("Example.app");
+        let other = root.join("copy/Example.app");
+        let link = root.join("example/1/Example.app");
+        fs::create_dir(&app)?;
+        fs::create_dir_all(&other)?;
+        fs::create_dir_all(link.parent().unwrap())?;
+        std::os::unix::fs::symlink(&app, &link)?;
+        assert!(linked_app(&root, "example", "1", &app).is_some());
+        assert!(linked_app(&root, "example", "1", &other).is_none());
+        assert!(linked_app(&root, "example", "../1", &app).is_none());
+        fs::remove_dir(&app)?;
+        assert!(linked_app(&root, "example", "1", &other).is_none());
+        fs::remove_dir_all(root)
     }
     #[test]
     fn quarantine_requires_positive_checks() {

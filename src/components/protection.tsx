@@ -6,7 +6,7 @@ import { labels, message } from "@/i18n";
 import { useIssue } from "@/issues";
 
 import { Button } from "./ui/button";
-type Result = Partial<Record<"signature" | "gatekeeper" | "quarantine", boolean | null>>;
+type Result = Partial<Record<"bound" | "signature" | "gatekeeper" | "quarantine", boolean | null>>;
 export function Protection({ id, lang, path }: { id: string; lang: number; path: string | null }) {
     const [data, set] = React.useState<Result>();
     React.useEffect(() => {
@@ -90,7 +90,7 @@ export function Protection({ id, lang, path }: { id: string; lang: number; path:
                     );
                 })}
             </dl>
-            {path && data.signature && data.gatekeeper && data.quarantine && (
+            {path && data.bound && data.signature && data.gatekeeper && data.quarantine && (
                 <>
                     {confirm && (
                         <>
