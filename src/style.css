@@ -1948,67 +1948,124 @@ main nav [data-slot="button"] {
     border-radius: 6px;
     font-size: 12px;
 }
+
 .dashboard {
-    padding: 0 clamp(24px, 5vw, 80px);
+    padding: 0 clamp(20px, 4vw, 56px);
 }
 .dashboard-inner {
     width: 100%;
-    max-width: 1000px;
-    margin: 28px auto;
-    padding-bottom: 28px;
-}
-.dashboard h1 {
-    font-size: 26px;
+    max-width: 1180px;
+    margin: 20px auto;
+    padding-bottom: 20px;
+    font-variant-numeric: tabular-nums;
 }
 .dashboard h2 {
-    font-size: 16px;
+    font-size: 15px;
     margin: 0;
 }
-.summary-totals {
+.ecosystem-grid,
+.disk-legend {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    border: 1px solid var(--line);
-    background: var(--sub);
-    margin: 22px 0 28px;
-    border-radius: 14px;
-    padding: 18px 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+    column-gap: 30px;
+}
+.summary-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 32px;
+    margin: 12px 0 16px;
 }
 .summary-totals div {
-    padding-inline: 22px;
-}
-.summary-totals div + div {
-    border-left: 1px solid var(--line);
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
 }
 .summary-totals strong {
-    display: block;
-    font-size: 30px;
-    font-variant-numeric: tabular-nums;
-    margin-top: 5px;
+    font-size: 22px;
 }
-.summary-row {
-    display: grid;
-    grid-template-columns: minmax(155px, 1fr) 1fr 120px;
-    justify-items: end;
+.ecosystem-stats {
+    display: flex;
     align-items: center;
-    gap: 16px;
-    min-height: 50px;
+    gap: 6px;
+    height: 40px;
     border-bottom: 1px solid var(--line);
-    font-variant-numeric: tabular-nums;
 }
-.summary-row > :first-child {
-    justify-self: start;
+.ecosystem-stats button:first-child {
+    flex: 1;
+    justify-content: flex-start;
+    min-width: 0;
+    padding-left: 3px;
 }
-.summary-row meter {
-    width: clamp(70px, 18vw, 220px);
-    margin-right: 20px;
+.ecosystem-stats span {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
-.dashboard p {
-    margin: 12px 0 28px;
+.ecosystem-stats strong {
+    margin-left: auto;
+}
+.ecosystem-stats > :last-child {
+    width: 50px;
+    text-align: center;
+}
+.ecosystem-stats button:last-child {
+    color: var(--blue);
+    background: color-mix(in srgb, var(--blue) 10%, var(--bg));
+}
+.dashboard p,
+.disk-summary > small {
+    display: block;
+    font-size: 12px;
+    margin: 9px 0 21px;
+}
+.disk-breakdown {
+    display: flex;
+    align-items: center;
+    gap: clamp(18px, 4vw, 48px);
+    padding: 14px 0 8px;
+}
+.disk-legend {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+    flex: 1;
+}
+.disk-row {
+    display: grid;
+    grid-template-columns: 12px 1fr auto auto;
+    gap: 8px;
+    align-items: center;
+    min-height: 29px;
+}
+.disk-row svg {
+    width: 10px;
+    height: 10px;
+}
+.disk-row small:empty {
+    display: none;
+}
+.usage-ring {
+    display: grid;
+    place-items: center;
+    width: clamp(124px, 13vw, 155px);
+    aspect-ratio: 1;
+    flex: none;
+    text-align: center;
+}
+.usage-ring > * {
+    grid-area: 1/1;
+}
+.usage-ring svg {
+    stroke-width: 11;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+.usage-ring strong {
+    display: block;
+    font-size: 1.15rem;
 }
 .summary-history {
     display: flex;
     justify-content: space-between;
-    padding: 10px 0;
+    padding: 6px 0;
     gap: 18px;
 }
 .summary-history code {
@@ -2018,40 +2075,4 @@ main nav [data-slot="button"] {
 }
 .summary-history small {
     flex: none;
-}
-.disk-summary {
-    margin: 26px 0;
-}
-.disk-summary p {
-    margin: 6px 0 12px;
-}
-.disk-row {
-    display: grid;
-    grid-template-columns: minmax(140px, 1fr) minmax(100px, 2fr) 100px 100px;
-    gap: 12px;
-    align-items: center;
-    padding: 7px 0;
-    font-variant-numeric: tabular-nums;
-}
-.disk-row strong,
-.disk-row small {
-    text-align: right;
-}
-.disk-row meter {
-    width: 100%;
-}
-.dashboard meter {
-    appearance: none;
-    height: 7px;
-    border: 0;
-    background: none;
-}
-.dashboard meter::-webkit-meter-bar {
-    background: var(--line);
-    border: 0;
-    border-radius: 5px;
-}
-.dashboard meter::-webkit-meter-optimum-value {
-    background: var(--blue);
-    border-radius: 5px;
 }

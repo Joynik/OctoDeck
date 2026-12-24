@@ -338,6 +338,7 @@ export const labels = {
 
     brewCache: ["Homebrew cache", "Кэш Homebrew", "Кеш Homebrew"],
     brewLogs: ["Homebrew logs", "Журналы Homebrew", "Журнали Homebrew"],
+    measured: ["Measured", "Измерено", "Виміряно"],
     diskScope: [
         "Standard folders only. Caskroom excludes moved apps. Change since first measurement.",
         "Стандартные папки. Caskroom не включает перенесённые приложения. Изменение с первого замера.",

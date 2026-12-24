@@ -8,6 +8,9 @@ import type { Activity, RecordEntry } from "@/operation-types";
 
 import { DiskSummary } from "./disk-summary";
 import {
+    ecosystemMembers,
+    ecosystemName,
+    ecosystems,
     type Group,
     type Manager,
     ManagerIcon,
@@ -144,10 +147,10 @@ export default function Dashboard({
                   }
                 : data[id],
     }));
-    const max = Math.max(1, ...rows.map(({ stats }) => stats?.installed ?? 0));
-    const sum = (key: keyof Summary) =>
-        rows.some(({ stats }) => stats?.[key] !== undefined)
-            ? rows.reduce((n, { stats }) => n + (stats?.[key] ?? 0), 0)
+
+    const sum = (key: keyof Summary, subset = rows) =>
+        subset.some(({ stats }) => stats?.[key] !== undefined)
+            ? subset.reduce((n, { stats }) => n + (stats?.[key] ?? 0), 0)
             : "—";
     return (
         <section className="dashboard">
@@ -161,45 +164,53 @@ export default function Dashboard({
                         </div>
                     ))}
                 </div>
-                <div className="summary-row">
-                    <h2>{t("managerSections")}</h2>
-                    <small>{t("installed")}</small>
-                    <small>{t("updates")}</small>
+                <div className="ecosystem-grid">
+                    {ecosystems(enabled).map((group) => {
+                        const members = ecosystemMembers(group, enabled, status);
+                        const selected = rows.filter((row) => members.includes(row.id));
+                        const name = ecosystemName(group);
+                        const first = selected.find((r) => r.stats?.updates);
+
+                        const detail = selected
+                            .map(
+                                ({ id, stats }) =>
+                                    managers[id][0] +
+                                    " · " +
+                                    (failed.includes(id)
+                                        ? t("unknown")
+                                        : (stats?.installed ?? "—")),
+                            )
+                            .join(", ");
+                        return (
+                            <div className="ecosystem-stats" key={group}>
+                                <Button
+                                    variant="ghost"
+                                    title={detail}
+                                    value={members[0]}
+                                    onClick={visit}
+                                >
+                                    <ManagerIcon manager={group} original={original} />
+                                    <span>{name}</span>
+                                    <strong>{sum("installed", selected)}</strong>
+                                </Button>
+                                {first ? (
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        title={name + " · " + t("updates")}
+                                        value={first.id}
+                                        data-view="updates"
+                                        onClick={visit}
+                                    >
+                                        ↑ {sum("updates", selected)}
+                                    </Button>
+                                ) : (
+                                    <small title={t("updates")}>{sum("updates", selected)}</small>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
-                {rows.map(({ id, stats }) => (
-                    <div className="summary-row" key={id}>
-                        <Button variant="ghost" value={id} onClick={visit}>
-                            <ManagerIcon manager={id} original={original} />
-                            {managers[id][0]}
-                        </Button>
-                        <div>
-                            {stats && (
-                                <meter
-                                    min={0}
-                                    max={max}
-                                    value={stats.installed}
-                                    aria-label={t("installed")}
-                                />
-                            )}
-                            {stats?.installed ?? "—"}
-                        </div>
-                        {stats?.updates ? (
-                            <Button
-                                variant="secondary"
-                                value={id}
-                                data-view="updates"
-                                aria-label={managers[id][0] + " · " + t("updates")}
-                                onClick={visit}
-                            >
-                                {stats.updates}
-                            </Button>
-                        ) : (
-                            <small title={stats?.updates === undefined ? t("unknown") : undefined}>
-                                {failed.includes(id) ? t("unknown") : (stats?.updates ?? "—")}
-                            </small>
-                        )}
-                    </div>
-                ))}
                 <p className="muted">{busy ? t("checking") : t("partialTotals")}</p>
                 <DiskSummary ids={ids} paused={busy} lang={lang} />
                 <div className="bar">

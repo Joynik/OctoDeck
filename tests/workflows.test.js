@@ -253,6 +253,8 @@ test("a slow startup refresh allows navigation and does not enqueue abandoned ca
     expect(document.querySelector(".dashboard").textContent).toContain("—");
     await waitFor(() => document.querySelector(".disk-summary")?.textContent.includes("2 MiB"));
     expect(calls.some(([cmd, args]) => cmd === "disk_usage" && args.refresh)).toBe(false);
+    expect(document.querySelector(".disk-summary .usage-ring").textContent).toContain("8 MiB");
+    expect(document.querySelectorAll(".dashboard .ecosystem-stats")).toHaveLength(2);
     await click("Homebrew");
     await waitFor(() => document.querySelector("tbody")?.textContent.includes("Cached Alpha"));
     await click("Updates");

@@ -6,6 +6,7 @@ import { InventoryCache } from "@/inventory-cache";
 import { publishIssue } from "@/issues";
 
 import { type Manager, managers } from "./managers";
+import { portionColor, UsageRing } from "./ui/usage-ring";
 
 const brew = ["formula", "cask", "brewCache", "brewLogs"] as const;
 type Source = Manager | (typeof brew)[number];
@@ -77,45 +78,68 @@ export function DiskSummary({
             window.clearTimeout(timer);
         };
     }, [keys, paused, lang]);
-    const biggest = Math.max(1, ...keys.map((k) => usage[k]?.points.at(-1)?.[1] ?? 0));
     if (!keys.length) {
         return null;
     }
+    const rows = keys.map((k) => {
+        const name =
+            k in managers ? managers[k as Manager][0] : labels[k as (typeof brew)[number]][lang];
+        const points = usage[k]?.points ?? [];
+        const latest = points.at(-1);
+        return {
+            k,
+            label: name,
+            amount: latest?.[1] ?? 0,
+            latest,
+            delta: latest ? latest[1] - points[0][1] : 0,
+        };
+    });
+    const parts = rows.filter((r) => r.latest).toSorted((a, b) => b.amount - a.amount);
     return (
         <div className="disk-summary">
             <h2>{labels.diskUsage[lang]}</h2>
-            <p className="muted">{labels.diskScope[lang]}</p>
-            {keys.map((k) => {
-                const name =
-                    k in managers
-                        ? managers[k as Manager][0]
-                        : labels[k as (typeof brew)[number]][lang];
-                const points = usage[k]?.points ?? [];
-                const latest = points.at(-1);
-                const delta = latest ? latest[1] - points[0][1] : 0;
-                return (
-                    <div
-                        key={k}
-                        className="disk-row"
-                        title={
-                            latest
-                                ? new Date(latest[0] * 1000).toLocaleString()
-                                : labels.unknown[lang]
-                        }
-                    >
-                        <span>{name}</span>
-                        <meter aria-label={name} min={0} max={biggest} value={latest?.[1] ?? 0} />
-                        <strong>{latest ? size(latest[1]) : "—"}</strong>
-                        <small>
-                            {usage[k]?.available === false && latest
-                                ? labels.unknown[lang]
-                                : delta
-                                  ? (delta > 0 ? "+" : "−") + size(Math.abs(delta))
-                                  : ""}
-                        </small>
-                    </div>
-                );
-            })}
+            <div className="disk-breakdown">
+                <UsageRing parts={parts} format={size} caption={labels.measured[lang]} />
+                <div className="disk-legend">
+                    {rows.map((row) => {
+                        const { k, label, latest, delta } = row;
+                        return (
+                            <div
+                                key={k}
+                                className="disk-row"
+                                title={
+                                    latest
+                                        ? new Date(latest[0] * 1000).toLocaleString()
+                                        : labels.unknown[lang]
+                                }
+                            >
+                                <svg viewBox="0 0 10 10" aria-hidden="true">
+                                    <circle
+                                        cx="5"
+                                        cy="5"
+                                        r="4"
+                                        fill={
+                                            latest
+                                                ? portionColor(parts.indexOf(row))
+                                                : "var(--line)"
+                                        }
+                                    />
+                                </svg>
+                                <span>{label}</span>
+                                <strong>{latest ? size(row.amount) : "—"}</strong>
+                                <small>
+                                    {usage[k]?.available === false && latest
+                                        ? labels.unknown[lang]
+                                        : delta
+                                          ? (delta > 0 ? "+" : "−") + size(Math.abs(delta))
+                                          : ""}
+                                </small>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+            <small>{labels.diskScope[lang]}</small>
         </div>
     );
 }
