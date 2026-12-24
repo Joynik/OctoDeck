@@ -137,7 +137,15 @@ export function RowIcon({ item }: { item: Package }) {
     );
 }
 
-export function LocalInfo({ id, lang }: { id: string; lang: number }) {
+export function LocalInfo({
+    id,
+    lang,
+    showVersion,
+}: {
+    id: string;
+    lang: number;
+    showVersion: boolean;
+}) {
     const [info, set] = useState<[number | null, string | null]>();
     useEffect(() => {
         let active = true;
@@ -157,7 +165,7 @@ export function LocalInfo({ id, lang }: { id: string; lang: number }) {
     const [kb, version] = info;
     return (
         <>
-            {version && (
+            {showVersion && version && (
                 <>
                     <dt>{labels.bundleVersion[lang]}</dt>
                     <dd>{version}</dd>

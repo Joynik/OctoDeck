@@ -15,7 +15,7 @@ import { Dialog } from "radix-ui";
 import * as React from "react";
 import { useCallback, useState } from "react";
 
-import type { Package } from "@/brew-package";
+import { installedVersion, type Package } from "@/brew-package";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
 
@@ -248,7 +248,7 @@ export function PackageActions({
                                 {item.possible_update && (
                                     <>
                                         <strong>
-                                            {item.current} → {item.latest}
+                                            {installedVersion(item)} → {item.latest}
                                         </strong>
                                         <p>{t("possibleRisk")}</p>
                                         <code>brew reinstall --cask {item.id}</code>

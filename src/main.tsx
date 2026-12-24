@@ -63,7 +63,7 @@ import { useDiscovery } from "./brew-discovery";
 import { useBrewFilter } from "./brew-filter";
 import { useBrewInventory } from "./brew-inventory";
 import { useBrewNavigation } from "./brew-navigation";
-import { key, type Package } from "./brew-package";
+import { installedVersion, key, type Package } from "./brew-package";
 import { useBrewSources } from "./brew-sources";
 import type { FilterChange } from "./components/brew-filters";
 import { BrewSidebar, pages } from "./components/brew-sidebar";
@@ -1001,7 +1001,10 @@ function App({
         </div>
     );
     const version = (p: Package) => (
-        <div className="version" title={[p.current, p.latest].filter(Boolean).join(" → ")}>
+        <div
+            className="version"
+            title={[installedVersion(p), p.latest].filter(Boolean).join(" → ")}
+        >
             {tab === 12 ? (
                 growth ? (
                     Number(feed[key(p)]).toLocaleString(undefined, { signDisplay: "exceptZero" }) +
@@ -1029,7 +1032,7 @@ function App({
                 </div>
             ) : (
                 <>
-                    <span>{p.current || p.latest}</span>
+                    <span>{installedVersion(p) || p.latest}</span>
                     {p.outdated && (
                         <strong>
                             <ArrowRight />
@@ -1735,13 +1738,17 @@ function App({
                                         )}
                                         <div className={op ? "install-block" : undefined}>
                                             {item.latest &&
-                                                (!item.current || item.latest !== item.current) && (
+                                                (!item.current ||
+                                                    item.latest !== item.current ||
+                                                    item.possible_update) && (
                                                     <div className="target-version">
                                                         <small>
                                                             {t(
                                                                 op && !preferenceFor(item)
                                                                     ? "targetVersion"
-                                                                    : "latest",
+                                                                    : item.app_version
+                                                                      ? "catalogVersion"
+                                                                      : "latest",
                                                             )}
                                                         </small>
                                                         {op &&

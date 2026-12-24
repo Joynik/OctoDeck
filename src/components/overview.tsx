@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ChevronRight, ExternalLink, Network, PackageOpen } from "lucide-react";
 import * as React from "react";
 
-import { key, type Package } from "@/brew-package";
+import { installedVersion, key, type Package } from "@/brew-package";
 import { LocalInfo } from "@/components/media";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
@@ -34,6 +34,7 @@ export function Overview({
         fail(false);
         void invoke("open_website", { address: item.homepage }).catch(() => fail(true));
     }, [item.homepage]);
+    const actual = installedVersion(item);
     const location = item.current && (item.location || item.path);
     const { direct, reverse } = React.useMemo(() => relations(item, installed), [item, installed]);
     return (
@@ -55,12 +56,29 @@ export function Overview({
                 )}
                 {item.current && (
                     <>
-                        <dt>{t("current")}</dt>
-                        <dd>{item.current}</dd>
+                        <dt>{t(item.app_version ? "bundleVersion" : "current")}</dt>
+                        <dd>{actual}</dd>
+                        {actual !== item.current && (
+                            <>
+                                <dt>Homebrew</dt>
+                                <dd>{item.current}</dd>
+                            </>
+                        )}
+                        {item.app_version?.build && item.app_version.build !== actual && (
+                            <>
+                                <dt>{t("appBuild")}</dt>
+                                <dd className="break-all">{item.app_version.build}</dd>
+                            </>
+                        )}
                     </>
                 )}
                 {item.current && item.path && (
-                    <LocalInfo id={item.id} lang={lang} key={item.current + lastCheck} />
+                    <LocalInfo
+                        showVersion={!item.app_version}
+                        id={item.id}
+                        lang={lang}
+                        key={item.current + lastCheck}
+                    />
                 )}
                 <dt>{t("name")}</dt>
                 <dd>{item.id}</dd>

@@ -99,6 +99,7 @@ const candidate = {
     latest: "3",
     auto_updates: true,
     possible_update: true,
+    app_version: { version: "2.4", build: "2401" },
 };
 mock.module("@tauri-apps/api/core", () => ({
     invoke: (cmd, args = {}) => {
@@ -420,6 +421,13 @@ appTest(
         await click("Select filtered");
         expect(button("Update selected").textContent).toContain("1");
         document.querySelector(selector).click();
+        await waitFor(() =>
+            document.querySelector(".inspector .facts")?.textContent.includes("App version"),
+        );
+        const facts = document.querySelector(".inspector .facts").textContent;
+        expect(facts).toContain("App version2.4");
+        expect(facts).toContain("Homebrew1");
+        expect(facts).toContain("2401");
         await click("Update via Homebrew");
         await waitFor(() => document.querySelector('[role="dialog"]'));
         expect(calls.some(([cmd]) => cmd === "manage")).toBe(false);

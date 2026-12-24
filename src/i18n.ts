@@ -597,6 +597,7 @@ export const labels = {
         "Оцінка за відомими папками та програмами Cask. Зміна від першого вимірювання. Уточніть обсяг видалення в розділі очищення.",
     ],
     diskUsage: ["Size on disk", "Размер на диске", "Розмір на диску"],
+    appBuild: ["Build", "Сборка", "Збірка"],
     bundleVersion: ["App version", "Версия приложения", "Версія програми"],
 
     offlineFeed: [
@@ -930,6 +931,7 @@ export const labels = {
     kind: ["Type", "Тип", "Тип"],
     name: ["Package", "Пакет", "Пакунок"],
     current: ["Installed", "Установлено", "Встановлено"],
+    catalogVersion: ["In catalog", "В каталоге", "У каталозі"],
     latest: ["Available", "Доступно", "Доступно"],
     selectVersion: ["Choose version", "Выбрать версию", "Вибрати версію"],
     switchSource: ["Change source", "Сменить источник", "Змінити джерело"],
@@ -1055,9 +1057,9 @@ export const labels = {
     possibleUpdate: ["Possible update", "Возможно обновление", "Можливе оновлення"],
     manualBrewUpdate: ["Update via Homebrew", "Обновить через Homebrew", "Оновити через Homebrew"],
     possibleHint: [
-        "The catalog is newer than the Homebrew record. The app may have updated itself. Manual update only.",
-        "Версия в каталоге новее записи Homebrew. Приложение могло обновиться само. Доступно только ручное обновление.",
-        "Версія в каталозі новіша за запис Homebrew. Програма могла оновитися сама. Доступне лише ручне оновлення.",
+        "Homebrew did not confirm an update. Check the version in the app before updating manually.",
+        "Homebrew не подтвердил обновление. Перед ручным обновлением проверьте версию в самом приложении.",
+        "Homebrew не підтвердив оновлення. Перед ручним оновленням перевірте версію в самій програмі.",
     ],
     possibleRisk: [
         "Check the version in the app first. Reinstalling from the catalog could downgrade it.",
