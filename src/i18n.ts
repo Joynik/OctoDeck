@@ -1,5 +1,17 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    remote: ["Remote Mac", "Удалённый Mac", "Віддалений Mac"],
+    sshConnect: ["Connect", "Подключиться", "Підключитися"],
+    sshFailed: [
+        "Check SSH keys, known_hosts and Homebrew on the remote Mac.",
+        "Проверьте ключи SSH, known_hosts и Homebrew на удалённом Mac.",
+        "Перевірте ключі SSH, known_hosts та Homebrew на віддаленому Mac.",
+    ],
+    sshHint: [
+        "Apple Silicon Homebrew via SSH. Requires a verified known_hosts entry and key authentication. No local snapshots.",
+        "Homebrew на Apple Silicon через SSH. Нужны проверенная запись в known_hosts и вход по ключу. Локальные снимки не создаются.",
+        "Homebrew на Apple Silicon через SSH. Потрібні перевірений запис у known_hosts і вхід за ключем. Локальні знімки не створюються.",
+    ],
     brewDownloads: ["Of which downloads", "Из них загрузки", "З них завантаження"],
     screenshots: ["Local screenshots", "Локальные снимки экрана", "Локальні знімки екрана"],
     cleanupScope: [
@@ -1023,6 +1035,7 @@ export const labels = {
 
 export function message(text: string, lang: number) {
     if (
+        text === "sshFailed" ||
         text === "backupError" ||
         text === "privateRequired" ||
         text === "backupSize" ||

@@ -24,6 +24,7 @@ import {
 import { Button } from "./ui/button";
 
 type Summary = { installed: number; pinned: number; updates?: number };
+const Remote = React.lazy(() => import("./remote"));
 const PackageLibrary = React.lazy(() => import("./package-library"));
 type Props = {
     submit: import("./operation-queue").Submit;
@@ -173,6 +174,11 @@ export default function Dashboard({
     const toggleLibrary = React.useCallback(() => display((prev) => !prev), []);
     const hasBrew = ids.includes("brew");
     const issues = React.useMemo(() => installed.filter((p) => p.lifecycle).length, [installed]);
+    const [remote, showRemote] = React.useState(false);
+    const toggleRemote = React.useCallback(() => showRemote((v) => !v), []);
+    if (remote) {
+        return <Remote lang={lang} back={toggleRemote} submit={submit} />;
+    }
     if (library) {
         return (
             <PackageLibrary
@@ -211,6 +217,9 @@ export default function Dashboard({
         <section className="dashboard">
             <div className="dashboard-inner">
                 <PageHeader title={t("dashboard")}>
+                    <Button variant="ghost" size="sm" onClick={toggleRemote}>
+                        {t("remote")}
+                    </Button>
                     <Button variant="ghost" size="sm" onClick={toggleLibrary}>
                         {t("snapshots")}
                     </Button>

@@ -25,6 +25,8 @@ fn main() -> tauri::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             auth::security_rules,
+            brew::remote::remote_inventory,
+            brew::remote::remote_action,
             backup::github_backup,
             auth::authorize_restore,
             brew::catalog::release_quarantine,

@@ -6,6 +6,7 @@ import type { Package } from "./brew-package";
 import { type PackageSet, parseSet } from "./package-set";
 
 const defaults = {
+    remoteHosts: [] as string[],
     packageSets: [] as PackageSet[],
     autoSnapshot: 0,
     appCheck: 0,
@@ -45,6 +46,7 @@ const defaults = {
 type Settings = typeof defaults;
 export type OptionName = Exclude<
     keyof Settings,
+    | "remoteHosts"
     | "packageSets"
     | "annotations"
     | "hiddenSections"
@@ -203,7 +205,7 @@ export function portable(input: unknown = settings) {
     }
     const fields = Object.fromEntries(
         names
-            .filter((k) => k !== "githubCli" && Object.hasOwn(input, k))
+            .filter((k) => k !== "remoteHosts" && k !== "githubCli" && Object.hasOwn(input, k))
             .map((k) => [k, Reflect.get(input, k)]),
     );
     decodeSettings(fields);

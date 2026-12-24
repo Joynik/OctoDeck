@@ -1,4 +1,5 @@
 mod package;
+pub(crate) mod remote;
 pub(crate) use package::{Package, github_repository};
 pub(crate) mod inventory;
 #[cfg(test)]
