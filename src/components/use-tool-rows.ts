@@ -11,6 +11,8 @@ export type Service = {
     name: string;
     status: string;
     file?: string;
+    log_path?: string;
+    error_log_path?: string;
     user?: string;
     exit_code?: number;
 };

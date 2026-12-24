@@ -18,6 +18,7 @@ import { Dialog } from "radix-ui";
 import * as React from "react";
 import { useCallback, useState } from "react";
 
+import { usePreference } from "@/appearance";
 import type { Package, Tap } from "@/brew-package";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ import { TapContents } from "./tap-contents";
 import { TapControls } from "./tap-controls";
 import { Action, commands } from "./tool-action";
 import { ToolConsole } from "./tool-console";
+import { Checkbox } from "./ui/checkbox";
 import { type Page, request, useToolRows } from "./use-tool-rows";
 
 type Key = keyof typeof labels;
@@ -154,6 +156,22 @@ export function Operations({
         setError,
     );
     useIssue("Homebrew · " + labels[page][lang], message(error, lang));
+    const [interval, changeInterval] = usePreference("serviceRefresh", 2);
+    const toggleInterval = useCallback(
+        () => changeInterval(1 - interval),
+        [changeInterval, interval],
+    );
+    React.useEffect(() => {
+        if (page !== "services" || busy || loading || !interval) {
+            return undefined;
+        }
+        const timer = window.setInterval(() => {
+            if (!document.hidden && document.querySelector("main:not([hidden]) .operations")) {
+                reload();
+            }
+        }, 60000);
+        return () => window.clearInterval(timer);
+    }, [page, busy, loading, interval, reload]);
     const [plan, setPlan] = useState<Plan>();
     const [checking, setChecking] = useState(false);
     const sequence = React.useRef(0);
@@ -375,6 +393,12 @@ export function Operations({
             <section className="operations">
                 <div className="bar">
                     <h1>{t(page)}</h1>
+                    {page === "services" && (
+                        <label className="flex items-center gap-2">
+                            <Checkbox checked={!!interval} onCheckedChange={toggleInterval} />
+                            {t("serviceRefresh")}
+                        </label>
+                    )}
                     {page === "taps" && (
                         <TapControls
                             lang={lang}

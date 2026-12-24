@@ -1,11 +1,14 @@
-import { FolderOpen, Server } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
+import { FileText, FolderOpen, Server } from "lucide-react";
 import * as React from "react";
 
 import { type Package } from "@/brew-package";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
+import { publishIssue } from "@/issues";
 
 import { Action, type ToolControls } from "./tool-action";
+import { CopyButton } from "./ui/copy-button";
 import type { Service } from "./use-tool-rows";
 const statuses: Record<string, keyof typeof labels> = {
     started: "started",
@@ -105,7 +108,9 @@ export function ServiceInfo({
                 {service.user && (
                     <>
                         <dt>{t("serviceUser")}</dt>
-                        <dd>{service.user}</dd>
+                        <dd>
+                            {service.user} · {t(service.user === "root" ? "system" : "userService")}
+                        </dd>
                     </>
                 )}
                 {formula && (
@@ -123,15 +128,83 @@ export function ServiceInfo({
                     </>
                 )}
             </dl>
-            {service.file && (
-                <div className="location">
-                    <h3>
-                        <FolderOpen />
-                        {t("location")}
-                    </h3>
-                    <code>{service.file}</code>
-                </div>
-            )}
+            {(["file", "log_path", "error_log_path"] as const).map((field) => (
+                <ServiceFile
+                    key={service.name + field + service[field]}
+                    field={field}
+                    service={service}
+                    lang={lang}
+                />
+            ))}
         </>
+    );
+}
+
+function ServiceFile({
+    service,
+    field,
+    lang,
+}: {
+    service: Service;
+    field: "file" | "log_path" | "error_log_path";
+    lang: number;
+}) {
+    const [log, show] = React.useState<string>();
+    const [loading, wait] = React.useState(false);
+    const path = service[field];
+    const load = React.useCallback(
+        async (e: React.MouseEvent<HTMLButtonElement>) => {
+            const reveal = e.currentTarget.value === "reveal";
+            wait(true);
+            try {
+                const data = await invoke<string>("service_file", {
+                    name: service.name,
+                    field,
+                    reveal,
+                });
+                if (!reveal) {
+                    show(data);
+                }
+            } catch (error) {
+                publishIssue(service.name, String(error));
+            } finally {
+                wait(false);
+            }
+        },
+        [service.name, field],
+    );
+    if (!path) {
+        return null;
+    }
+    return (
+        <div className="location">
+            <h3>
+                {labels[field][lang]}
+                <CopyButton text={path} lang={lang} />
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={load}
+                    disabled={loading}
+                    value="reveal"
+                    title={labels.finder[lang]}
+                >
+                    <FolderOpen />
+                </Button>
+                {field !== "file" && (
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={load}
+                        disabled={loading}
+                        title={log === undefined ? labels.preview[lang] : labels.refresh[lang]}
+                    >
+                        <FileText />
+                    </Button>
+                )}
+            </h3>
+            <code>{path}</code>
+            {log !== undefined && <pre className="tool-console">{log || labels.empty[lang]}</pre>}
+        </div>
     );
 }

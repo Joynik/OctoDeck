@@ -79,6 +79,8 @@ export function parseServices(text: string) {
             status: row.status,
             user: typeof row.user === "string" ? row.user : undefined,
             file: typeof row.file === "string" ? row.file : undefined,
+            log_path: typeof row.log_path === "string" ? row.log_path : undefined,
+            error_log_path: typeof row.error_log_path === "string" ? row.error_log_path : undefined,
             exit_code: typeof row.exit_code === "number" ? row.exit_code : undefined,
         };
     });

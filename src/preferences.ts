@@ -7,6 +7,7 @@ const defaults = {
     historyLimit: 100,
     historyDays: 0,
     language: 0,
+    serviceRefresh: 0,
     theme: 0,
     accent: 0,
     view: 0,

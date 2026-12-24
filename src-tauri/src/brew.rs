@@ -8,6 +8,7 @@ pub(crate) mod catalog;
 pub(crate) mod journal;
 pub(crate) mod managers;
 pub(crate) mod provider;
+pub(crate) mod service;
 pub(crate) mod tools;
 pub(crate) mod versions;
 use serde::Serialize;

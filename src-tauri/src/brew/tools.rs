@@ -243,7 +243,7 @@ fn perform(
             let added = replace_tap(cache, &repo);
             Ok(serde_json::json!({"tap":repo,"added":added,"message":message}).to_string())
         }
-        Services => services(),
+        Services => super::service::list(),
         Config => call(&["config"]),
         Doctor => call(&["doctor"]),
         Update => call(&["update"]),

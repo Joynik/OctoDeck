@@ -28,3 +28,20 @@ test("reject malformed services and dependencies before rendering", () => {
     expect(isPackage(row)).toBe(true);
     expect(isPackage({ ...row, dependencies: [null] })).toBe(false);
 });
+test("service metadata includes log paths but never returns environment or command fields", () => {
+    const [row] = parseServices(
+        JSON.stringify([
+            {
+                name: "db",
+                status: "started",
+                user: "root",
+                command: "private",
+                log_path: "/logs/db.log",
+                error_log_path: "/logs/error.log",
+            },
+        ]),
+    );
+    expect(row.log_path).toBe("/logs/db.log");
+    expect(row.error_log_path).toBe("/logs/error.log");
+    expect(row).not.toHaveProperty("command");
+});

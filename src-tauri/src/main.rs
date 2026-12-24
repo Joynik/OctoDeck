@@ -39,6 +39,7 @@ fn main() -> tauri::Result<()> {
             brew::managers::manager_offers,
             brew::managers::install_manager,
             brew::tools::tool,
+            brew::service::service_file,
             brew::catalog::applications,
             brew::catalog::media,
             brew::catalog::show_application,

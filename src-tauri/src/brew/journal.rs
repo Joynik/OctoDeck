@@ -318,6 +318,7 @@ pub(super) fn execute(
         Some(&("tap-info" | "outdated" | "info" | "formulae" | "casks" | "--version" | "--cache"))
     ) || args == ["tap"]
         || args == ["services", "list", "--json"]
+        || args == ["services", "info", "--all", "--json"]
         || args.contains(&"--dry-run")
     {
         return query(command, 120);
