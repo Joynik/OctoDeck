@@ -5,6 +5,7 @@ import * as React from "react";
 import { labels } from "@/i18n";
 import { useSettingsIssue } from "@/issues";
 
+import { settingHints } from "./setting-hints";
 import { Button } from "./ui/button";
 
 type Paths = {
@@ -106,7 +107,7 @@ export function LocalPaths({
                             <span className="min-w-0 grow break-all">
                                 {name}
                                 {isPython && interpreters.length > 0 ? (
-                                    <small>{labels.pythonDefault[lang]}</small>
+                                    <small>{settingHints.pythonDefault[lang]}</small>
                                 ) : (
                                     <small className="select-text" title={location}>
                                         {location ?? (paths ? labels.notDetected[lang] : "…")}

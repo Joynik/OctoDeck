@@ -366,7 +366,12 @@ mod tests {
                 .collect::<Vec<_>>(),
             [15, 14, 13, 9]
         );
-        let preferred = discover(vec![root.clone()], Some(root.join("python3.13")));
+        let file = root.join("local-paths.json");
+        let selection = std::collections::BTreeMap::from([("python3", root.join("python3.13"))]);
+        crate::storage::write(&file, &selection).unwrap();
+        let mut restored: std::collections::BTreeMap<String, PathBuf> =
+            serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+        let preferred = discover(vec![root.clone()], restored.remove("python3"));
         assert_eq!(minor_version(&preferred[0]), Some(13));
         assert_eq!(preferred.len(), 4);
         fs::remove_dir_all(root).unwrap();

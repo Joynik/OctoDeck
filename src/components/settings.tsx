@@ -353,7 +353,7 @@ export default function Settings({
                                         <OrderGrip
                                             index={index}
                                             move={move}
-                                            hint={t("orderHint")}
+                                            hint={settingHints.orderHint[lang]}
                                             disabled={managers.writing}
                                         >
                                             <ManagerIcon
@@ -386,7 +386,7 @@ export default function Settings({
                                         </div>
                                     </div>
                                 ))}
-                                <p>{t("orderHint")}</p>
+                                <p>{settingHints.orderHint[lang]}</p>
                             </div>
                         </ManagerSettings>
                     </>

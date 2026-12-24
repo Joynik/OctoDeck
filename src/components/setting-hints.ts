@@ -1,4 +1,14 @@
 export const settingHints = {
+    orderHint: [
+        "Drag sections or use the arrows. Managers in the same ecosystem share a section.",
+        "Перетаскивайте разделы или используйте стрелки. Менеджеры одной экосистемы объединяются.",
+        "Перетягуйте розділи або використовуйте стрілки. Менеджери однієї екосистеми об’єднуються.",
+    ],
+    pythonDefault: [
+        "Default after restart. Switching in pip is temporary.",
+        "По умолчанию после перезапуска. В pip можно временно выбрать другую версию.",
+        "Типова версія після перезапуску. У pip можна тимчасово вибрати іншу.",
+    ],
     launch: [
         "Unlock ToolAtlas before showing its contents.",
         "Подтверждать вход перед показом содержимого ToolAtlas.",

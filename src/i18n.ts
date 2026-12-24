@@ -233,11 +233,6 @@ export const labels = {
         "Шукайте stable, beta, nightly, компонент або цільову платформу. Активний набір інструментів видалити не можна.",
     ],
     fullHistory: ["View history", "Вся история", "Вся історія"],
-    orderHint: [
-        "Drag sections or use the arrows. Managers in the same ecosystem share a section.",
-        "Перетаскивайте разделы или используйте стрелки. Менеджеры одной экосистемы объединяются.",
-        "Перетягуйте розділи або використовуйте стрілки. Менеджери однієї екосистеми об’єднуються.",
-    ],
     managerOrder: ["Manager order", "Порядок менеджеров", "Порядок менеджерів"],
     moveUp: ["Move up", "Переместить выше", "Перемістити вище"],
     moveDown: ["Move down", "Переместить ниже", "Перемістити нижче"],
@@ -350,11 +345,6 @@ export const labels = {
         "Підписи до піктограм менеджерів",
     ],
     showLabels: ["Show", "Показывать", "Показувати"],
-    pythonDefault: [
-        "Default after restart. Switching in pip is temporary.",
-        "По умолчанию после перезапуска. В pip можно временно выбрать другую версию.",
-        "Типова версія після перезапуску. У pip можна тимчасово вибрати іншу.",
-    ],
     pythonInterpreter: ["Python interpreter", "Интерпретатор Python", "Інтерпретатор Python"],
     pipGlobal: [
         "Global packages of this Python installation.",

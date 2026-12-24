@@ -382,6 +382,7 @@ svg {
 }
 [data-slot="button"],
 [data-slot="select-trigger"],
+[data-slot="select-item"],
 input[data-slot],
 table[data-slot] {
     font-size: 1rem;
@@ -935,7 +936,7 @@ h3 {
     opacity: 0.5;
     cursor: default;
 }
-.popup > div:first-child,
+.popup > div:first-child:not([role="menuitem"]),
 .popup small,
 .popup pre {
     display: block;
@@ -1973,6 +1974,7 @@ main nav [data-slot="button"] {
     content: " · ";
 }
 .manager-missing .manager-option {
+    min-height: 51px;
     border: 0;
     box-shadow: none;
     padding: 9px 14px;
