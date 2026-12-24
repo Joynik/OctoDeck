@@ -2,6 +2,11 @@ export const languages = ["English", "Русский", "Українська"];
 export const labels = {
     remote: ["Remote Mac", "Удалённый Mac", "Віддалений Mac"],
     sshConnect: ["Connect", "Подключиться", "Підключитися"],
+    sshUnknown: [
+        "Connection lost. Refresh the remote inventory before retrying.",
+        "Связь потеряна. Результат неизвестен. Обновите удалённый список перед повтором.",
+        "Зв’язок втрачено. Результат невідомий. Оновіть віддалений список перед повтором.",
+    ],
     sshFailed: [
         "Check SSH keys, known_hosts and Homebrew on the remote Mac.",
         "Проверьте ключи SSH, known_hosts и Homebrew на удалённом Mac.",
@@ -1035,6 +1040,7 @@ export const labels = {
 
 export function message(text: string, lang: number) {
     if (
+        text === "sshUnknown" ||
         text === "sshFailed" ||
         text === "backupError" ||
         text === "privateRequired" ||

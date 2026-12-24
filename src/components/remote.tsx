@@ -116,7 +116,16 @@ export default function Remote({
             title: command,
             keys: [JSON.stringify(["ssh", host, request.id, request.cask])],
             run: async () => {
-                await invoke("remote_action", { ...request, confirmed: command });
+                try {
+                    await invoke("remote_action", { ...request, confirmed: command });
+                } catch (err) {
+                    if (active.current === host) {
+                        show(undefined);
+                        preview(undefined);
+                        active.current = "";
+                    }
+                    throw err;
+                }
                 if (active.current === host) {
                     await connect();
                 }

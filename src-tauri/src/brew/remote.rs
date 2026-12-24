@@ -25,6 +25,11 @@ mod tests {
         let mut row = inventory(&data).unwrap().remove(0);
         let cmd = plan("kiri", "upgrade", &row).unwrap();
         assert!(tools::checked(&cmd, Some(&plan("other", "upgrade", &row).unwrap())).is_err());
+        let mut changed = data.clone();
+        changed["formulae"][0]["revision"] = serde_json::json!(2);
+        let rev = inventory(&changed).unwrap().remove(0);
+        assert_eq!(rev.latest, "2_2");
+        assert!(tools::checked(&plan("kiri", "upgrade", &rev).unwrap(), Some(&cmd)).is_err());
         row.current = "3".into();
         assert!(tools::checked(&plan("kiri", "upgrade", &row).unwrap(), Some(&cmd)).is_err());
         row.pinned = true;
@@ -92,23 +97,12 @@ fn inventory(data: &Value) -> Result<Vec<Row>, String> {
                 .as_str()
                 .filter(|v| valid(v))
                 .ok_or("format")?;
-            let current = if cask {
-                item["installed"].as_str()
-            } else {
-                item["linked_keg"]
-                    .as_str()
-                    .or_else(|| item["installed"].as_array()?.last()?["version"].as_str())
-            };
-            let latest = if cask {
-                &item["version"]
-            } else {
-                &item["versions"]["stable"]
-            };
+            let (current, latest) = super::package::versions(item, cask);
             rows.push(Row {
                 id: id.into(),
                 cask,
                 current: current.unwrap_or_default().into(),
-                latest: latest.as_str().unwrap_or_default().into(),
+                latest,
                 pinned: item["pinned"] == true,
                 outdated: item["outdated"] == true,
             });
@@ -180,7 +174,10 @@ pub(crate) async fn remote_action(
                 &mut transport(&host, &format!("{op} {flag} {id}"))?,
                 display.clone(),
             )
-            .map_err(|e| e.to_string())?;
+            .map_err(|_| "sshUnknown")?;
+            if out.status.code() == Some(255) {
+                return Err("sshUnknown".into());
+            }
             if !out.status.success() {
                 return Err("sshFailed".into());
             }

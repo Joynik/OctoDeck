@@ -62,28 +62,32 @@ pub(super) fn lifecycle(item: &Value) -> (Option<&'static str>, Option<String>) 
         .join(" · ");
     (Some(state), (!details.is_empty()).then_some(details))
 }
+pub(super) fn versions(item: &Value, cask: bool) -> (Option<&str>, String) {
+    let current = if cask {
+        item["installed"].as_str()
+    } else {
+        item["linked_keg"]
+            .as_str()
+            .or_else(|| item["installed"].as_array()?.last()?["version"].as_str())
+    };
+    let latest = if cask {
+        item["version"].as_str()
+    } else {
+        item["versions"]["stable"].as_str()
+    };
+    let revision = item["revision"].as_u64().unwrap_or_default();
+    let mut latest = latest.unwrap_or_default().to_owned();
+    if revision > 0 && !latest.is_empty() {
+        latest.push_str(&format!("_{revision}"))
+    }
+    (current, latest)
+}
 impl Package {
     pub(super) fn parse(item: &Value, cask: bool) -> Result<Self, String> {
         let id = item[if cask { "full_token" } else { "full_name" }]
             .as_str()
             .ok_or("format")?;
-        let current = if cask {
-            item["installed"].as_str()
-        } else {
-            item["linked_keg"]
-                .as_str()
-                .or_else(|| item["installed"].as_array()?.last()?["version"].as_str())
-        };
-        let latest = if cask {
-            item["version"].as_str()
-        } else {
-            item["versions"]["stable"].as_str()
-        };
-        let revision = item["revision"].as_u64().unwrap_or_default();
-        let mut latest = latest.unwrap_or_default().to_owned();
-        if revision > 0 && !latest.is_empty() {
-            latest.push_str(&format!("_{revision}"))
-        }
+        let (current, latest) = versions(item, cask);
         let mut dependencies = Vec::new();
         let mut add = |values: &Value, kind: bool| {
             if let Some(list) = values.as_array() {
