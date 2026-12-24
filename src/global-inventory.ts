@@ -71,3 +71,6 @@ export function bookmarked(m: Manager, stars: string[], items: Map<string, Entry
             );
         });
 }
+export function matchesEntry(p: Entry, term: string) {
+    return [p.id, p.name, p.detail].join(" ").toLowerCase().includes(term);
+}

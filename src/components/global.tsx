@@ -11,6 +11,7 @@ import {
     forgetInventory,
     type Inventory,
     keyFor,
+    matchesEntry,
     readInventory,
 } from "@/global-inventory";
 import { labels } from "@/i18n";
@@ -39,7 +40,66 @@ import { useGlobalRows } from "./use-global-rows";
 const pages = new Map<string, { query: string; focus: string; catalog?: Entry[] }>();
 type Plan = { op: Operation; id: string; command: string };
 
+type Scope = {
+    siblings: Manager[];
+    visit: (source: Manager, view: View) => void;
+    interpreter?: string;
+};
+function SiblingMatches({ siblings, visit, interpreter, query }: Scope & { query: string }) {
+    const term = query.trim().toLowerCase();
+    const [counts, set] = useState<Partial<Record<Manager, number>>>({});
+    useEffect(() => {
+        let active = true;
+        const timer = setTimeout(() => {
+            void Promise.all(
+                siblings.map(async (m) => {
+                    const path = m === "pip" ? interpreter : undefined;
+                    const data =
+                        cachedInventory(m, path) ??
+                        (await readInventory(m, path, false).catch(() => undefined));
+                    return [m, data?.items.filter((p) => matchesEntry(p, term)).length] as const;
+                }),
+            ).then((pairs) => {
+                if (active) {
+                    return set(Object.fromEntries(pairs));
+                }
+                return undefined;
+            });
+        }, 300);
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [term, siblings, interpreter]);
+    const open = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            const m = siblings.find((k) => k === e.currentTarget.value);
+            if (m) {
+                pages.set(JSON.stringify([m, m === "pip" ? interpreter : undefined, "installed"]), {
+                    query,
+                    focus: "",
+                });
+                visit(m, "installed");
+            }
+        },
+        [query, visit, siblings, interpreter],
+    );
+    return (
+        <div className="flex flex-wrap gap-1">
+            {siblings.map((m) =>
+                counts[m] ? (
+                    <Button variant="ghost" size="sm" key={m} value={m} onClick={open}>
+                        {managers[m][0]} · {counts[m]}
+                    </Button>
+                ) : null,
+            )}
+        </div>
+    );
+}
 export function GlobalPackages({
+    siblings,
+    visit,
+    interpreter,
     submit,
     reserved,
     invalidateManager,
@@ -57,7 +117,8 @@ export function GlobalPackages({
 
     following,
     toggle,
-}: Locale &
+}: Scope &
+    Locale &
     SideProps & {
         submit: Submit;
         reserved: Set<string>;
@@ -473,6 +534,15 @@ export function GlobalPackages({
                             </Button>
                         )}
                     </div>
+                )}
+                {view === "installed" && !!query.trim() && !!siblings.length && (
+                    <SiblingMatches
+                        key={query}
+                        query={query}
+                        siblings={siblings}
+                        visit={visit}
+                        interpreter={interpreter}
+                    />
                 )}
                 {browse && ollama && <p>{t("modelHint")}</p>}
                 {browse && manager === "android" && <p>{t("sdkHint")}</p>}

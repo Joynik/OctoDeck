@@ -33,6 +33,10 @@ export function About({ lang }: { lang: number }) {
                         <ExternalLink />
                         GitHub
                     </Button>
+                    <Button size="sm" variant="ghost" value={repo + "/releases"} onClick={open}>
+                        <ExternalLink />
+                        {labels.release[lang]}
+                    </Button>
                     <Button size="sm" variant="outline" value={repo + "/issues/new"} onClick={open}>
                         <MessageSquareWarning />
                         {labels.feedback[lang]}

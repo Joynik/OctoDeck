@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useCallback, useState } from "react";
 
-import { bookmarked, type Entry, type Inventory, keyFor } from "@/global-inventory";
+import { bookmarked, type Entry, type Inventory, keyFor, matchesEntry } from "@/global-inventory";
 import { save, saved } from "@/preferences";
 
 import { useTagFilter } from "./annotations";
@@ -98,9 +98,7 @@ export function useGlobalRows(
                 (p) =>
                     (browse || !ids || ids.has(keyFor(manager, p))) &&
                     (!updates || p.latest) &&
-                    (browse ||
-                        !term ||
-                        [p.id, p.name, p.detail].join(" ").toLowerCase().includes(term)),
+                    (browse || !term || matchesEntry(p, term)),
             ),
         [
             browse,

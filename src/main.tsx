@@ -29,6 +29,8 @@ import { createRoot } from "react-dom/client";
 import { CatalogContext, categories, useCatalogMetadata } from "@/catalog";
 import { InventoryBody, InventoryScroll } from "@/components/inventory-list";
 import {
+    ecosystem,
+    ecosystemMembers,
     enabledGroups,
     type Group,
     groupFor,
@@ -197,6 +199,13 @@ function App({
     const openWorkspace = useCallback(() => setScreen("workspace"), []);
     const openDashboard = useCallback(() => setScreen("dashboard"), []);
     const [view, setView] = useState<View>("installed");
+    const siblings = useMemo(
+        () =>
+            ecosystemMembers(ecosystem(groupFor(manager)), enabled, availability).filter(
+                (m) => m !== manager,
+            ),
+        [manager, enabled, availability],
+    );
     const globalPage = manager !== "brew";
     const [python, setPython] = useState<string>();
     const [globalCounts, setGlobalCounts] = useState<Partial<Record<Manager, number>>>({});
@@ -1230,6 +1239,9 @@ function App({
                                 />
                             ) : globalPage && view !== "history" && view !== "news" ? (
                                 <GlobalPackages
+                                    siblings={siblings}
+                                    visit={switchManager}
+                                    interpreter={python}
                                     key={
                                         manager +
                                         view +
