@@ -41,6 +41,9 @@ pub(super) fn catalog_package(id: &str, cask: bool) -> Package {
             })
             .into(),
         dependency: false,
+        requested: None,
+        lifecycle: None,
+        reason: None,
         path: None,
         id: id.into(),
         name: id.into(),

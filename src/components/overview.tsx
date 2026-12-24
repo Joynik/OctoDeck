@@ -15,6 +15,7 @@ import { LocalInfo } from "@/components/media";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
+import { relations } from "@/package-status";
 
 export function Source({ item, lang }: { item: Package; lang: number }) {
     if (!item.cask || !item.host) {
@@ -50,17 +51,24 @@ export function Overview({
         void invoke("open_website", { address: item.homepage }).catch(() => fail(true));
     }, [item.homepage]);
     const location = item.current && (item.location || item.path);
-    const direct = item.dependencies.map(([id, cask]) => ({
-        id,
-        cask,
-        target: installed.find((p) => p.id === id && p.cask === cask),
-    }));
-    const reverse = installed
-        .filter((p) => p.dependencies.some(([id, cask]) => id === item.id && cask === item.cask))
-        .map((target) => ({ id: target.id, cask: target.cask, target }));
+    const { direct, reverse } = React.useMemo(() => relations(item, installed), [item, installed]);
     return (
         <>
             <dl className="facts">
+                {item.lifecycle && (
+                    <>
+                        <dt>{t("problems")}</dt>
+                        <dd>
+                            {t(item.lifecycle)} {item.reason}
+                        </dd>
+                    </>
+                )}
+                {(item.dependency || item.requested) && (
+                    <>
+                        <dt>{t("installMode")}</dt>
+                        <dd>{t(item.dependency ? "dependency" : "explicitInstall")}</dd>
+                    </>
+                )}
                 {item.current && (
                     <>
                         <dt>{t("current")}</dt>
@@ -126,7 +134,7 @@ export function Overview({
                                 {t(label)}
                                 <small>{rows.length}</small>
                             </h3>
-                            {rows.map(({ id, cask, target }) =>
+                            {rows.map(({ id, cask, target, depth }) =>
                                 target ? (
                                     <Button
                                         key={String(cask) + id}
@@ -134,7 +142,10 @@ export function Overview({
                                         data-id={String(cask) + ":" + id}
                                         onClick={visit}
                                     >
-                                        <span>{target.name}</span>
+                                        <span>
+                                            {depth > 1 ? "↳ " + depth + " · " : ""}
+                                            {target.name}
+                                        </span>
                                         <small>{cask ? "Cask" : "Formula"}</small>
                                         <ChevronRight />
                                     </Button>

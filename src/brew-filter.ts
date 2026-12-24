@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import { key, type Package } from "./brew-package";
 import { categories, membership } from "./catalog";
+import { installationMatches, problem } from "./package-status";
 type Filter = {
     globalPage: boolean;
     changes: boolean;
@@ -15,6 +16,7 @@ type Filter = {
     browsing: boolean;
     currentSource: string;
     group: number;
+    installMode: number;
     status: number;
     exclusions: Set<string>;
     hideInstalled: boolean;
@@ -37,6 +39,7 @@ export function useBrewFilter({
     browsing,
     currentSource,
     group,
+    installMode,
     status,
     exclusions,
     hideInstalled,
@@ -82,10 +85,11 @@ export function useBrewFilter({
 
         const matches = scope.filter(
             (p) =>
+                (tab !== 0 || installationMatches(p, installMode)) &&
                 (!currentSource || p.tap === currentSource) &&
                 (!group || memberships.get(key(p))?.includes(group)) &&
                 (!status ||
-                    [false, p.outdated, p.pinned, p.dependency, exclusions.has(key(p))][status]) &&
+                    [false, p.outdated, p.pinned, problem(p), exclusions.has(key(p))][status]) &&
                 (!browsing || !hideInstalled || !p.current) &&
                 (!kind || kind === (p.cask ? 2 : 1)) &&
                 (!term ||
@@ -115,6 +119,7 @@ export function useBrewFilter({
         currentSource,
         group,
         memberships,
+        installMode,
         status,
         exclusions,
         hideInstalled,

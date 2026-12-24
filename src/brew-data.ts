@@ -29,6 +29,11 @@ export function isPackage(v: unknown): v is Package {
         [v.path, v.host, v.repository, v.location, v.homepage].every(
             (x) => x === undefined || x === null || typeof x === "string",
         ) &&
+        (v.requested === null || v.requested === undefined || typeof v.requested === "boolean") &&
+        (v.lifecycle === null ||
+            v.lifecycle === undefined ||
+            ["disabled", "deprecated", "unlisted"].includes(String(v.lifecycle))) &&
+        (v.reason === null || v.reason === undefined || typeof v.reason === "string") &&
         (v.linked === undefined || typeof v.linked === "boolean") &&
         Array.isArray(v.dependencies) &&
         v.dependencies.every(

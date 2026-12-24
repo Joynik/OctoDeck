@@ -14,6 +14,8 @@ type Props = {
     packages: Package[];
     currentSource: string;
     group: number;
+    installMode?: number;
+    setInstallMode: (i: number) => void;
     status: number;
     hideInstalled?: boolean;
     change: (filter: FilterChange) => void;
@@ -23,6 +25,8 @@ export default function FilterPanel({
     packages,
     currentSource,
     group,
+    installMode,
+    setInstallMode,
     status,
     hideInstalled,
     change,
@@ -34,11 +38,17 @@ export default function FilterPanel({
     );
     const filterChoices = useMemo(
         () => ({
+            install: [
+                labels.all[lang],
+                labels.hideDependencies[lang],
+                labels.explicitInstall[lang],
+                labels.dependency[lang],
+            ],
             status: [
                 labels.all[lang],
                 labels.outdated[lang],
                 labels.pinned[lang],
-                labels.dependency[lang],
+                labels.problems[lang],
                 labels.excluded[lang],
             ],
             categories: categories.map((k) => labels[k][lang]),
@@ -60,6 +70,14 @@ export default function FilterPanel({
     return (
         <>
             <div className="batch filters">
+                {installMode !== undefined && (
+                    <Choice
+                        label={t("installMode")}
+                        options={filterChoices.install}
+                        value={installMode}
+                        change={setInstallMode}
+                    />
+                )}
                 <Choice
                     label={t("source")}
                     options={filterChoices.sources}

@@ -18,6 +18,9 @@ pub(crate) struct Package {
     pub(super) linked: bool,
     pub(super) tap: String,
     pub(super) dependency: bool,
+    pub(super) requested: Option<bool>,
+    pub(super) lifecycle: Option<&'static str>,
+    pub(super) reason: Option<String>,
     pub(super) path: Option<String>,
     #[serde(skip)]
     pub(super) cleanup: Vec<Value>,
@@ -41,6 +44,21 @@ pub(crate) fn github_repository(url: &tauri::Url) -> Option<String> {
     valid(&repo).then_some(repo)
 }
 
+pub(super) fn lifecycle(item: &Value) -> (Option<&'static str>, Option<String>) {
+    let (state, prefix) = if item["disabled"] == true {
+        ("disabled", "disable")
+    } else if item["deprecated"] == true {
+        ("deprecated", "deprecation")
+    } else {
+        return (None, None);
+    };
+    let details = ["date", "reason", "replacement_formula", "replacement_cask"]
+        .into_iter()
+        .filter_map(|suffix| item[format!("{prefix}_{suffix}")].as_str())
+        .collect::<Vec<_>>()
+        .join(" · ");
+    (Some(state), (!details.is_empty()).then_some(details))
+}
 impl Package {
     pub(super) fn parse(item: &Value, cask: bool) -> Result<Self, String> {
         let id = item[if cask { "full_token" } else { "full_name" }]
@@ -107,6 +125,20 @@ impl Package {
             let path = Path::new("/opt/homebrew/Cellar").join(name).join(version);
             path.is_dir().then(|| path.to_string_lossy().into_owned())
         });
+        let receipt = if cask {
+            item
+        } else {
+            item["installed"]
+                .as_array()
+                .and_then(|list| {
+                    list.iter()
+                        .find(|r| r["version"].as_str() == current)
+                        .or_else(|| list.last())
+                })
+                .unwrap_or(&Value::Null)
+        };
+        let requested = receipt["installed_on_request"].as_bool();
+        let (lifecycle, reason) = lifecycle(item);
         Ok(Self {
             cleanup: item["artifacts"]
                 .as_array()
@@ -137,11 +169,11 @@ impl Package {
             auto_updates: cask && item["auto_updates"] == true,
             pinned: item["pinned"] == true,
             linked: !cask && item["linked_keg"].is_string(),
-            dependency: !cask
-                && item["installed"]
-                    .as_array()
-                    .and_then(|list| list.last())
-                    .is_some_and(|v| v["installed_on_request"] == false),
+            dependency: requested == Some(false)
+                || (requested.is_none() && receipt["installed_as_dependency"] == true),
+            requested,
+            lifecycle,
+            reason,
             tap: item["tap"].as_str().unwrap_or_default().into(),
             path: catalog::app_path(item),
         })
@@ -157,5 +189,25 @@ impl Package {
         } else {
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn linked_receipt_drives_origin_and_disabled_takes_priority() {
+        let p=Package::parse(&serde_json::json!({"full_name":"tool","linked_keg":"2","installed":[{"version":"2","installed_on_request":true},{"version":"1","installed_on_request":false}],"deprecated":true,"disabled":true,"disable_reason":"unsupported"}),false).unwrap();
+        assert_eq!(p.requested, Some(true));
+        assert!(!p.dependency);
+        assert_eq!(p.lifecycle, Some("disabled"));
+        assert_eq!(p.reason.as_deref(), Some("unsupported"));
+        let cask = Package::parse(
+            &serde_json::json!({"full_token":"app","deprecated":true}),
+            true,
+        )
+        .unwrap();
+        assert_eq!(cask.requested, None);
+        assert_eq!(cask.lifecycle, Some("deprecated"));
     }
 }

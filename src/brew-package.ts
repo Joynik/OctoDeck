@@ -5,6 +5,9 @@ export type Package = {
     homepage?: string;
     tap: string;
     dependency: boolean;
+    requested?: boolean | null;
+    lifecycle?: "disabled" | "deprecated" | "unlisted" | null;
+    reason?: string | null;
     path: string | null;
     name: string;
     id: string;

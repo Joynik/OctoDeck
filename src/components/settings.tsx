@@ -28,7 +28,16 @@ const sections = [
     [
         "interface",
         PanelsTopLeft,
-        ["managerIcons", "managerLabels", "density", "font", "fontSize", "motion", "language"],
+        [
+            "managerIcons",
+            "managerLabels",
+            "installMode",
+            "density",
+            "font",
+            "fontSize",
+            "motion",
+            "language",
+        ],
     ],
     ["diskAccess", HardDrive, ["diskAuto"]],
     ["aboutApp", Info, ["feedback", "version"]],
@@ -176,6 +185,17 @@ export default function Settings({ appearance, reorder, ...managers }: Props) {
                                     managerLabels,
                                     setManagerLabels,
                                     [t("showLabels"), t("hide")],
+                                ],
+                                [
+                                    "installMode",
+                                    appearance.installMode,
+                                    appearance.setInstallMode,
+                                    [
+                                        t("all"),
+                                        t("hideDependencies"),
+                                        t("explicitInstall"),
+                                        t("dependency"),
+                                    ],
                                 ],
                                 [
                                     "density",

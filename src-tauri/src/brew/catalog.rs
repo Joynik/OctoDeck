@@ -35,6 +35,7 @@ pub(super) fn app_path(item: &Value) -> Option<String> {
 }
 pub(super) fn enrich(p: &mut Package, index: &Value) {
     let data = &index[if p.cask { "casks" } else { "formulae" }][&p.id];
+    (p.lifecycle, p.reason) = super::package::lifecycle(data);
     p.description = data["desc"].as_str().unwrap_or_default().into();
     if let Some(name) = data["names"][0].as_str() {
         p.name = name.into()

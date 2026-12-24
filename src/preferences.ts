@@ -8,6 +8,7 @@ const defaults = {
     theme: 0,
     accent: 0,
     view: 0,
+    installMode: 1,
     collapse: 0,
     hideRight: 0,
     managerOrder: [] as string[],

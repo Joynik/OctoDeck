@@ -149,6 +149,17 @@ function App({
         restore,
     } = useBrewNavigation();
     const appearance = useAppearance();
+    const [override, changeMode] = useState<{ base: number; mode: number }>();
+    const defaultMode = appearance.installMode;
+    const installMode = override?.base === defaultMode ? override.mode : defaultMode;
+    const chooseMode = useCallback(
+        (next: number) => {
+            changeMode({ base: defaultMode, mode: next });
+            select("");
+            setPage(0);
+        },
+        [select, setPage, defaultMode],
+    );
     const { lang, managerLabels, managerIcons } = appearance;
     const {
         settings,
@@ -373,6 +384,7 @@ function App({
         browsing,
         currentSource,
         group,
+        installMode,
         status,
         exclusions,
         hideInstalled,
@@ -697,6 +709,7 @@ function App({
                 return;
             }
             navigate(0, true);
+            changeMode({ base: defaultMode, mode: 0 });
             setPage(Math.floor(position / pageSize));
             select(id);
             requestAnimationFrame(() => {
@@ -715,7 +728,7 @@ function App({
                 document.querySelector("aside")?.scrollTo?.(0, 0);
             });
         },
-        [select, setPage, installed, navigate],
+        [select, setPage, installed, navigate, defaultMode],
     );
     const goUpdates = useCallback(() => navigate(1), [navigate]);
     const title = pages[tab];
@@ -798,6 +811,11 @@ function App({
                     {!p.cask && p.linked === false && otherName(p.id, preferenceFor(p)) && (
                         <span className="tag" title={preferenceFor(p)}>
                             {t("unlinked")}
+                        </span>
+                    )}
+                    {p.lifecycle && (
+                        <span className="tag caution" title={p.reason ?? t(p.lifecycle)}>
+                            {t(p.lifecycle)}
                         </span>
                     )}
                     {p.dependency && <small title={t("dependency")}>↳</small>}
@@ -1229,6 +1247,8 @@ function App({
                                     </div>
                                     {filterOpen && (
                                         <FilterPanel
+                                            installMode={tab === 0 ? installMode : undefined}
+                                            setInstallMode={chooseMode}
                                             lang={lang}
                                             packages={packages}
                                             currentSource={currentSource}
@@ -1316,6 +1336,7 @@ function App({
                                             query,
                                             kind,
                                             source,
+                                            installMode,
                                             status,
                                             group,
                                             sort,

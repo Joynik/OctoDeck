@@ -24,6 +24,7 @@ export function useAppearance() {
     const [accent, setAccent] = usePreference("accent", 6);
     const [managerLabels, setManagerLabels] = usePreference("managerLabels", 2);
     const [managerIcons, setManagerIcons] = usePreference("managerIcons", 2);
+    const [installMode, setInstallMode] = usePreference("installMode", 4);
     const [density, setDensity] = usePreference("density", 3);
     const [font, setFont] = usePreference("font", 3);
     const [fontSize, setSize] = usePreference("fontSize", 5);
@@ -71,6 +72,8 @@ export function useAppearance() {
         setManagerLabels,
         managerIcons,
         setManagerIcons,
+        installMode,
+        setInstallMode,
         density,
         setDensity,
         font,
