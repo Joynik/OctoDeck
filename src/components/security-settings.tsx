@@ -5,6 +5,7 @@ import { labels, message } from "@/i18n";
 import { useSettingsIssue } from "@/issues";
 import type { Guard } from "@/queue";
 
+import { settingHints } from "./setting-hints";
 import { Checkbox } from "./ui/checkbox";
 
 const rules = ["launch", "removal", "batch", "cleanup", "restore", "quarantine"] as const;
@@ -53,8 +54,12 @@ export function SecuritySettings({ lang }: { lang: number }) {
             <div className="settings-grid">
                 {rules.map((k) => (
                     <label className="setting" key={k}>
-                        {labels[k][lang]}
+                        <span>
+                            {labels[k][lang]}
+                            <small>{settingHints[k][lang]}</small>
+                        </span>
                         <Checkbox
+                            aria-label={labels[k][lang]}
                             disabled={!data || busy}
                             checked={!!data?.[k]}
                             value={k}

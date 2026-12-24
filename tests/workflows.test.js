@@ -149,16 +149,25 @@ mock.module("@tauri-apps/api/core", () => ({
         const values = {
             remote_inventory: [],
             remote_action: "brew install --formula demo",
-            manager_offers: args.missing?.includes("pnpm")
+            manager_offers: args.missing?.includes("pipx")
                 ? [
                       {
-                          manager: "pnpm",
-                          package: "pnpm",
-                          version: "11",
-                          command: "brew install --formula homebrew/core/pnpm",
+                          manager: "pipx",
+                          package: "pipx",
+                          command: "brew install pipx",
+                          version: "1.7",
                       },
                   ]
-                : [],
+                : args.missing?.includes("pnpm")
+                  ? [
+                        {
+                            manager: "pnpm",
+                            package: "pnpm",
+                            version: "11",
+                            command: "brew install --formula homebrew/core/pnpm",
+                        },
+                    ]
+                  : [],
             manager_versions: {
                 brew: "7.0.22",
                 npm: "12.2.3",
@@ -946,6 +955,12 @@ appTest(
             false,
         );
         expect(calls.some(([cmd]) => cmd === "start_ollama")).toBe(false);
+        await waitFor(() =>
+            document.querySelector('.manager-tiles button[aria-label="Install pipx"]'),
+        );
+        expect(
+            document.querySelector('.manager-tiles button[aria-label="Install pipx"]').title,
+        ).toContain("pipx 1.7");
         await click("Start Ollama");
         await waitFor(() => !button("Start Ollama"));
         expect(calls.filter(([cmd]) => cmd === "start_ollama")).toHaveLength(1);
@@ -1579,6 +1594,8 @@ appTest(
         item("mas:news").click();
         await waitFor(() => item("mas:news").getAttribute("aria-checked") === "false");
         expect(item("news").getAttribute("aria-checked")).toBe("true");
+        await tab("security");
+        expect(document.querySelectorAll(".settings-grid label small")).toHaveLength(6);
         await tab("tags");
         await waitFor(() => document.querySelector(".tag-cloud button"));
         document.querySelector(".tag-cloud button").click();

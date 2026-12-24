@@ -1912,13 +1912,15 @@ main nav [data-slot="button"] {
     text-align: center;
 }
 .manager-tiles label {
-    padding: 19px 7px 12px;
-    min-height: 130px;
+    padding: 10px 6px 6px;
+    gap: 4px;
+    min-height: max(108px, 8.5rem);
+    justify-content: flex-start;
     overflow-wrap: anywhere;
 }
 .manager-tiles label > :is(img, svg) {
-    width: 31px;
-    height: 31px;
+    width: 26px;
+    height: 26px;
 }
 .manager-tiles .manager-option:hover,
 .manager-option[data-active="true"] {
@@ -1927,6 +1929,22 @@ main nav [data-slot="button"] {
 .manager-option[data-active="true"] {
     background: var(--soft);
     box-shadow: none;
+}
+.manager-tiles .manager-option > :is(button, small) {
+    position: absolute;
+    left: 5px;
+    top: 5px;
+    color: var(--ink);
+}
+.manager-tiles .manager-option > small {
+    padding: 5px;
+}
+.manager-tiles label > span {
+    line-height: 1.25;
+}
+.manager-tiles :is(.component-name, .component-version, small) {
+    line-height: 1.25;
+    font-size: 0.84rem;
 }
 .manager-tiles [data-slot="checkbox"] {
     position: absolute;
@@ -1975,7 +1993,7 @@ main nav [data-slot="button"] {
     border-top: 1px solid var(--line);
     border-radius: 0;
 }
-.manager-option > button {
+.manager-missing .manager-option > button {
     white-space: normal;
     height: auto;
     padding: 6px;
@@ -2103,7 +2121,7 @@ main nav [data-slot="button"] {
 }
 .segments button[aria-pressed="true"] {
     background: var(--bg);
-    border-color: color-mix(in srgb, var(--primary) 15%, var(--line));
+    border-color: color-mix(in srgb, var(--primary) 78%, var(--line));
     box-shadow: 0 1px 2px #00000009;
     color: var(--fg);
 }
@@ -2214,6 +2232,7 @@ main nav [data-slot="button"] {
     border-radius: 10px;
 }
 .segments button {
+    padding: 4px 10px;
     height: auto;
     white-space: normal;
     border: 1px solid transparent;

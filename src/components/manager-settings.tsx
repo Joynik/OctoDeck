@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Beer, RefreshCw } from "lucide-react";
+import { Beer, Download, LoaderCircle, RefreshCw } from "lucide-react";
 import { Dialog } from "radix-ui";
 import * as React from "react";
 
@@ -24,10 +24,16 @@ import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 function InstallOption({
     offer,
+    compact,
     install,
     busy,
     lang,
-}: Locale & { offer: ManagerOffer; install: (offer: ManagerOffer) => void; busy: boolean }) {
+}: Locale & {
+    compact: boolean;
+    offer: ManagerOffer;
+    install: (offer: ManagerOffer) => void;
+    busy: boolean;
+}) {
     const [open, setOpen] = React.useState(false);
     const confirm = React.useCallback(() => {
         setOpen(false);
@@ -37,13 +43,28 @@ function InstallOption({
         <Dialog.Root open={open} onOpenChange={setOpen}>
             <Dialog.Trigger asChild>
                 <Button
-                    variant="link"
-                    size="xs"
+                    variant={compact ? "ghost" : "link"}
+                    size={compact ? "icon-xs" : "xs"}
                     disabled={busy}
-                    title={labels.installWithBrew[lang] + " · " + offer.command}
+                    title={
+                        labels.installWithBrew[lang] +
+                        " · " +
+                        offer.package +
+                        " " +
+                        offer.version +
+                        " · " +
+                        offer.command
+                    }
+                    aria-label={labels.install[lang] + " " + offer.package}
                 >
-                    <Beer aria-hidden="true" />
-                    {labels.install[lang]} {offer.package}
+                    {compact ? (
+                        <Download />
+                    ) : (
+                        <>
+                            <Beer aria-hidden="true" />
+                            {labels.install[lang]} {offer.package}
+                        </>
+                    )}
                 </Button>
             </Dialog.Trigger>
             <Dialog.Portal>
@@ -258,11 +279,19 @@ export function ManagerSettings({
                     )
                     .map((offer) =>
                         installing === offer.package ? (
-                            <small key={offer.package}>
-                                {labels.installingManager[lang]} {offer.package}…
+                            <small
+                                key={offer.package}
+                                title={labels.installingManager[lang] + " " + offer.package}
+                            >
+                                {absent ? (
+                                    labels.installingManager[lang] + " " + offer.package + "…"
+                                ) : (
+                                    <LoaderCircle className="animate-spin" size={15} />
+                                )}
                             </small>
                         ) : (
                             <InstallOption
+                                compact={!absent}
                                 key={offer.command + offer.version}
                                 offer={offer}
                                 install={install}

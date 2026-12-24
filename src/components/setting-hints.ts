@@ -1,4 +1,34 @@
 export const settingHints = {
+    launch: [
+        "Unlock ToolAtlas before showing its contents.",
+        "Подтверждать вход перед показом содержимого ToolAtlas.",
+        "Підтверджувати вхід перед показом вмісту ToolAtlas.",
+    ],
+    removal: [
+        "Confirm before uninstalling a package.",
+        "Запрашивать подтверждение перед удалением пакета.",
+        "Запитувати підтвердження перед видаленням пакунка.",
+    ],
+    batch: [
+        "Confirm actions on multiple packages at once.",
+        "Подтверждать операции сразу с несколькими пакетами.",
+        "Підтверджувати дії з кількома пакунками одночасно.",
+    ],
+    cleanup: [
+        "Confirm before Homebrew removes cached files.",
+        "Подтверждать очистку кэша и старых версий Homebrew.",
+        "Підтверджувати очищення кешу та старих версій Homebrew.",
+    ],
+    restore: [
+        "Confirm before adding packages to the restore queue.",
+        "Подтверждать добавление пакетов в очередь восстановления.",
+        "Підтверджувати додавання пакунків до черги відновлення.",
+    ],
+    quarantine: [
+        "Confirm changes to the macOS quarantine flag.",
+        "Подтверждать изменение статуса карантина программы в macOS.",
+        "Підтверджувати зміну стану карантину програми в macOS.",
+    ],
     installCommand: [
         "Copy a command for Terminal.",
         "Команда для установки через Терминал.",
