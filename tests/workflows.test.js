@@ -423,7 +423,13 @@ appTest(
         expect(document.querySelector(".cards")).toBeTruthy();
         await click("Show list");
         await click("Exclude from updates");
-        await click("Updates");
+        const updatesTab = document.querySelector('.group-nav [aria-label="Updates"]');
+        updatesTab.click();
+        await waitFor(
+            () =>
+                updatesTab.getAttribute("aria-current") === "page" &&
+                document.querySelector("section")?.textContent.includes("No updates"),
+        );
         expect(document.querySelector("section").textContent).toContain("No updates");
         await click("Installed");
         await click("Include in updates");
