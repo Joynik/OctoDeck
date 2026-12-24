@@ -39,8 +39,10 @@ export default function Remote({
     const [busy, wait] = React.useState(false);
     const [error, fail] = React.useState("");
     const active = React.useRef("");
+    const generation = React.useRef(0);
     useIssue("SSH", message(error, lang));
     const reset = React.useCallback((value: string) => {
+        generation.current++;
         active.current = "";
         change(value);
         show(undefined);
@@ -61,25 +63,34 @@ export default function Remote({
         preview(undefined);
     }, []);
     const connect = React.useCallback(async () => {
+        const token = ++generation.current;
         wait(true);
         fail("");
         preview(undefined);
         show(undefined);
         try {
             const rows = await invoke<Row[]>("remote_inventory", { host });
+            if (token !== generation.current) {
+                return;
+            }
             active.current = host;
             show(rows);
             const next = [host, ...saved("remoteHosts").filter((h) => h !== host)].slice(0, 10);
             setProfiles(next);
             save("remoteHosts", next);
         } catch (e) {
-            fail(String(e));
+            if (token === generation.current) {
+                fail(String(e));
+            }
         } finally {
-            wait(false);
+            if (token === generation.current) {
+                wait(false);
+            }
         }
     }, [host]);
     const inspect = React.useCallback(
         async (e: React.MouseEvent<HTMLButtonElement>) => {
+            const token = ++generation.current;
             const { value, dataset } = e.currentTarget;
             const request = {
                 host,
@@ -95,11 +106,17 @@ export default function Remote({
                     ...request,
                     confirmed: null,
                 });
-                preview({ command, request });
+                if (token === generation.current) {
+                    preview({ command, request });
+                }
             } catch (err) {
-                fail(String(err));
+                if (token === generation.current) {
+                    fail(String(err));
+                }
             } finally {
-                wait(false);
+                if (token === generation.current) {
+                    wait(false);
+                }
             }
         },
         [host],
@@ -120,8 +137,10 @@ export default function Remote({
                     await invoke("remote_action", { ...request, confirmed: command });
                 } catch (err) {
                     if (active.current === host) {
+                        wait(false);
                         show(undefined);
                         preview(undefined);
+                        generation.current++;
                         active.current = "";
                     }
                     throw err;
@@ -134,6 +153,7 @@ export default function Remote({
     }, [host, plan, submit, connect]);
     React.useEffect(
         () => () => {
+            generation.current++;
             active.current = "";
         },
         [],
