@@ -1,4 +1,27 @@
 use super::*;
+fn mark_absence(p: &mut Package, names: &std::collections::HashSet<&str>, data: &Value) {
+    if p.tap
+        != if p.cask {
+            "homebrew/cask"
+        } else {
+            "homebrew/core"
+        }
+        || p.current.is_empty()
+        || !matches!(p.lifecycle, None | Some("unlisted"))
+    {
+        return;
+    }
+    let Some(index) = data.as_object().filter(|v| !v.is_empty()) else {
+        return;
+    };
+    if names.is_empty() {
+        return;
+    }
+    let token = p.id.rsplit('/').next().unwrap_or_default();
+    p.lifecycle =
+        (!names.contains(token) && !names.contains(p.id.as_str()) && !index.contains_key(token))
+            .then_some("unlisted");
+}
 pub(super) fn tap_packages(taps: &[Value], cask: bool) -> Vec<String> {
     let mut ids = Vec::new();
     let field = if cask { "caskNames" } else { "formulaNames" };
@@ -141,6 +164,13 @@ pub(crate) async fn load(
             warnings.push_str(&notices);
             repositories = taps;
             for (names, cask) in [(formulae, false), (casks, true)] {
+                if notices.trim().is_empty() {
+                    let known = names.split_whitespace().collect();
+                    let data = &index[if cask { "casks" } else { "formulae" }];
+                    for p in packages.iter_mut().filter(|p| p.cask == cask) {
+                        mark_absence(p, &known, data);
+                    }
+                }
                 let mut seen: std::collections::HashSet<_> = packages
                     .iter()
                     .filter(|p| p.cask == cask)
@@ -181,4 +211,28 @@ pub(crate) async fn load(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod lifecycle_tests {
+    use super::*;
+    #[test]
+    fn absence_needs_both_catalogs_and_a_known_source() {
+        let mut p = catalog_package("gone", false);
+        p.current = "1".into();
+        let names = std::collections::HashSet::from(["other"]);
+        let data = serde_json::json!({"other":{}});
+        mark_absence(&mut p, &names, &Value::Null);
+        assert_eq!(p.lifecycle, None);
+        mark_absence(&mut p, &names, &data);
+        assert_eq!(p.lifecycle, Some("unlisted"));
+        mark_absence(&mut p, &std::collections::HashSet::from(["gone"]), &data);
+        assert_eq!(p.lifecycle, None);
+        p.tap = "private/tap".into();
+        mark_absence(&mut p, &names, &data);
+        assert_eq!(p.lifecycle, None);
+        p.lifecycle = Some("disabled");
+        mark_absence(&mut p, &names, &data);
+        assert_eq!(p.lifecycle, Some("disabled"));
+    }
 }
