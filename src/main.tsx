@@ -335,8 +335,8 @@ function App({
         clearPicked,
     });
     const pathChanged = useCallback(
-        (key: string) => {
-            if (key === "brew" || key === "appdir") {
+        (pathKey: string) => {
+            if (pathKey === "brew" || pathKey === "appdir") {
                 changeRoot();
             }
             void scan();

@@ -141,7 +141,6 @@ export function useBrewInventory({
         brewOccupied,
         error,
         stale,
-        changeRoot,
         lastCheck,
         request,
         load,
