@@ -244,11 +244,13 @@ fn collect(
     live: Option<bool>,
     timeout: std::time::Duration,
 ) -> std::io::Result<std::process::Output> {
+    use std::os::unix::process::CommandExt;
     use std::{
         io::Error,
         time::{Duration, Instant},
     };
     let mut child = command
+        .process_group(0)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -273,6 +275,15 @@ fn collect(
             break status;
         }
         if Instant::now() >= deadline {
+            // SAFETY: this unreaped child is the leader of a dedicated process group.
+            // A strictly positive pgid prevents signalling our own group.
+            if let Ok(group) = i32::try_from(child.id())
+                && group > 1
+            {
+                unsafe {
+                    libc::killpg(group, libc::SIGKILL);
+                }
+            }
             let _ = child.kill();
             let _ = child.wait();
             return Err(Error::new(

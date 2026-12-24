@@ -3106,6 +3106,7 @@ name = "toolatlas"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "libc",
  "plist",
  "serde",
  "serde_json",
