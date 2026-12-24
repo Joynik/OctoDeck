@@ -14,6 +14,10 @@ import { Button } from "./ui/button";
 import { WeeklyBars } from "./weekly-bars";
 
 type Info = {
+    deprecated?: string;
+    yanked?: boolean;
+    advisories?: string[] | null;
+    checked?: number;
     url: string;
     latest: string;
     description?: string;
@@ -117,6 +121,26 @@ export function RegistryInfo({ manager, name, version, lang, following, toggle }
     const repo = info.repo ? "https://github.com/" + info.repo : undefined;
     return (
         <section className="registry-info">
+            {info.deprecated && (
+                <p>
+                    {t("deprecated")} · {info.deprecated}
+                </p>
+            )}
+            {info.yanked && <p>{t("yanked")}</p>}
+            {manager === "uv" && (
+                <details>
+                    <summary>PyPI · {t("advisories")}</summary>
+                    <p>
+                        {name} · {version || info.latest} ·{" "}
+                        {info.checked ? new Date(info.checked).toLocaleString(locale) : "—"}
+                    </p>
+                    <p>
+                        {info.advisories
+                            ? info.advisories.join(", ") || t("noReports")
+                            : t("unknown")}
+                    </p>
+                </details>
+            )}
             <p className="select-text">{info.description}</p>
             <div className="flex flex-wrap gap-1">
                 {link(info.url, registries[manager])}

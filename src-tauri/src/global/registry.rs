@@ -49,7 +49,7 @@ fn npm(data: &Value, name: &str, version: &str) -> Result<Value, String> {
         "url":format!("https://www.npmjs.com/package/{name}"),
         "latest": latest,
         "date": data["time"][latest],
-        "description": v["description"].as_str(),
+        "deprecated":v["deprecated"].as_str(),"description": v["description"].as_str(),
         "author": v["author"].as_str().or_else(||v["author"]["name"].as_str()),
         "license": v["license"].as_str().or_else(||v["license"]["type"].as_str()),
         "runtime": v["engines"]["node"].as_str(),
@@ -72,6 +72,30 @@ fn npm(data: &Value, name: &str, version: &str) -> Result<Value, String> {
     }
     Ok(result)
 }
+fn advisory_ids(data: &Value) -> Option<Vec<&str>> {
+    data["vulnerabilities"]
+        .as_array()?
+        .iter()
+        .filter(|row| row["withdrawn"].is_null())
+        .map(|row| {
+            row["id"]
+                .as_str()
+                .filter(|id| !id.is_empty() && id.len() <= 128)
+        })
+        .collect()
+}
+#[test]
+fn unavailable_is_distinct_from_no_advisories() {
+    assert_eq!(advisory_ids(&json!({})), None);
+    assert_eq!(advisory_ids(&json!({"vulnerabilities":[{}]})), None);
+    assert_eq!(advisory_ids(&json!({"vulnerabilities":[]})), Some(vec![]));
+    assert_eq!(
+        advisory_ids(
+            &json!({"vulnerabilities":[{"id":"PYSEC-1"},{"id":"OLD","withdrawn":"2025"}]})
+        ),
+        Some(vec!["PYSEC-1"])
+    );
+}
 fn python(data: &Value, name: &str, version: &str) -> Result<Value, String> {
     let latest = text(&data["info"], "version");
     let older = if !version.is_empty() && version != latest {
@@ -81,7 +105,8 @@ fn python(data: &Value, name: &str, version: &str) -> Result<Value, String> {
     } else {
         None
     };
-    let info = &older.as_ref().unwrap_or(data)["info"];
+    let selected = older.as_ref().unwrap_or(data);
+    let info = &selected["info"];
     let urls = &info["project_urls"];
     let get = |keys: &[&str]| {
         urls.as_object()
@@ -105,6 +130,9 @@ fn python(data: &Value, name: &str, version: &str) -> Result<Value, String> {
         "url":format!("https://pypi.org/project/{name}/"),
         "latest": latest,
         "date": data["urls"][0]["upload_time"],
+        "yanked":info["yanked"].as_bool(),
+        "advisories":advisory_ids(selected),
+        "checked":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d|d.as_millis()),
         "description": info["summary"].as_str(),
         "author": info["author"].as_str(),
         "license": info["license_expression"].as_str().or_else(||info["license"].as_str().filter(|s|s.len()<100)),
@@ -143,7 +171,7 @@ fn cargo(data: &Value, name: &str, version: &str) -> Result<Value, String> {
         "url":format!("https://crates.io/crates/{name}"),
         "date": find(latest).map(|x|text(x,"created_at")),
         "latest": latest,
-        "description": krate["description"].as_str(),
+        "yanked":v["yanked"].as_bool(),"description": krate["description"].as_str(),
         "license": v["license"].as_str(),
         "runtime": v["rust_version"].as_str(),
         "bytes": v["crate_size"].as_u64(),

@@ -1,5 +1,12 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    yanked: ["Version withdrawn", "Версия отозвана", "Версію відкликано"],
+    advisories: ["Known vulnerabilities", "Известные уязвимости", "Відомі вразливості"],
+    noReports: [
+        "No reports for this release in PyPI",
+        "В PyPI нет сообщений для этой версии",
+        "У PyPI немає повідомлень для цієї версії",
+    ],
     binaryFolder: ["Executables", "Исполняемые файлы", "Виконувані файли"],
     sizeEstimate: [
         "Estimate · download / installed",
