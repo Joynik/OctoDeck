@@ -6,6 +6,7 @@ import { readInventory } from "@/global-inventory";
 import { labels } from "@/i18n";
 import type { Activity, RecordEntry } from "@/operation-types";
 
+import { DiskSummary } from "./disk-summary";
 import {
     type Group,
     type Manager,
@@ -200,6 +201,7 @@ export default function Dashboard({
                     </div>
                 ))}
                 <p className="muted">{busy ? t("checking") : t("partialTotals")}</p>
+                <DiskSummary ids={ids} paused={busy} lang={lang} />
                 <div className="bar">
                     <h2>{t("history")}</h2>
                     <Button variant="ghost" onClick={showHistory}>

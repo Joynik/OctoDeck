@@ -165,6 +165,13 @@ mock.module("@tauri-apps/api/core", () => ({
                     { name: "two", modified: yesterday.getTime(), cask: true, version: "2" },
                 ],
             },
+            disk_usage: {
+                available: true,
+                points: [
+                    [172800, 1048576],
+                    [259200, 2097152],
+                ],
+            },
             catalog_metadata: { beta: { groups: ["productivity", "ai"], icon: null } },
             discovery: args.cask ? { beta: "150" } : { alpha: "95" },
             preferences: args.initial,
@@ -244,6 +251,8 @@ test("a slow startup refresh allows navigation and does not enqueue abandoned ca
     expect(document.querySelector(".dashboard").textContent).toContain("Homebrew");
     expect(document.querySelector(".dashboard").textContent).toContain("Mac App Store");
     expect(document.querySelector(".dashboard").textContent).toContain("—");
+    await waitFor(() => document.querySelector(".disk-summary")?.textContent.includes("2 MiB"));
+    expect(calls.some(([cmd, args]) => cmd === "disk_usage" && args.refresh)).toBe(false);
     await click("Homebrew");
     await waitFor(() => document.querySelector("tbody")?.textContent.includes("Cached Alpha"));
     await click("Updates");

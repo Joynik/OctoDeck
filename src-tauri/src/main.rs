@@ -2,6 +2,7 @@
 compile_error!("ToolAtlas requires Apple Silicon.");
 
 mod brew;
+mod disk;
 mod global;
 mod receipts;
 mod storage;
@@ -32,6 +33,7 @@ fn main() -> tauri::Result<()> {
             global::search_global,
             storage::persist,
             storage::snapshot,
+            disk::disk_usage,
             receipts::receipt_changes,
             brew::inventory::load,
             brew::managers::manager_offers,

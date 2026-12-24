@@ -333,6 +333,13 @@ export const labels = {
     launchApp: ["Open", "Открыть", "Відкрити"],
     finder: ["Show in Finder", "Показать в Finder", "Показати у Finder"],
 
+    brewCache: ["Homebrew cache", "Кэш Homebrew", "Кеш Homebrew"],
+    brewLogs: ["Homebrew logs", "Журналы Homebrew", "Журнали Homebrew"],
+    diskScope: [
+        "Standard folders only. Caskroom excludes moved apps. Change since first measurement.",
+        "Стандартные папки. Caskroom не включает перенесённые приложения. Изменение с первого замера.",
+        "Стандартні теки. Caskroom не включає переміщені програми. Зміна від першого вимірювання.",
+    ],
     diskUsage: ["Size on disk", "Размер на диске", "Розмір на диску"],
     bundleVersion: ["App version", "Версия приложения", "Версія програми"],
 

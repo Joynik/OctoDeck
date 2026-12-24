@@ -2019,3 +2019,39 @@ main nav [data-slot="button"] {
 .summary-history small {
     flex: none;
 }
+.disk-summary {
+    margin: 26px 0;
+}
+.disk-summary p {
+    margin: 6px 0 12px;
+}
+.disk-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) minmax(100px, 2fr) 100px 100px;
+    gap: 12px;
+    align-items: center;
+    padding: 7px 0;
+    font-variant-numeric: tabular-nums;
+}
+.disk-row strong,
+.disk-row small {
+    text-align: right;
+}
+.disk-row meter {
+    width: 100%;
+}
+.dashboard meter {
+    appearance: none;
+    height: 7px;
+    border: 0;
+    background: none;
+}
+.dashboard meter::-webkit-meter-bar {
+    background: var(--line);
+    border: 0;
+    border-radius: 5px;
+}
+.dashboard meter::-webkit-meter-optimum-value {
+    background: var(--blue);
+    border-radius: 5px;
+}
