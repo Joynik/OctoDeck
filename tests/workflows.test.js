@@ -37,7 +37,7 @@ for (const prop of [
 }
 document.body.innerHTML = '<div id="root"></div>';
 const calls = [];
-const installedManagers = [
+const allManagers = [
     "brew",
     "mas",
     "cargo",
@@ -57,6 +57,7 @@ const installedManagers = [
     "ollama",
     "skills",
 ];
+let installedManagers = [...allManagers];
 let corruptSettings = false;
 let ollamaRunning = false;
 const startup = Promise.withResolvers();
@@ -262,130 +263,190 @@ const button = (name) =>
 async function click(name) {
     await waitFor(() => button(name) && !button(name).disabled);
     button(name).click();
+    if (name === "Settings") {
+        await waitFor(() => document.querySelector(".settings-nav input"));
+    }
     await Bun.sleep(35);
 }
-test("a slow startup refresh allows navigation and does not enqueue abandoned catalog pages", async () => {
-    await import("../src/main.tsx");
-    await waitFor(() => document.querySelector(".dashboard h1")?.textContent === "Dashboard");
-    expect(document.querySelector(".dashboard").textContent).toContain("Homebrew");
-    expect(document.querySelector(".dashboard").textContent).toContain("Mac App Store");
-    expect(document.querySelector(".dashboard").textContent).toContain("—");
-    await waitFor(() => document.querySelector(".disk-summary")?.textContent.includes("2 MiB"));
-    expect(calls.some(([cmd, args]) => cmd === "disk_usage" && args.refresh)).toBe(false);
-    expect(document.querySelector(".disk-summary .usage-ring").textContent).toContain("8 MiB");
-    expect(document.querySelectorAll(".dashboard .ecosystem-stats")).toHaveLength(2);
-    await click("Homebrew");
-    await waitFor(() => document.querySelector("tbody")?.textContent.includes("Cached Alpha"));
-    await click("Updates");
-    await click("Select filtered");
-    expect(button("Update selected").disabled).toBe(true);
-    await click("All packages");
-    await click("Mac App Store");
-    await waitFor(() => document.querySelector(".global-packages"));
-    await click("Settings");
-    expect(document.querySelector(".settings")).toBeTruthy();
-    await click("Back");
-    await click("Homebrew");
-    expect(calls.filter(([cmd]) => cmd === "load")).toHaveLength(1);
-    expect(document.querySelector("tbody").textContent).toContain("Cached Alpha");
-    startup.resolve([[pkg], ""]);
-    await waitFor(
-        () =>
-            document.querySelector("tbody") &&
-            !document.querySelector("tbody").textContent.includes("Cached Alpha"),
-    );
-    await click("Updates");
-    if (button("Clear")) {
-        await click("Clear");
-    }
-    await click("Installed");
-});
-test("settings, exclusions, batch failure, tools and explicit cleanup confirmation", async () => {
-    await import("../src/main.tsx");
-    await waitFor(() => document.querySelector("tbody")?.textContent.includes("Alpha"));
-    await click("Cask");
-    expect(document.querySelector("tbody")?.textContent ?? "").not.toContain("Alpha");
-    await click("Formula");
-    expect(document.querySelector("tbody").textContent).toContain("Alpha");
-    await click("All");
-    expect(document.querySelector(".package-kinds button").getAttribute("aria-pressed")).toBe(
-        "true",
-    );
-    await click("Settings");
-    expect(document.querySelector(".settings").textContent).toContain("Appearance");
-    expect(document.querySelector(".settings").textContent).toContain("About ToolAtlas");
-    await click("Local paths");
-    const pathReads = calls.filter(([cmd]) => cmd === "load").length;
-    await waitFor(() =>
-        document.querySelector('.settings button[title="Local paths · brew"]:not([disabled])'),
-    );
-    document.querySelector('.settings button[title="Local paths · brew"]:not([disabled])').click();
-    await waitFor(() => calls.filter(([cmd]) => cmd === "load").length > pathReads);
-    expect(calls.findLast(([cmd]) => cmd === "load")[1].reuse).toBe(false);
-    await click("About ToolAtlas");
-    await click("Report an issue");
-    expect(calls.findLast(([cmd]) => cmd === "open_website")[1].address).toBe(
-        "https://github.com/Joynik/ToolAtlas/issues/new",
-    );
-    await click("Back");
-    await click("Show cards");
-    expect(document.querySelector(".cards")).toBeTruthy();
-    await click("Show list");
-    await click("Exclude from updates");
-    await click("Updates");
-    expect(document.querySelector("section").textContent).toContain("No updates");
-    await click("Installed");
-    await click("Include in updates");
-    await click("Updates");
-    await click("Select filtered");
-    await click("Update selected");
-    await click("Select failed updates");
-    expect(document.querySelector("section [role=alert]")).toBeNull();
-    await waitFor(() => document.querySelector('header [aria-label="Notifications"] .danger'));
-    expect(button("Update selected")).toBeTruthy();
-    await click("Taps");
-    await waitFor(() => document.querySelector(".operations")?.textContent.includes("user/repo"));
-    await click("Trust tap");
-    expect(document.querySelector(".plan").textContent).toContain("load code");
-    await click("Cancel");
-    const inventories = calls.filter(([cmd]) => cmd === "load").length;
-    const reads = calls.filter(([, a]) => a.tool === "taps").length;
-    await click("Trust tap");
-    await click("Confirm");
-    await waitFor(() => button("Revoke trust"));
-    expect(calls.filter(([cmd]) => cmd === "load")).toHaveLength(inventories);
-    expect(calls.filter(([, a]) => a.tool === "taps")).toHaveLength(reads);
-    await click("Services");
-    await waitFor(() => button("Restart"));
-    await click("Mac apps");
-    await click("Adopt apps");
-    await waitFor(() => document.querySelector(".operations").textContent.includes("Beta.app"));
-    await click("Beta");
-    await waitFor(() => document.querySelector(".plan"));
-    expect(document.querySelector(".operations .data-row").disabled).toBe(false);
-    await click("Beta");
-    expect(calls.filter(([, a]) => a.tool === "adopt" && a.confirmed === null)).toHaveLength(2);
-    await click("Brewfile");
-    expect(button("Export")).toBeTruthy();
-    await click("Cleanup");
-    await click("Preview");
-    expect(calls.findLast(([, a]) => a.tool === "cleanup")[1].confirmed).toBeNull();
-    await click("Cancel");
-    expect(calls.filter(([, a]) => a.tool === "cleanup")).toHaveLength(1);
-    await click("Preview");
-    await click("Confirm");
-    expect(calls.findLast(([, a]) => a.tool === "cleanup")[1].confirmed).toBe("preview-output");
-    await click("Diagnostics");
-    await click("Run");
-    await waitFor(() =>
-        document.querySelector("aside .tool-console")?.textContent.includes("test output"),
-    );
-    await click("History");
-    expect(document.querySelector("h1").textContent).toBe("History");
-}, 15000);
 
-test("favorites preserve the package and Formula has no Finder shortcut", async () => {
-    await import("../src/main.tsx");
+function appTest(name, scenario, options = {}) {
+    test(
+        name,
+        async () => {
+            const { mount } = await import("../src/main.tsx");
+            const { readInventory, forgetInventory } = await import("../src/global-inventory");
+            calls.length = 0;
+            localStorage.clear();
+            installedManagers = allManagers.filter((m) => !options.missing?.includes(m));
+            firstLoad = !!options.slow;
+            ollamaRunning = !!options.running;
+            delayedMas = undefined;
+            slowInstall = undefined;
+            delayedModel = undefined;
+            if (options.enabled) {
+                localStorage.setItem(
+                    "enabledManagers",
+                    JSON.stringify(["brew", "mas", ...options.enabled]),
+                );
+            }
+            if (options.cachedMas) {
+                forgetInventory("mas");
+                await readInventory("mas", undefined, false);
+            }
+            const unmount = mount(document.getElementById("root"));
+            try {
+                if (!options.slow) {
+                    await waitFor(() => document.querySelector(".dashboard h1"));
+                    await click("Homebrew");
+                    await waitFor(
+                        () =>
+                            document.querySelector("tbody")?.textContent.includes("Alpha") &&
+                            !document.querySelector("tbody")?.textContent.includes("Cached Alpha"),
+                    );
+                    if (options.favorites) {
+                        await click("Favorites");
+                    }
+                }
+                await scenario();
+            } finally {
+                unmount();
+                localStorage.clear();
+            }
+        },
+        options.timeout,
+    );
+}
+appTest(
+    "a slow startup refresh allows navigation and does not enqueue abandoned catalog pages",
+    async () => {
+        await waitFor(() => document.querySelector(".dashboard h1")?.textContent === "Dashboard");
+        expect(document.querySelector(".dashboard").textContent).toContain("Homebrew");
+        expect(document.querySelector(".dashboard").textContent).toContain("Mac App Store");
+        expect(document.querySelector(".dashboard").textContent).toContain("—");
+        await waitFor(() => document.querySelector(".disk-summary")?.textContent.includes("2 MiB"));
+        expect(calls.some(([cmd, args]) => cmd === "disk_usage" && args.refresh)).toBe(false);
+        expect(document.querySelector(".disk-summary .usage-ring").textContent).toContain("8 MiB");
+        expect(document.querySelectorAll(".dashboard .ecosystem-stats")).toHaveLength(2);
+        await click("Homebrew");
+        await waitFor(() => document.querySelector("tbody")?.textContent.includes("Cached Alpha"));
+        await click("Updates");
+        await click("Select filtered");
+        expect(button("Update selected").disabled).toBe(true);
+        await click("All packages");
+        await click("Mac App Store");
+        await waitFor(() => document.querySelector(".global-packages"));
+        await click("Settings");
+        expect(document.querySelector(".settings")).toBeTruthy();
+        await click("Back");
+        await click("Homebrew");
+        expect(calls.filter(([cmd]) => cmd === "load")).toHaveLength(1);
+        expect(document.querySelector("tbody").textContent).toContain("Cached Alpha");
+        startup.resolve([[pkg], ""]);
+        await waitFor(
+            () =>
+                document.querySelector("tbody") &&
+                !document.querySelector("tbody").textContent.includes("Cached Alpha"),
+        );
+        await click("Updates");
+        if (button("Clear")) {
+            await click("Clear");
+        }
+        await click("Installed");
+    },
+    { slow: true },
+);
+appTest(
+    "settings, exclusions, batch failure, tools and explicit cleanup confirmation",
+    async () => {
+        await waitFor(() => document.querySelector("tbody")?.textContent.includes("Alpha"));
+        await click("Cask");
+        expect(document.querySelector("tbody")?.textContent ?? "").not.toContain("Alpha");
+        await click("Formula");
+        expect(document.querySelector("tbody").textContent).toContain("Alpha");
+        await click("All");
+        expect(document.querySelector(".package-kinds button").getAttribute("aria-pressed")).toBe(
+            "true",
+        );
+        await click("Settings");
+        expect(document.querySelector(".settings").textContent).toContain("Appearance");
+        expect(document.querySelector(".settings").textContent).toContain("About ToolAtlas");
+        await click("Local paths");
+        const pathReads = calls.filter(([cmd]) => cmd === "load").length;
+        await waitFor(() =>
+            document.querySelector('.settings button[title="Local paths · brew"]:not([disabled])'),
+        );
+        document
+            .querySelector('.settings button[title="Local paths · brew"]:not([disabled])')
+            .click();
+        await waitFor(() => calls.filter(([cmd]) => cmd === "load").length > pathReads);
+        expect(calls.findLast(([cmd]) => cmd === "load")[1].reuse).toBe(false);
+        await click("About ToolAtlas");
+        await click("Report an issue");
+        expect(calls.findLast(([cmd]) => cmd === "open_website")[1].address).toBe(
+            "https://github.com/Joynik/ToolAtlas/issues/new",
+        );
+        await click("Back");
+        await click("Show cards");
+        expect(document.querySelector(".cards")).toBeTruthy();
+        await click("Show list");
+        await click("Exclude from updates");
+        await click("Updates");
+        expect(document.querySelector("section").textContent).toContain("No updates");
+        await click("Installed");
+        await click("Include in updates");
+        await click("Updates");
+        await click("Select filtered");
+        await click("Update selected");
+        await click("Select failed updates");
+        expect(document.querySelector("section [role=alert]")).toBeNull();
+        await waitFor(() => document.querySelector('header [aria-label="Notifications"] .danger'));
+        expect(button("Update selected")).toBeTruthy();
+        await click("Taps");
+        await waitFor(() =>
+            document.querySelector(".operations")?.textContent.includes("user/repo"),
+        );
+        await click("Trust tap");
+        expect(document.querySelector(".plan").textContent).toContain("load code");
+        await click("Cancel");
+        const inventories = calls.filter(([cmd]) => cmd === "load").length;
+        const reads = calls.filter(([, a]) => a.tool === "taps").length;
+        await click("Trust tap");
+        await click("Confirm");
+        await waitFor(() => button("Revoke trust"));
+        expect(calls.filter(([cmd]) => cmd === "load")).toHaveLength(inventories);
+        expect(calls.filter(([, a]) => a.tool === "taps")).toHaveLength(reads);
+        await click("Services");
+        await waitFor(() => button("Restart"));
+        await click("Mac apps");
+        await click("Adopt apps");
+        await waitFor(() => document.querySelector(".operations").textContent.includes("Beta.app"));
+        await click("Beta");
+        await waitFor(() => document.querySelector(".plan"));
+        expect(document.querySelector(".operations .data-row").disabled).toBe(false);
+        await click("Beta");
+        expect(calls.filter(([, a]) => a.tool === "adopt" && a.confirmed === null)).toHaveLength(2);
+        await click("Brewfile");
+        expect(button("Export")).toBeTruthy();
+        await click("Cleanup");
+        await click("Preview");
+        expect(calls.findLast(([, a]) => a.tool === "cleanup")[1].confirmed).toBeNull();
+        await click("Cancel");
+        expect(calls.filter(([, a]) => a.tool === "cleanup")).toHaveLength(1);
+        await click("Preview");
+        await click("Confirm");
+        expect(calls.findLast(([, a]) => a.tool === "cleanup")[1].confirmed).toBe("preview-output");
+        await click("Diagnostics");
+        await click("Run");
+        await waitFor(() =>
+            document.querySelector("aside .tool-console")?.textContent.includes("test output"),
+        );
+        await click("History");
+        expect(document.querySelector("h1").textContent).toBe("History");
+    },
+    { timeout: 15000 },
+);
+
+appTest("favorites preserve the package and Formula has no Finder shortcut", async () => {
     await click("Installed");
     const favorite = document.querySelector("tbody .star");
     favorite.click();
@@ -414,61 +475,73 @@ test("favorites preserve the package and Formula has no Finder shortcut", async 
     expect(document.querySelector("tbody").textContent).toContain("Alpha");
 });
 
-test("history and queue share the main toolbar only", async () => {
-    expect(
-        document.querySelector('.bar [title="Show cards"], .bar [title="Show list"]'),
-    ).toBeTruthy();
-    await click("History");
-    expect(document.querySelector("header [title=History]").getAttribute("aria-pressed")).toBe(
-        "true",
-    );
-    await click("History");
-    await waitFor(() => document.querySelector("h1")?.textContent.includes("Favorites"));
-    expect(document.querySelector(".console .command-strip").textContent).toBe(
-        "No active operations",
-    );
-    expect(document.querySelector("nav [title=History]")).toBeNull();
-    expect(document.querySelector("header [title=History] .lucide-history")).toBeTruthy();
-    expect(document.querySelector("header [title=Queue]").textContent.trim()).toBe("");
-    await click("Settings");
-    expect(document.querySelector(".manager-rail").hidden).toBe(true);
-    const search = document.querySelector(".settings-nav input");
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(search, "Theme");
-    search.dispatchEvent(new Event("input", { bubbles: true }));
-    await waitFor(
-        () => document.querySelector(".settings section h2")?.textContent === "Appearance",
-    );
-    expect(document.querySelectorAll(".settings-nav button")).toHaveLength(1);
-    expect(document.querySelectorAll("header button:not([hidden])")).toHaveLength(1);
-    const { publishIssue } = await import("../src/issues");
-    publishIssue("Settings", "Failed to read paths", true);
-    try {
-        await waitFor(() => button("Notifications"));
-    } finally {
-        publishIssue("Settings", "");
-    }
-    await click("Back");
-    expect(document.querySelector(".manager-rail").hidden).toBe(false);
-});
+appTest(
+    "history and queue share the main toolbar only",
+    async () => {
+        expect(
+            document.querySelector('.bar [title="Show cards"], .bar [title="Show list"]'),
+        ).toBeTruthy();
+        await click("History");
+        expect(document.querySelector("header [title=History]").getAttribute("aria-pressed")).toBe(
+            "true",
+        );
+        await click("History");
+        await waitFor(() => document.querySelector("h1")?.textContent.includes("Favorites"));
+        expect(document.querySelector(".console .command-strip").textContent).toBe(
+            "No active operations",
+        );
+        expect(document.querySelector("nav [title=History]")).toBeNull();
+        expect(document.querySelector("header [title=History] .lucide-history")).toBeTruthy();
+        expect(document.querySelector("header [title=Queue]").textContent.trim()).toBe("");
+        await click("Settings");
+        expect(document.querySelector(".manager-rail").hidden).toBe(true);
+        const search = document.querySelector(".settings-nav input");
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+            search,
+            "Theme",
+        );
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+        await waitFor(
+            () => document.querySelector(".settings section h2")?.textContent === "Appearance",
+        );
+        expect(document.querySelectorAll(".settings-nav button")).toHaveLength(1);
+        expect(document.querySelectorAll("header button:not([hidden])")).toHaveLength(1);
+        const { publishIssue } = await import("../src/issues");
+        publishIssue("Settings", "Failed to read paths", true);
+        try {
+            await waitFor(() => button("Notifications"));
+        } finally {
+            publishIssue("Settings", "");
+        }
+        await click("Back");
+        expect(document.querySelector(".manager-rail").hidden).toBe(false);
+    },
+    { favorites: true },
+);
 
-test("hiding the current section keeps settings open and restores a visible page", async () => {
-    await click("Settings");
-    await click("Sidebar sections");
-    const selector = '.settings [aria-label="Favorites"]';
-    document.querySelector(selector).click();
-    await waitFor(() => !document.querySelector("nav [title=Favorites]"));
-    expect(document.querySelector(".settings")).toBeTruthy();
-    await click("Back");
-    await waitFor(() => document.querySelector("nav [aria-current=page]")?.title === "Installed");
-    await click("Settings");
-    await click("Sidebar sections");
-    document.querySelector(selector).click();
-    await click("Back");
-    await click("Favorites");
-});
+appTest(
+    "hiding the current section keeps settings open and restores a visible page",
+    async () => {
+        await click("Settings");
+        await click("Sidebar sections");
+        const selector = '.settings [aria-label="Favorites"]';
+        document.querySelector(selector).click();
+        await waitFor(() => !document.querySelector("nav [title=Favorites]"));
+        expect(document.querySelector(".settings")).toBeTruthy();
+        await click("Back");
+        await waitFor(
+            () => document.querySelector("nav [aria-current=page]")?.title === "Installed",
+        );
+        await click("Settings");
+        await click("Sidebar sections");
+        document.querySelector(selector).click();
+        await click("Back");
+        await click("Favorites");
+    },
+    { favorites: true },
+);
 
-test("sidebar icons match their sections", async () => {
-    await import("../src/main.tsx");
+appTest("sidebar icons match their sections", async () => {
     await waitFor(() => document.querySelector("nav [title=Favorites]"));
     for (const [section, icon] of Object.entries({
         Favorites: "star",
@@ -484,7 +557,7 @@ test("sidebar icons match their sections", async () => {
     }
 });
 
-test("Mac apps compares physical copies without offering removal", async () => {
+appTest("Mac apps compares physical copies without offering removal", async () => {
     await click("Mac apps");
     await waitFor(() => document.querySelector("tbody")?.textContent.includes("Intel only"));
     const body = document.querySelector("tbody");
@@ -494,8 +567,7 @@ test("Mac apps compares physical copies without offering removal", async () => {
     await click("Favorites");
 });
 
-test("tap contents, version-specific notes and local subscriptions", async () => {
-    await import("../src/main.tsx");
+appTest("tap contents, version-specific notes and local subscriptions", async () => {
     await click("Taps");
     expect(document.querySelector(".operations input")).toBeNull();
     await click("Add tap");
@@ -584,7 +656,7 @@ test("migration sends only preferences and clears owned WebView keys after succe
 
 const rows = () => document.querySelector("tbody").textContent;
 const count = () => calls.filter(([cmd]) => cmd === "discovery").length;
-test("chart tabs filter both feeds without reloading", async () => {
+appTest("chart tabs filter both feeds without reloading", async () => {
     await click("Top charts");
     await waitFor(() => document.querySelector("tbody")?.textContent.includes("Beta"));
     expect(rows().indexOf("Alpha")).toBeGreaterThan(rows().indexOf("Beta"));
@@ -596,7 +668,7 @@ test("chart tabs filter both feeds without reloading", async () => {
     expect(count()).toBe(before);
 });
 
-test("one Cask can appear in a primary category and AI", async () => {
+appTest("one Cask can appear in a primary category and AI", async () => {
     await click("Categories");
     await waitFor(() => document.querySelectorAll(".categories button").length === 21);
     expect(button("Artificial intelligence").textContent).toContain("1");
@@ -606,7 +678,7 @@ test("one Cask can appear in a primary category and AI", async () => {
     expect(rows()).not.toContain("Alpha");
 });
 
-test("recent Casks request a 30-day window and matching installs", async () => {
+appTest("recent Casks request a 30-day window and matching installs", async () => {
     await click("Recently added");
     await waitFor(() => calls.some(([cmd, a]) => cmd === "discovery" && a.since));
     const start = calls.findLast(([cmd, a]) => cmd === "discovery" && a.since)[1].since;
@@ -614,8 +686,7 @@ test("recent Casks request a 30-day window and matching installs", async () => {
     expect(calls.findLast(([cmd, a]) => cmd === "discovery" && a.days)[1].days).toBe(30);
 });
 
-test("receipt dates include terminal changes and respect package filters", async () => {
-    await import("../src/main.tsx");
+appTest("receipt dates include terminal changes and respect package filters", async () => {
     await click("Brew changes");
     await waitFor(() => document.querySelector(".changes tbody")?.textContent.includes("one"));
     expect(document.querySelector(".changes tbody").textContent).not.toContain("two");
@@ -628,7 +699,7 @@ test("receipt dates include terminal changes and respect package filters", async
     await click("Installed");
 });
 
-test("ecosystem order survives missing members, toggles and duplicates", async () => {
+appTest("ecosystem order survives missing members, toggles and duplicates", async () => {
     const { orderedGroups, ecosystems } = await import("../src/components/managers.tsx");
     const active = orderedGroups(
         ["brew", "npm", "pip", "dart", "uv", "bun", "android"],
@@ -644,7 +715,7 @@ test("ecosystem order survives missing members, toggles and duplicates", async (
     await click("Back");
 });
 
-test("manager groups keep separate caches and show combined update counts", async () => {
+appTest("manager groups keep separate caches and show combined update counts", async () => {
     const rail = document.querySelector(".manager-rail");
     expect([...rail.querySelectorAll("button[aria-pressed]")].map((b) => b.value)).toEqual([
         "brew",
@@ -714,7 +785,7 @@ test("manager groups keep separate caches and show combined update counts", asyn
     await waitFor(() => document.querySelector('nav [aria-current="page"]')?.title === "Installed");
 });
 
-test("global pip respects protected interpreters and pipx has separate actions", async () => {
+appTest("global pip respects protected interpreters and pipx has separate actions", async () => {
     await click("Settings");
     document.querySelector('.manager-options-grid button[value="pip"]').click();
     await waitFor(() => document.querySelector('.manager-rail [aria-label="Python"]'));
@@ -731,7 +802,7 @@ test("global pip respects protected interpreters and pipx has separate actions",
     await click("Homebrew");
 });
 
-test("optional managers and explicit Ollama download confirmation", async () => {
+appTest("optional managers and explicit Ollama download confirmation", async () => {
     await click("Settings");
     const start = calls.length;
     const enable = async (key) => {
@@ -788,203 +859,231 @@ test("optional managers and explicit Ollama download confirmation", async () => 
     await click("Homebrew");
 });
 
-test("missing managers are disabled, partial groups work and starting Ollama is explicit", async () => {
-    installedManagers.splice(installedManagers.indexOf("pipx"), 1);
-    installedManagers.splice(installedManagers.indexOf("pnpm"), 1);
-    await click("Settings");
-    const pnpm = document.querySelector('.manager-options-grid button[value="pnpm"]');
-    await waitFor(() => pnpm.disabled);
-    expect(pnpm.getAttribute("aria-checked")).toBe("false");
-    expect(document.querySelector('.manager-rail button[value="pnpm"]')).toBeNull();
-    expect(document.querySelector('.manager-options-grid button[value="pip"]').disabled).toBe(
-        false,
-    );
-    expect(calls.some(([cmd]) => cmd === "start_ollama")).toBe(false);
-    await click("Start Ollama");
-    await waitFor(() => !button("Start Ollama"));
-    expect(calls.filter(([cmd]) => cmd === "start_ollama")).toHaveLength(1);
-    expect(document.querySelector(".manager-options-grid").textContent).toContain("Running");
-    await click("Back");
-    await click("Python");
-    expect(document.querySelector('nav [aria-label="pipx"]')).toBeNull();
-    await click("Homebrew");
-});
+appTest(
+    "missing managers are disabled, partial groups work and starting Ollama is explicit",
+    async () => {
+        await click("Settings");
+        const pnpm = document.querySelector('.manager-options-grid button[value="pnpm"]');
+        await waitFor(() => pnpm.disabled);
+        expect(pnpm.getAttribute("aria-checked")).toBe("false");
+        expect(document.querySelector('.manager-rail button[value="pnpm"]')).toBeNull();
+        expect(document.querySelector('.manager-options-grid button[value="pip"]').disabled).toBe(
+            false,
+        );
+        expect(calls.some(([cmd]) => cmd === "start_ollama")).toBe(false);
+        await click("Start Ollama");
+        await waitFor(() => !button("Start Ollama"));
+        expect(calls.filter(([cmd]) => cmd === "start_ollama")).toHaveLength(1);
+        expect(document.querySelector(".manager-options-grid").textContent).toContain("Running");
+        await click("Back");
+        await click("Python");
+        expect(document.querySelector('nav [aria-label="pipx"]')).toBeNull();
+        await click("Homebrew");
+    },
+    { missing: ["pipx", "pnpm"], enabled: ["pip", "ollama"] },
+);
 
-test("settings preview and confirmation unlock a newly detected manager without enabling it", async () => {
-    await click("Settings");
-    await click("Install pnpm");
-    await waitFor(() => document.querySelector(".confirmation pre"));
-    expect(document.querySelector(".confirmation pre").textContent).toBe(
-        "brew install --formula homebrew/core/pnpm",
-    );
-    await click("Cancel");
-    expect(calls.some(([cmd]) => cmd === "install_manager")).toBe(false);
-    await click("Install pnpm");
-    await click("Confirm");
-    const option = document.querySelector('.manager-options-grid button[value="pnpm"]');
-    await waitFor(() => !option.disabled);
-    expect(calls.filter(([cmd]) => cmd === "install_manager")).toEqual([
-        [
-            "install_manager",
-            {
-                manager: "pnpm",
-                version: "11",
-                confirmed: "brew install --formula homebrew/core/pnpm",
-            },
-        ],
-    ]);
-    expect(option.getAttribute("aria-checked")).toBe("false");
-    expect(button("Install pnpm")).toBeUndefined();
-    option.click();
-    await waitFor(() => option.getAttribute("aria-checked") === "true");
-    await click("Back");
-});
+appTest(
+    "settings preview and confirmation unlock a newly detected manager without enabling it",
+    async () => {
+        await click("Settings");
+        await click("Install pnpm");
+        await waitFor(() => document.querySelector(".confirmation pre"));
+        expect(document.querySelector(".confirmation pre").textContent).toBe(
+            "brew install --formula homebrew/core/pnpm",
+        );
+        await click("Cancel");
+        expect(calls.some(([cmd]) => cmd === "install_manager")).toBe(false);
+        await click("Install pnpm");
+        await click("Confirm");
+        const option = document.querySelector('.manager-options-grid button[value="pnpm"]');
+        await waitFor(() => !option.disabled);
+        expect(calls.filter(([cmd]) => cmd === "install_manager")).toEqual([
+            [
+                "install_manager",
+                {
+                    manager: "pnpm",
+                    version: "11",
+                    confirmed: "brew install --formula homebrew/core/pnpm",
+                },
+            ],
+        ]);
+        expect(option.getAttribute("aria-checked")).toBe("false");
+        expect(button("Install pnpm")).toBeUndefined();
+        option.click();
+        await waitFor(() => option.getAttribute("aria-checked") === "true");
+        await click("Back");
+    },
+    { missing: ["pnpm"] },
+);
 
-test("settings display installed versions for individual and grouped managers", async () => {
-    await click("Settings");
-    const grid = document.querySelector(".manager-options-grid");
-    const row = (key) => grid.querySelector('button[value="' + key + '"]').closest("label");
-    await waitFor(() => row("brew").textContent.includes("7.0.22"));
-    expect(row("npm").textContent).toContain("npm 12.2.3");
-    expect(row("npm").textContent).toContain("npx 12.2.4");
-    expect(row("pip").textContent).toContain("Python 3.15.0");
-    expect(row("pip").textContent).toContain("pip 26.1");
-    expect(row("ollama").textContent).toContain("0.40.25");
-    expect(row("ollama").textContent).toContain("Running");
-    expect(row("pnpm").textContent).toContain("11.0.0");
-    expect(row("go").textContent).toContain("Installed");
-    await click("Back");
-});
+appTest(
+    "settings display installed versions for individual and grouped managers",
+    async () => {
+        await click("Settings");
+        const grid = document.querySelector(".manager-options-grid");
+        const row = (key) => grid.querySelector('button[value="' + key + '"]').closest("label");
+        await waitFor(() => row("brew").textContent.includes("7.0.22"));
+        expect(row("npm").textContent).toContain("npm 12.2.3");
+        expect(row("npm").textContent).toContain("npx 12.2.4");
+        expect(row("pip").textContent).toContain("Python 3.15.0");
+        expect(row("pip").textContent).toContain("pip 26.1");
+        expect(row("ollama").textContent).toContain("0.40.25");
+        expect(row("ollama").textContent).toContain("Running");
+        expect(row("pnpm").textContent).toContain("11.0.0");
+        expect(row("go").textContent).toContain("Installed");
+        await click("Back");
+    },
+    { running: true },
+);
 
-test("returning to a manager reuses its pending read and keeps cached rows visible", async () => {
-    const index = calls.length;
-    delayedMas = Promise.withResolvers();
-    await click("Mac App Store");
-    await waitFor(() =>
-        document.querySelector(".global-packages tbody")?.textContent.includes("Test package"),
-    );
-    await click("Homebrew");
-    await click("Mac App Store");
-    await waitFor(() =>
-        document.querySelector(".global-packages tbody")?.textContent.includes("Test package"),
-    );
-    expect(
-        calls.slice(index).filter(([cmd, a]) => cmd === "inventory_global" && a.manager === "mas"),
-    ).toHaveLength(1);
-    await click("Settings");
-    await click("Back");
-    await click("Homebrew");
-    delayedMas.resolve({ items: [], notice: "" });
-    delayedMas = undefined;
-    await Bun.sleep(30);
-    expect(document.querySelector("tbody").textContent).toContain("Alpha");
-});
+appTest(
+    "returning to a manager reuses its pending read and keeps cached rows visible",
+    async () => {
+        const index = calls.length;
+        delayedMas = Promise.withResolvers();
+        await click("Mac App Store");
+        await waitFor(() =>
+            document.querySelector(".global-packages tbody")?.textContent.includes("Test package"),
+        );
+        await click("Homebrew");
+        await click("Mac App Store");
+        await waitFor(() =>
+            document.querySelector(".global-packages tbody")?.textContent.includes("Test package"),
+        );
+        expect(
+            calls
+                .slice(index)
+                .filter(([cmd, a]) => cmd === "inventory_global" && a.manager === "mas"),
+        ).toHaveLength(1);
+        await click("Settings");
+        await click("Back");
+        await click("Homebrew");
+        delayedMas.resolve({ items: [], notice: "" });
+        delayedMas = undefined;
+        await Bun.sleep(30);
+        expect(document.querySelector("tbody").textContent).toContain("Alpha");
+    },
+    { cachedMas: true },
+);
 
-test("a Cask transfer allows navigation and a confirmed second job runs once, in order", async () => {
-    slowInstall = Promise.withResolvers();
-    const offset = calls.length;
-    const changes = () =>
-        calls
-            .slice(offset)
-            .filter(([cmd]) => cmd === "change")
-            .map(([, args]) => args.id);
-    await click("All packages");
-    await waitFor(() => document.querySelector('tr[data-id="true:beta"]'));
-    document.querySelector('tr[data-id="true:beta"]').click();
-    const body = document.body;
-    const primary = () => body.querySelector("aside .primary-actions button");
-    await waitFor(() => primary()?.textContent === "Install" && !primary().disabled);
-    primary().click();
-    await waitFor(() => changes().length === 1);
-    expect(primary().disabled).toBe(true);
-    await click("Mac App Store");
-    expect(document.querySelector('.manager-rail [value="brew"]').getAttribute("aria-busy")).toBe(
-        "true",
-    );
-    await click("Settings");
-    await click("Back");
-    await click("Homebrew");
-    await click("Updates");
-    await waitFor(() => primary()?.textContent === "Update" && !primary().disabled);
-    primary().click();
-    await waitFor(() => document.querySelector(".confirmation"));
-    await click("Cancel");
-    expect(changes()).toEqual(["beta"]);
-    primary().click();
-    await click("Add to queue");
-    expect(changes()).toEqual(["beta"]);
-    expect(primary().disabled).toBe(true);
-    await click("Queue");
-    await waitFor(() => document.querySelectorAll(".operation-queue .queue-row").length >= 2);
-    expect(document.querySelector(".operation-queue").textContent).toContain("Waiting");
-    await click("Remove from queue · Update · Alpha");
-    expect(primary().disabled).toBe(false);
-    await click("Queue");
-    primary().click();
-    await click("Add to queue");
-    await click("Settings");
-    slowInstall.resolve();
-    await waitFor(() => changes().length === 2 && !document.querySelector(".manager-running"));
-    expect(changes()).toEqual(["beta", "alpha"]);
-    expect(document.querySelector(".settings")).toBeTruthy();
-    await click("Back");
-});
+appTest(
+    "a Cask transfer allows navigation and a confirmed second job runs once, in order",
+    async () => {
+        slowInstall = Promise.withResolvers();
+        const offset = calls.length;
+        const changes = () =>
+            calls
+                .slice(offset)
+                .filter(([cmd]) => cmd === "change")
+                .map(([, args]) => args.id);
+        await click("All packages");
+        await waitFor(() => document.querySelector('tr[data-id="true:beta"]'));
+        document.querySelector('tr[data-id="true:beta"]').click();
+        const body = document.body;
+        const primary = () => body.querySelector("aside .primary-actions button");
+        await waitFor(() => primary()?.textContent === "Install" && !primary().disabled);
+        primary().click();
+        await waitFor(() => changes().length === 1);
+        expect(primary().disabled).toBe(true);
+        await click("Mac App Store");
+        expect(
+            document.querySelector('.manager-rail [value="brew"]').getAttribute("aria-busy"),
+        ).toBe("true");
+        await click("Settings");
+        await click("Back");
+        await click("Homebrew");
+        await click("Updates");
+        await waitFor(() => primary()?.textContent === "Update" && !primary().disabled);
+        primary().click();
+        await waitFor(() => document.querySelector(".confirmation"));
+        await click("Cancel");
+        expect(changes()).toEqual(["beta"]);
+        primary().click();
+        await click("Add to queue");
+        expect(changes()).toEqual(["beta"]);
+        expect(primary().disabled).toBe(true);
+        await click("Queue");
+        await waitFor(() => document.querySelectorAll(".operation-queue .queue-row").length >= 2);
+        expect(document.querySelector(".operation-queue").textContent).toContain("Waiting");
+        await click("Remove from queue · Update · Alpha");
+        expect(primary().disabled).toBe(false);
+        await click("Queue");
+        primary().click();
+        await click("Add to queue");
+        await click("Settings");
+        slowInstall.resolve();
+        await waitFor(() => changes().length === 2 && !document.querySelector(".manager-running"));
+        expect(changes()).toEqual(["beta", "alpha"]);
+        expect(document.querySelector(".settings")).toBeTruthy();
+        await click("Back");
+    },
+);
 
-test("a failed model pull releases the next Cask and keeps the failure in queue history", async () => {
-    delayedModel = Promise.withResolvers();
-    const offset = calls.length;
-    await click("Ollama");
-    await click("Download model");
-    const input = document.querySelector("form.bar input");
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
-        input,
-        "qwen3:4b",
-    );
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await waitFor(() => !document.querySelector("form.bar button").disabled);
-    await click("Homebrew");
-    await click("Ollama");
-    await click("Download model");
-    await waitFor(() => document.querySelector("form.bar input")?.value === "qwen3:4b");
-    await waitFor(() => !document.querySelector("form.bar button").disabled);
-    document.querySelector("form.bar button").click();
-    await click("Confirm");
-    await click("Homebrew");
-    expect(
-        document.querySelector('.manager-rail button[value="ollama"]').getAttribute("aria-busy"),
-    ).toBe("true");
-    await click("All packages");
-    await waitFor(() => document.querySelector('tr[data-id="true:beta"]'));
-    document.querySelector('tr[data-id="true:beta"]').click();
-    await waitFor(
-        () => document.querySelector("aside .primary-actions button")?.textContent === "Install",
-    );
-    document.querySelector("aside .primary-actions button").click();
-    await click("Add to queue");
-    expect(calls.slice(offset).some(([cmd]) => cmd === "change")).toBe(false);
-    await click("Settings");
-    await waitFor(() => document.querySelector(".command-strip")?.textContent.includes("25%"));
-    expect(document.querySelectorAll(".console")).toHaveLength(1);
-    await click("Command output");
-    await waitFor(() =>
-        document.querySelector(".command-output pre")?.textContent.includes("ollama pull qwen3:4b"),
-    );
-    await click("Command output");
-    delayedModel.reject(new Error("offline"));
-    delayedModel = undefined;
-    await waitFor(
-        () =>
-            calls.slice(offset).some(([cmd]) => cmd === "change") &&
-            !document.querySelector(".manager-running"),
-    );
-    await click("Back");
-    await click("Queue");
-    await waitFor(() => document.querySelector(".operation-queue"));
-    const history = document.querySelector(".operation-queue").textContent;
-    expect(history).toContain("ollama pull qwen3:4b");
-    expect(history).toContain("Failed");
-    await click("Queue");
-});
+appTest(
+    "a failed model pull releases the next Cask and keeps the failure in queue history",
+    async () => {
+        delayedModel = Promise.withResolvers();
+        const offset = calls.length;
+        await click("Ollama");
+        await click("Download model");
+        const input = document.querySelector("form.bar input");
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+            input,
+            "qwen3:4b",
+        );
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await waitFor(() => !document.querySelector("form.bar button").disabled);
+        await click("Homebrew");
+        await click("Ollama");
+        await click("Download model");
+        await waitFor(() => document.querySelector("form.bar input")?.value === "qwen3:4b");
+        await waitFor(() => !document.querySelector("form.bar button").disabled);
+        document.querySelector("form.bar button").click();
+        await click("Confirm");
+        await click("Homebrew");
+        expect(
+            document
+                .querySelector('.manager-rail button[value="ollama"]')
+                .getAttribute("aria-busy"),
+        ).toBe("true");
+        await click("All packages");
+        await waitFor(() => document.querySelector('tr[data-id="true:beta"]'));
+        document.querySelector('tr[data-id="true:beta"]').click();
+        await waitFor(
+            () =>
+                document.querySelector("aside .primary-actions button")?.textContent === "Install",
+        );
+        document.querySelector("aside .primary-actions button").click();
+        await click("Add to queue");
+        expect(calls.slice(offset).some(([cmd]) => cmd === "change")).toBe(false);
+        await click("Settings");
+        await waitFor(() => document.querySelector(".command-strip")?.textContent.includes("25%"));
+        expect(document.querySelectorAll(".console")).toHaveLength(1);
+        await click("Command output");
+        await waitFor(() =>
+            document
+                .querySelector(".command-output pre")
+                ?.textContent.includes("ollama pull qwen3:4b"),
+        );
+        await click("Command output");
+        delayedModel.reject(new Error("offline"));
+        delayedModel = undefined;
+        await waitFor(
+            () =>
+                calls.slice(offset).some(([cmd]) => cmd === "change") &&
+                !document.querySelector(".manager-running"),
+        );
+        await click("Back");
+        await click("Queue");
+        await waitFor(() => document.querySelector(".operation-queue"));
+        const history = document.querySelector(".operation-queue").textContent;
+        expect(history).toContain("ollama pull qwen3:4b");
+        expect(history).toContain("Failed");
+        await click("Queue");
+    },
+    { enabled: ["ollama"], running: true },
+);
 
 test("a held queue lets the user remove even its first waiting package", async () => {
     const { createRoot } = await import("react-dom/client");
@@ -1044,7 +1143,7 @@ test("windowed tables render the full viewport including the last package", asyn
     expect(rowRange(10000, 539460, 540, 54)[1]).toBe(10000);
 });
 
-test("icon actions expose names, hover titles and dismissible keyboard hints", async () => {
+appTest("icon actions expose names, hover titles and dismissible keyboard hints", async () => {
     const queue = document.querySelector("header .queue-trigger");
     expect(queue.title).toBe("Queue");
     for (const item of document.querySelectorAll("header button[data-size^=icon]")) {

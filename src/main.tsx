@@ -1924,8 +1924,23 @@ function App({
         </CatalogContext.Provider>
     );
 }
-const root = createRoot(document.getElementById("root")!);
-async function startApp() {
+export function mount(container: HTMLElement) {
+    const root = createRoot(container);
+    let active = true;
+    const show = (node: React.ReactNode) => {
+        if (active) {
+            root.render(node);
+        }
+    };
+    const start = () => void startApp(show, start);
+    start();
+    return () => {
+        active = false;
+        root.unmount();
+    };
+}
+
+async function startApp(show: (node: React.ReactNode) => void, retry: () => void) {
     try {
         await invoke("security_rules", { unlock: true, next: null });
     } catch {
@@ -1934,9 +1949,9 @@ async function startApp() {
             : navigator.language?.startsWith("uk")
               ? 2
               : 0;
-        root.render(
+        show(
             <div className="grid h-screen place-items-center">
-                <Button variant="outline" onClick={startApp}>
+                <Button variant="outline" onClick={retry}>
                     ToolAtlas · {labels.retry[lang]}
                 </Button>
             </div>,
@@ -1947,7 +1962,7 @@ async function startApp() {
     let snapshot: Awaited<ReturnType<typeof inventory>>;
     let initial: ManagerStatus | null = null;
     const render = (problem: string) =>
-        root.render(<App initial={initial} snapshot={snapshot} problem={problem} />);
+        show(<App initial={initial} snapshot={snapshot} problem={problem} />);
     try {
         await initialize(render);
     } catch (e) {
@@ -1967,4 +1982,3 @@ async function startApp() {
     ]);
     render("");
 }
-void startApp();
