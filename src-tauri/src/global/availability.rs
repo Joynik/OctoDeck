@@ -37,6 +37,7 @@ fn running() -> bool {
 
 #[derive(serde::Serialize)]
 pub(crate) struct Status {
+    partial: bool,
     pub(crate) installed: Vec<&'static str>,
     running: bool,
     #[serde(rename = "invalidPaths")]
@@ -50,7 +51,18 @@ fn scan(startup: Option<&[String]>) -> Status {
     // Only run external probes for visible sections until Settings opens.
     let needed = |name: &str| startup.is_none_or(|keys| keys.iter().any(|key| key == name));
     let mut installed = vec![];
-    let live = needed("ollama") && running();
+    let (live, pip) = if needed("ollama") && needed("pip") {
+        std::thread::scope(|scope| {
+            let probe = scope.spawn(running);
+            let pip = python::installed();
+            (probe.join().unwrap_or(false), pip)
+        })
+    } else {
+        (
+            needed("ollama") && running(),
+            needed("pip") && python::installed(),
+        )
+    };
     for name in [
         "cargo", "rustup", "go", "dart", "pipx", "npm", "pnpm", "mise", "mas", "uv", "bun",
     ] {
@@ -63,7 +75,7 @@ fn scan(startup: Option<&[String]>) -> Status {
             "brew",
             crate::local_paths::brew().is_ok_and(|path| executable(&path)),
         ),
-        ("pip", needed("pip") && python::installed()),
+        ("pip", pip),
         ("uvx", installed.contains(&"uv") && program("uvx").is_ok()),
         ("bunx", installed.contains(&"bun")),
         ("npx", installed.contains(&"npm") && program("npx").is_ok()),
@@ -79,6 +91,7 @@ fn scan(startup: Option<&[String]>) -> Status {
         }
     }
     Status {
+        partial: startup.is_some(),
         installed,
         running: live,
         invalid_paths: crate::local_paths::invalid_managers(),

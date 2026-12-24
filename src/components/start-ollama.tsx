@@ -6,7 +6,11 @@ import { publishIssue } from "@/issues";
 
 import type { Locale } from "./managers";
 import { Button } from "./ui/button";
-export function StartOllama({ lang, ready }: Locale & { ready: () => void }) {
+export function StartOllama({
+    lang,
+    ready,
+    disabled,
+}: Locale & { ready: () => void; disabled?: boolean }) {
     const [starting, setStarting] = React.useState(false);
     const launch = React.useCallback(async () => {
         setStarting(true);
@@ -21,7 +25,7 @@ export function StartOllama({ lang, ready }: Locale & { ready: () => void }) {
         }
     }, [lang, ready]);
     return (
-        <Button variant="outline" disabled={starting} onClick={launch}>
+        <Button variant="outline" disabled={starting || disabled} onClick={launch}>
             {starting ? labels.checking[lang] : labels.start[lang] + " Ollama"}
         </Button>
     );

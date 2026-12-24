@@ -1685,3 +1685,32 @@ appTest(
     },
     { enabled: ["pip"] },
 );
+
+appTest(
+    "manager metadata survives tab switches and refresh bypasses its cache",
+    async () => {
+        await click("Settings");
+        await waitFor(() =>
+            document.querySelector(".manager-options-grid")?.textContent.includes("7.0.22"),
+        );
+        const before = calls.length;
+        await click("Appearance");
+        await click("Package managers");
+        await click("Back");
+        await click("Settings");
+        await waitFor(() =>
+            document.querySelector(".manager-options-grid")?.textContent.includes("7.0.22"),
+        );
+        expect(
+            calls
+                .slice(before)
+                .filter(([cmd]) =>
+                    ["manager_status", "manager_versions", "manager_offers"].includes(cmd),
+                ),
+        ).toHaveLength(0);
+        document.querySelector(".manager-options-heading button").click();
+        await waitFor(() => calls.slice(before).some(([cmd]) => cmd === "manager_versions"));
+        await click("Back");
+    },
+    { missing: ["pnpm"] },
+);

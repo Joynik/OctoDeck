@@ -88,30 +88,62 @@ function InstallOption({
 }
 
 type Versions = Partial<Record<Manager | "python", string>>;
-function useVersions(status: ManagerStatus, scanning: boolean, python?: string) {
-    const [data, setData] = React.useState<{ status: ManagerStatus; versions: Versions }>();
-    React.useEffect(() => {
-        if (scanning || !status.installed.length) {
-            return undefined;
-        }
-        let active = true;
-        const timer = window.setTimeout(() => {
-            const receive = (versions: Versions) => {
+// A completed scan owns its requests. Switching tabs reuses both pending and completed reads.
+type ScanData<T> = { key?: string; task: Promise<T>; value?: T };
+function scanCache<T>(load: (status: ManagerStatus, key?: string) => Promise<T>) {
+    const cache = new WeakMap<ManagerStatus, ScanData<T>>();
+    return function useScanData(status: ManagerStatus, scanning: boolean, key?: string) {
+        const [data, set] = React.useState(() => {
+            const saved = cache.get(status);
+            return saved?.key === key ? saved?.value : undefined;
+        });
+        React.useEffect(() => {
+            if (scanning || status.partial) {
+                return undefined;
+            }
+            let active = true;
+            let entry = cache.get(status);
+            if (!entry || entry.key !== key) {
+                entry = { key, task: load(status, key) };
+                cache.set(status, entry);
+            }
+            const current = entry;
+            void current.task.then((value) => {
+                current.value = value;
                 if (active) {
-                    setData({ status, versions });
+                    set(value);
                 }
+                return undefined;
+            });
+            return () => {
+                active = false;
             };
-            void invoke<Versions>("manager_versions", { installed: status.installed, python })
-                .then(receive)
-                .catch(() => receive({}));
-        }, 75);
-        return () => {
-            active = false;
-            window.clearTimeout(timer);
-        };
-    }, [status, scanning, python]);
-    return data?.status === status ? data.versions : undefined;
+        }, [status, scanning, key]);
+        return data;
+    };
 }
+const useVersions = scanCache<Versions>(async ({ installed }, python) => {
+    if (!installed.length) {
+        return {};
+    }
+    return invoke<Versions>("manager_versions", { installed, python }).catch(() => ({}));
+});
+const useOffers = scanCache(async (status) => {
+    const missing = Object.keys(managers).filter(
+        (m) =>
+            !status.installed.includes(m as Manager) &&
+            !status.invalidPaths?.includes(m as Manager),
+    );
+    try {
+        const offers =
+            status.installed.includes("brew") && missing.length
+                ? await invoke<ManagerOffer[]>("manager_offers", { missing })
+                : [];
+        return { status, offers: offers ?? [], error: "" };
+    } catch (error) {
+        return { status, offers: [], error: String(error) };
+    }
+});
 
 export function ManagerSettings({
     children,
@@ -144,38 +176,17 @@ export function ManagerSettings({
     busy: boolean;
 }) {
     const versions = useVersions(status, scanning, python);
-    const [result, receive] = React.useState<{ status: ManagerStatus; offers: ManagerOffer[] }>();
+    const result = useOffers(status, scanning);
     React.useEffect(() => {
-        if (scanning || !status.installed.includes("brew")) {
-            return undefined;
-        }
-        let active = true;
-        const timer = window.setTimeout(() => {
-            const missing = Object.keys(managers).filter(
-                (m) =>
-                    !status.installed.includes(m as Manager) &&
-                    !status.invalidPaths?.includes(m as Manager),
+        if (result) {
+            publishIssue(
+                "Homebrew · " + labels.managerSections[lang],
+                result.error,
+                !!result.error,
             );
-            void invoke<ManagerOffer[]>("manager_offers", { missing })
-                .then((offers) => {
-                    if (active) {
-                        receive({ status, offers: offers ?? [] });
-                        publishIssue("Homebrew · " + labels.managerSections[lang], "");
-                    }
-                    return undefined;
-                })
-                .catch((e: unknown) => {
-                    if (active) {
-                        publishIssue("Homebrew · " + labels.managerSections[lang], String(e), true);
-                    }
-                });
-        }, 50);
-        return () => {
-            active = false;
-            window.clearTimeout(timer);
-        };
-    }, [status, scanning, lang]);
-    const offers = result?.status === status ? result.offers : [];
+        }
+    }, [result, lang]);
+    const offers = result?.offers ?? [];
     const toggle = React.useCallback(
         (event: React.MouseEvent<HTMLButtonElement>) => {
             const group = sources.find((key) => key === event.currentTarget.value);
@@ -216,9 +227,9 @@ export function ManagerSettings({
                     <ManagerIcon manager={source} original={original} />
                     <span>
                         <strong>{managers[source][0]}</strong>
-                        {source === "pip" && versions?.python && (
+                        {source === "pip" && available.includes("pip") && (
                             <span className="component-version block">
-                                Python {versions.python}
+                                Python {versions?.python ?? (versions ? "—" : "…")}
                             </span>
                         )}
                         {available.map((key) => (
@@ -296,7 +307,11 @@ export function ManagerSettings({
                                 offer={offer}
                                 install={install}
                                 lang={lang}
-                                busy={reserved.has(providerKey(offer)) || scanning}
+                                busy={
+                                    reserved.has(providerKey(offer)) ||
+                                    scanning ||
+                                    result?.status !== status
+                                }
                             />
                         ),
                     )}
@@ -344,15 +359,16 @@ export function ManagerSettings({
                                 <div className={missingGroup ? "manager-missing" : "manager-tiles"}>
                                     {items.map(renderOption)}
                                 </div>
-                                {!missingGroup &&
-                                    !scanning &&
-                                    items.includes("ollama") &&
-                                    !status.running && (
-                                        <div className="service-prompt">
-                                            <small>Ollama · {labels.serviceStopped[lang]}</small>
-                                            <StartOllama lang={lang} ready={refresh} />
-                                        </div>
-                                    )}
+                                {!missingGroup && items.includes("ollama") && !status.running && (
+                                    <div className="service-prompt">
+                                        <small>Ollama · {labels.serviceStopped[lang]}</small>
+                                        <StartOllama
+                                            lang={lang}
+                                            ready={refresh}
+                                            disabled={scanning}
+                                        />
+                                    </div>
+                                )}
                             </div>
                         );
                     })}

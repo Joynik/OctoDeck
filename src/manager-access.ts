@@ -52,9 +52,12 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
         [chosenGroups, availability, order],
     );
     const settings = opened || !enabled.length;
+    const inFlight = React.useRef(false);
+    const checkedAt = React.useRef(0);
     const scanGeneration = React.useRef(0);
     const scan = useCallback(async () => {
         const ticket = ++scanGeneration.current;
+        inFlight.current = true;
         setScanning(true);
         try {
             const result = await invoke<ManagerStatus>("manager_status");
@@ -64,6 +67,7 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
             if (!result) {
                 throw new Error("manager_status");
             }
+            checkedAt.current = Date.now();
             setAvailability(result);
             setFailedScan(false);
             return result;
@@ -74,6 +78,7 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
             return null;
         } finally {
             if (ticket === scanGeneration.current) {
+                inFlight.current = false;
                 setScanning(false);
             }
         }
@@ -83,7 +88,10 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
     );
     const scanned = React.useRef(false);
     useEffect(() => {
-        if (settings || (deferredScan && !scanned.current)) {
+        if (
+            (settings && Date.now() - checkedAt.current > 30000 && !inFlight.current) ||
+            (deferredScan && !scanned.current)
+        ) {
             const timer = window.setTimeout(() => {
                 scanned.current = true;
                 void scan();

@@ -86,25 +86,25 @@ fn collect(installed: &[String], selected: Option<&str>) -> Versions {
         .filter(|key| has(key) || (*key == "npx" && has("skills")))
         .map(|key| scope.spawn(move || version(key).map(|v| (key, v))))
         .collect::<Vec<_>>();
-        jobs.into_iter()
-            .filter_map(|job| job.join().ok().flatten())
-            .collect()
-    });
-    if has("pip") {
-        let paths = python::interpreters();
-        if let Some(path) = paths
-            .iter()
-            .find(|p| Some(p.as_str()) == selected)
-            .or_else(|| paths.first())
-        {
-            if let Some(v) = read(python::pip(path).arg("--version")) {
-                versions.insert("pip", v);
-            }
-            if let Some(v) = read(Command::new(path).args(["-I", "-B", "--version"])) {
-                versions.insert("python", v);
+        let mut versions = Versions::new();
+        if has("pip") {
+            let paths = python::interpreters();
+            if let Some(path) = paths
+                .iter()
+                .find(|p| Some(p.as_str()) == selected)
+                .or_else(|| paths.first())
+            {
+                if let Some(v) = read(python::pip(path).arg("--version")) {
+                    versions.insert("pip", v);
+                }
+                if let Some(v) = read(Command::new(path).args(["-I", "-B", "--version"])) {
+                    versions.insert("python", v);
+                }
             }
         }
-    }
+        versions.extend(jobs.into_iter().filter_map(|job| job.join().ok().flatten()));
+        versions
+    });
     if has("bunx")
         && let Some(v) = versions.get("bun").cloned()
     {
