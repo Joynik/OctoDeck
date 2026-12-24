@@ -1,0 +1,150 @@
+import { invoke } from "@tauri-apps/api/core";
+import { Info } from "lucide-react";
+import * as React from "react";
+import { useEffect, useState } from "react";
+
+import { type Entry, identity } from "@/global-inventory";
+import { labels } from "@/i18n";
+import { useIssue } from "@/issues";
+
+import { type Locale, type Manager } from "./managers";
+import { RegistryInfo } from "./registry-info";
+import { SkillInfo } from "./skill-info";
+
+type Info = {
+    developerName?: string;
+    releaseNotes?: string;
+    version?: string;
+    description?: string;
+    fileSizeBytes?: number;
+    minimumOSVersion?: string;
+};
+function StoreInfo({ id, lang }: { id: string } & Locale) {
+    const [info, set] = useState<Info>();
+    const [failed, fail] = useState("");
+    useIssue("Mac App Store · " + id, failed);
+    useEffect(() => {
+        let active = true;
+        void invoke<Info>("store_info", { id })
+            .then((data) => active && set(data))
+            .catch((e: unknown) => active && fail(String(e)));
+        return () => {
+            active = false;
+        };
+    }, [id]);
+    if (!info) {
+        return failed ? null : <p>{labels.checking[lang]}</p>;
+    }
+    return (
+        <>
+            <dl>
+                <dt>{labels.publisher[lang]}</dt>
+                <dd>{info.developerName}</dd>
+                <dt>{labels.latest[lang]}</dt>
+                <dd>{info.version}</dd>
+                <dt>macOS</dt>
+                <dd>{info.minimumOSVersion}</dd>
+                {!!info.fileSizeBytes && (
+                    <>
+                        <dt>MiB</dt>
+                        <dd>{(info.fileSizeBytes / 1048576).toFixed(1)}</dd>
+                    </>
+                )}
+            </dl>
+            <p>{info.description}</p>
+            {info.releaseNotes && (
+                <>
+                    <h3>{labels.release[lang]}</h3>
+                    <p>{info.releaseNotes}</p>
+                </>
+            )}
+        </>
+    );
+}
+export const GlobalMetadata = React.memo(function Metadata({
+    manager,
+    item,
+    lang,
+    browse,
+    following,
+    toggle,
+}: Locale & {
+    manager: Manager;
+    item: Entry;
+    browse: boolean;
+    following: string[];
+    toggle: (repository: string) => void;
+}) {
+    const t = (key: keyof typeof labels) => labels[key][lang];
+    const bunx = manager === "bunx",
+        npx = manager === "npx",
+        uvx = manager === "uvx",
+        store = manager === "mas",
+        skills = manager === "skills",
+        ollama = manager === "ollama";
+    const registry =
+        manager === "cargo"
+            ? "cargo"
+            : manager === "uv" || uvx || manager === "pip" || manager === "pipx"
+              ? "uv"
+              : bunx || npx || manager === "npm" || manager === "pnpm" || manager === "bun"
+                ? "npm"
+                : null;
+    const publicItem =
+        !item.current ||
+        (manager === "uv"
+            ? !item.origin || item.origin.startsWith("==")
+            : uvx
+              ? item.managed
+              : manager === "cargo" || manager === "npm"
+                ? item.upgradable || !item.managed
+                : true);
+    const skillId = skills ? identity(manager, item) : "";
+    return (
+        <>
+            <dl>
+                {!skills && (
+                    <>
+                        <dt>ID</dt>
+                        <dd>{item.id}</dd>
+                    </>
+                )}
+                {item.origin && (
+                    <>
+                        <dt>{t("downloadSource")}</dt>
+                        <dd>{item.origin}</dd>
+                    </>
+                )}
+                {item.current && (
+                    <>
+                        <dt>{t(ollama ? "modelSize" : "current")}</dt>
+                        <dd>{item.current}</dd>
+                    </>
+                )}
+                {item.latest && !(skills && browse) && (
+                    <>
+                        <dt>{t("latest")}</dt>
+                        <dd>{item.latest}</dd>
+                    </>
+                )}
+            </dl>
+            {(item.current || !registry) && <p>{item.detail}</p>}
+            {registry && publicItem && (
+                <RegistryInfo
+                    key={JSON.stringify([registry, item.name, item.current])}
+                    manager={registry}
+                    name={item.name}
+                    version={item.current}
+                    lang={lang}
+                    following={following}
+                    toggle={toggle}
+                />
+            )}
+            {skillId.startsWith("https://skills.sh/") && (
+                <SkillInfo key={skillId} id={skillId} lang={lang} />
+            )}
+            {item.path && <pre>{item.path}</pre>}
+            {store && <StoreInfo key={item.id} id={item.id} lang={lang} />}
+        </>
+    );
+});

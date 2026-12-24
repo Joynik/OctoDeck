@@ -14,8 +14,37 @@
 
 ## Explore your Mac
 
+Switch tabs or open Settings while lists refresh. ToolAtlas displays the last Homebrew inventory at
+startup and keeps other manager lists in memory during the session.
+
+ToolAtlas checks for installed managers at startup and when you open Settings. Use **Check again**
+to refresh local versions. Android SDK shows the command-line tools revision. The skills.sh entry
+shows the npx version. Missing managers are disabled. Only available tools appear in grouped
+sections.
+
+Use the **History** icon in the toolbar to open the shared log. Click it again to return. Use the
+**Queue** icon to see active and waiting package operations. Confirm **Add to queue** to schedule
+another change. Jobs run one at a time in submission order. Remove waiting jobs with **×**. The next
+job starts even if the previous job fails. The queue lasts for the current session.
+
+The bottom bar shows the active manager and command across all sections. Click it to expand the
+latest output. Open **Queue** above to inspect waiting jobs. ToolAtlas remembers filters and scroll
+positions for each Homebrew package tab until you quit.
+
+When Homebrew offers a missing tool, click **Install** in Settings. Review the package name, version
+and command before confirming. ToolAtlas checks the installation and unlocks the switch. For
+example, Rust provides Cargo and Flutter provides Dart.
+
+Homebrew and Mac App Store are visible by default when available. Enable other sources in
+**Settings → Package managers**. Keep at least one source visible. Hiding a source keeps its
+packages and favorites.
+
 Forgot whether you installed a command with Homebrew, Cargo, or npm? Switch between managers in the
-sidebar and select a package to see its source, installed version, and available updates.
+left column and select a package to see its source, installed version, and available updates. Select
+**uv** for uv tool and uvx, **npm** for npm and npx, or **Bun** for Bun and bunx. Each has its own
+menu in the second column. Badges count known updates from checks in the current session. Click a
+badge to open updates. Choose original logos or ToolAtlas icons and show or hide their labels in
+**Settings → Interface**.
 
 **Find apps worth keeping.** Browse the Homebrew catalog by category, see what’s popular, or look
 through recent additions. Save an app to Favorites even if you’re not ready to install it. Favorites
@@ -35,9 +64,26 @@ cleanup would remove.
 | Manager | What you can do |
 | --- | --- |
 | **Cargo · npm · Bun · uv tool** | Search registries, manage global tools, and check for updates. |
+| **Go** | Inspect commands in GOBIN. Install by full command path, upgrade, or move verified binaries to Trash. |
+| **Ollama** | List local models, download by name or tag, pull again, and remove models. Use **Start Ollama** to open the app or run a local server on 127.0.0.1:11434. |
+| **mise** | Browse the registry and install or remove tool versions. Updates install alongside existing versions and preserve the active configuration. |
+| **pnpm** | Search and manage global packages. Shared installation groups are view-only. |
+| **Android SDK** | Browse, install, update, and remove SDK components with sdkmanager. Requires Java and Android command-line tools. Accept licenses separately. |
+| **Dart** | Activate global tools by exact pub.dev name, update hosted tools, and deactivate packages. |
+| **Python · pip** | Select a global Python interpreter and manage pip packages in writable, unmanaged installations. |
+| **Python · pipx** | Install, update, and remove CLI tools in separate pipx environments. |
+| **bunx** | View cached tools and check unpinned versions using npm. Cache entries are read-only. |
 | **npx · uvx** | Browse cached tools and compare versions with published releases. |
 | **skills.sh** | Review descriptions and security checks before installing skills globally. |
 | **Mac App Store** | Find apps with mas and open their store pages to install or update them. |
+
+Go accepts a command path such as `golang.org/x/tools/gopls`. Go verifies the path at installation.
+Local builds and replaced modules are view-only. Dart uses the global tool list, including Flutter
+tools, and leaves project dependencies alone.
+
+Python uses the selected interpreter's global site-packages. Project environments, user-site
+packages and system Python are outside this view. Externally managed installations are read-only.
+Install pipx separately to manage isolated tools. The pip catalog accepts exact PyPI names.
 
 You only need the managers you use. Switch between a compact list and cards, choose a light or dark
 theme, and use ToolAtlas in English, Russian, or Ukrainian.

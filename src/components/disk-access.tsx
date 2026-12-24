@@ -6,11 +6,12 @@ import { useCallback, useEffect, useState } from "react";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
+import type { Group } from "./managers";
 import { Button } from "./ui/button";
 
 type Access = { name: string; path: string; state: "accessible" | "absent" | "denied" };
 const icons = { accessible: CircleCheck, absent: Folder, denied: Lock };
-export function DiskAccess({ lang }: { lang: number }) {
+export function DiskAccess({ lang, enabled }: { lang: number; enabled: Group[] }) {
     const [paths, set] = useState<Access[]>([]);
     const [error, fail] = useState("");
     const [busy, wait] = useState(false);
@@ -18,7 +19,7 @@ export function DiskAccess({ lang }: { lang: number }) {
     useIssue(t("diskAccess"), error);
     const load = useCallback(
         (recheck: boolean) =>
-            invoke<Access[]>("disk_access", { recheck })
+            invoke<Access[]>("disk_access", { recheck, enabled })
                 .then((result) => {
                     set(result ?? []);
                     fail("");
@@ -26,7 +27,7 @@ export function DiskAccess({ lang }: { lang: number }) {
                 })
                 .catch((err: unknown) => fail(String(err)))
                 .finally(() => wait(false)),
-        [],
+        [enabled],
     );
     useEffect(() => {
         void load(false);

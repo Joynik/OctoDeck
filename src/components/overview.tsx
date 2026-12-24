@@ -10,11 +10,11 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import type { Package } from "@/brew-package";
 import { LocalInfo } from "@/components/media";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
-import type { Package } from "@/main";
 
 export function Source({ item, lang }: { item: Package; lang: number }) {
     if (!item.cask || !item.host) {

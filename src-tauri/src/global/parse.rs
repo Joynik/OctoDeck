@@ -306,6 +306,11 @@ pub(super) fn updates(manager: Manager, items: &mut [Item], text: &str) -> Resul
 pub(super) fn catalog(m: Manager, q: &str) -> Result<Vec<Item>, String> {
     use super::read;
     let mut rows = match m {
+        Android => return super::android::search(q),
+        Mise => return super::mise::search(q),
+        Pnpm => return super::pnpm::search(q),
+        Go => return super::go::catalog(q),
+        Dart => return super::dart::catalog(q).map(|p| vec![p]),
         Skills => {
             let query = tauri::Url::parse_with_params(
                 "https://skills.sh/api/search",
@@ -342,7 +347,7 @@ pub(super) fn catalog(m: Manager, q: &str) -> Result<Vec<Item>, String> {
                 Some(p)
             })
             .collect(),
-        Bun | Npm | Npx => {
+        Bun | Npm | Npx | Bunx => {
             let data = json(&read("npm", &["search", "--json", "--searchlimit=25", q])?)?;
             data.as_array()
                 .into_iter()
@@ -358,10 +363,16 @@ pub(super) fn catalog(m: Manager, q: &str) -> Result<Vec<Item>, String> {
                 })
                 .collect()
         }
-        Uv | Uvx if valid(m, q) => {
+        Uv | Uvx | Pip | Pipx if valid(m, q) => {
             let data = crate::brew::catalog::fetch(&format!("https://pypi.org/pypi/{q}/json"))?;
             let info = &data["info"];
             let mut p = row(m, field(info, "name"), field(info, "version"));
+            if matches!(m, Pip | Pipx) {
+                p.id = super::python::normalize(&p.name);
+                if p.id != super::python::normalize(q) || !valid(m, &p.id) {
+                    return Err("invalid".into());
+                }
+            }
             p.detail = field(info, "summary").into();
             vec![p]
         }

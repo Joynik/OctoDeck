@@ -1,61 +1,133 @@
 import { invoke } from "@tauri-apps/api/core";
+import { ChevronUp, LoaderCircle } from "lucide-react";
+import { Popover } from "radix-ui";
 import * as React from "react";
 import { useEffect, useState } from "react";
 
 import { labels } from "@/i18n";
-export const tools = [
-    "taps",
-    "services",
-    "adopt",
-    "bundle",
-    "clean",
-    "diagnostics",
-    "history",
-] as const;
-export type RecordEntry = {
-    id: number;
-    time: number;
-    command: string;
-    state: "done" | "failed" | "running" | "interrupted";
-};
-export type Activity = [RecordEntry[], string | null, string[], [number, number] | null];
-export const hasConsole = (page: string) => ["bundle", "clean", "diagnostics"].includes(page);
+import type { Activity } from "@/operation-types";
 
-export function Console({ lang, busy }: { lang: number; busy: boolean }) {
-    const [activity, update] = useState<Activity>();
-    useEffect(() => {
-        if (!busy) {
-            return undefined;
+import { type Manager, managers } from "./managers";
+import { Button } from "./ui/button";
+export function modelProgress(line: string) {
+    try {
+        const { completed, total, status } = JSON.parse(line);
+        if (typeof status !== "string") {
+            return null;
         }
-        let mounted = true;
-        const poll = () =>
-            invoke<Activity>("activity")
-                .then((data) => mounted && update(data))
-                .catch(() => false);
-        void poll();
-        const timer = setInterval(poll, 500);
-        return () => {
-            mounted = false;
-            clearInterval(timer);
-        };
-    }, [busy]);
-    if (!busy || !activity || (!activity[1] && !activity[3])) {
+        const percent =
+            Number.isFinite(completed) && Number.isFinite(total) && total > 0
+                ? Math.min(100, Math.max(0, Math.floor((completed * 100) / total)))
+                : null;
+        return { status, percent };
+    } catch {
         return null;
     }
+}
+
+export function Console({
+    lang,
+    manager,
+    job,
+}: {
+    lang: number;
+    manager: Manager;
+    job?: { title: string };
+}) {
+    const [open, toggle] = useState(false);
+    const view = React.useRef<HTMLPreElement>(null);
+    const follow = React.useRef(true);
+    const [activity, update] = useState<Activity>();
+    useEffect(() => {
+        let mounted = true;
+        let timer: number | undefined;
+        const poll = async () => {
+            const data = await invoke<Activity>("activity", {
+                liveOnly: true,
+                tailOnly: !open,
+            }).catch(() => undefined);
+            if (mounted) {
+                update(data);
+                timer = window.setTimeout(poll, 500);
+            }
+        };
+        void poll();
+        return () => {
+            mounted = false;
+            window.clearTimeout(timer);
+        };
+    }, [open]);
+    const command = activity?.[1];
+    const batch = activity?.[3];
+    const lines = command ? activity?.[2] : undefined;
+    const layer = command?.startsWith("ollama pull ") ? modelProgress(lines?.at(-1) ?? "") : null;
+    const output = open ? lines?.join("\n") : undefined;
+    useEffect(() => {
+        const el = view.current;
+        if (el && open && output && follow.current) {
+            el.scrollTop = el.scrollHeight;
+        }
+    }, [open, output]);
+    const scroll = React.useCallback((event: React.UIEvent<HTMLPreElement>) => {
+        const el = event.currentTarget;
+        follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 16;
+    }, []);
+    const name = labels.console[lang];
+    const title = command || job?.title || labels.running[lang];
     return (
-        <div className="console">
-            <output>
-                {activity[3] && (
-                    <b>
-                        {activity[3][0]} / {activity[3][1]} ·{" "}
-                    </b>
-                )}
-                {activity[1] ?? labels.loading[lang]}
-            </output>
-            <details>
-                <summary>{labels.console[lang]}</summary>
-                <pre>{activity[2].slice(-30).join("\n")}</pre>
-            </details>
-        </div>
+        <>
+            <Popover.Root open={open} onOpenChange={toggle}>
+                <Popover.Trigger asChild>
+                    <Button
+                        variant="ghost"
+                        aria-label={name}
+                        title={title}
+                        className="command-strip"
+                    >
+                        <LoaderCircle className="animate-spin" />
+                        <b>{managers[manager][0]}</b>
+                        {batch && (
+                            <span>
+                                {batch[0]} / {batch[1]}
+                            </span>
+                        )}
+                        <code>{title}</code>
+                        {layer && (
+                            <span>
+                                {layer.status}{" "}
+                                {layer.percent !== null && (
+                                    <>
+                                        · {labels.modelLayer[lang]} {layer.percent}%
+                                    </>
+                                )}
+                            </span>
+                        )}
+                        <ChevronUp />
+                    </Button>
+                </Popover.Trigger>
+                <Popover.Portal>
+                    <Popover.Content
+                        className="popup command-output"
+                        side="top"
+                        align="end"
+                        sideOffset={8}
+                        collisionPadding={12}
+                        aria-label={name}
+                    >
+                        <strong>
+                            {name} · {managers[manager][0]}
+                        </strong>
+                        <pre ref={view} onScroll={scroll}>
+                            {command ? "$ " + command : title}
+                            {"\n"}
+                            {output || "…"}
+                        </pre>
+                    </Popover.Content>
+                </Popover.Portal>
+            </Popover.Root>
+            {layer && layer.percent !== null && (
+                <progress aria-label={labels.modelLayer[lang]} max={100} value={layer.percent} />
+            )}
+        </>
     );
 }

@@ -14,10 +14,11 @@ import { Dialog } from "radix-ui";
 import * as React from "react";
 import { useCallback, useState } from "react";
 
+import type { Package } from "@/brew-package";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
-import type { Package } from "@/main";
 
+import type { Submit } from "./operation-queue";
 import { DropdownMenu, DropdownMenuItem as Entry, DropdownMenuLabel } from "./ui/dropdown-menu";
 
 export function UpdateEye({ excluded, lang }: { excluded: boolean; lang?: number }) {
@@ -44,6 +45,8 @@ type Props = {
     execute: (p: Item) => void;
     lang: number;
     busy: boolean;
+    canSubmit: boolean;
+    submit: Submit;
     setBusy: (state: "updating" | null) => void;
     load: (withCatalog: boolean, failure?: string) => Promise<void>;
     catalog: boolean;
@@ -59,6 +62,8 @@ export function PackageActions({
     installed,
     lang,
     busy,
+    canSubmit,
+    submit,
     setBusy,
     load,
     catalog,
@@ -68,9 +73,9 @@ export function PackageActions({
     const [preparing, setPreparing] = useState(false);
     const [confirmReinstall, setConfirmReinstall] = useState(false);
     const t = (key: keyof typeof labels) => labels[key][lang];
-    const { id, cask, pinned } = item;
+    const { id, cask, pinned, current, name } = item;
     const dependents = installed.filter((p) =>
-        p.dependencies.some(([name, kind]) => kind === cask && name === id),
+        p.dependencies.some(([dependency, kind]) => kind === cask && dependency === id),
     );
     const cancel = useCallback(() => {
         setPlan(null);
@@ -78,34 +83,60 @@ export function PackageActions({
     }, []);
     const act = useCallback(
         async (action: Action, confirmed: string | null) => {
-            if (busy) {
+            if (!canSubmit) {
                 return;
             }
             const preview = (action === "uninstall" || action === "purge") && confirmed === null;
-            setPreparing(preview);
-            setBusy("updating");
-            let failure = "";
-            try {
-                const result = await invoke<string | null>("manage", {
+            const request = () =>
+                invoke<string | null>("manage", {
                     id,
                     cask,
                     action,
                     confirmed,
+                    expected: current,
                 });
-                if (preview && result !== null) {
-                    setPlan({ action, text: result });
-                    setPreparing(false);
-                    setBusy(null);
+            if (preview) {
+                if (busy) {
                     return;
                 }
-            } catch (e) {
-                failure = String(e) || "error";
+                setPreparing(true);
+                setBusy("updating");
+                try {
+                    const result = await request();
+                    if (result !== null) {
+                        setPlan({ action, text: result });
+                    }
+                    setBusy(null);
+                } catch (e) {
+                    await load(catalog, String(e) || "error");
+                } finally {
+                    setPreparing(false);
+                }
+                return;
             }
-            setPreparing(false);
             cancel();
-            await load(catalog, failure);
+            const label =
+                action === "purge"
+                    ? cask
+                        ? "purgeCask"
+                        : "purgeFormula"
+                    : action === "uninstall"
+                      ? "remove"
+                      : action;
+            submit({
+                manager: "brew",
+                keys: [String(cask) + ":" + id],
+                title: labels[label][lang] + " · " + name,
+                run: async () => {
+                    try {
+                        await request();
+                    } finally {
+                        await load(catalog);
+                    }
+                },
+            });
         },
-        [busy, cancel, cask, catalog, id, load, setBusy],
+        [busy, canSubmit, submit, cancel, cask, catalog, id, current, name, lang, load, setBusy],
     );
     const versions = useCallback(() => choose(item, false), [choose, item]);
     const sources = useCallback(() => choose(item, true), [choose, item]);
@@ -119,11 +150,11 @@ export function PackageActions({
     const exclude = useCallback(() => toggleExclude(item), [toggleExclude, item]);
     const close = useCallback(
         (open: boolean) => {
-            if (!open && !busy) {
+            if (!open) {
                 cancel();
             }
         },
-        [busy, cancel],
+        [cancel],
     );
     return (
         <>
@@ -132,7 +163,7 @@ export function PackageActions({
                     {item.name} · {t(cask ? "cask" : "formula")}
                 </DropdownMenuLabel>
                 {(!item.current || (item.outdated && !pinned && !excluded)) && (
-                    <Entry disabled={busy} onSelect={change}>
+                    <Entry disabled={!canSubmit} onSelect={change}>
                         <Download />
                         {t(item.current ? "upgrade" : "install")}
                     </Entry>
@@ -153,13 +184,13 @@ export function PackageActions({
                             <UpdateEye excluded={excluded} />
                             {t(excluded ? "include" : "exclude")}
                         </Entry>
-                        <Entry onSelect={togglePin} disabled={busy}>
+                        <Entry onSelect={togglePin} disabled={!canSubmit}>
                             <Pin />
                             {t(pinned ? "unpin" : "pin")}
                         </Entry>
                         {!pinned && (
                             <>
-                                <Entry onSelect={askReinstall} disabled={busy}>
+                                <Entry onSelect={askReinstall} disabled={!canSubmit}>
                                     <RefreshCw />
                                     {t("reinstall")}
                                 </Entry>
@@ -210,7 +241,7 @@ export function PackageActions({
                             </>
                         )}
                         <Button
-                            disabled={busy}
+                            disabled={!canSubmit}
                             variant={confirmReinstall ? "default" : "destructive"}
                             onClick={confirmReinstall ? reinstall : remove}
                         >
@@ -224,7 +255,7 @@ export function PackageActions({
                                       : "remove",
                             )}
                         </Button>
-                        <Button disabled={busy} variant="outline" onClick={cancel}>
+                        <Button variant="outline" onClick={cancel}>
                             {t("cancel")}
                         </Button>
                     </Dialog.Content>

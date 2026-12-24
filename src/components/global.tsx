@@ -1,30 +1,27 @@
 import { invoke } from "@tauri-apps/api/core";
-import {
-    CircleArrowUp,
-    Ellipsis,
-    ExternalLink,
-    Info,
-    PackagePlus,
-    Pin,
-    PinOff,
-    RefreshCw,
-    Search,
-    Star,
-    Trash2,
-} from "lucide-react";
+import { CircleArrowUp, Download, Pin, RefreshCw, Search, Star } from "lucide-react";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import { InventoryBody, InventoryScroll } from "@/components/inventory-list";
+import {
+    cachedInventory,
+    type Entry,
+    forgetInventory,
+    type Inventory,
+    keyFor,
+    readInventory,
+} from "@/global-inventory";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
-import { save, saved } from "@/preferences";
 
-import { type Locale, type Manager, managers, type View } from "./managers";
-import { RegistryInfo } from "./registry-info";
+import { CachedVersions, type Operation, PackageControls, type RunAction } from "./global-controls";
+import { GlobalMetadata } from "./global-metadata";
+import { type Locale, type Manager, ManagerIcon, managers, type View, viewLabel } from "./managers";
+import { type Submit } from "./operation-queue";
 import { Side, type SideProps } from "./side";
-import { SkillInfo } from "./skill-info";
+import { StartOllama } from "./start-ollama";
 import { Button } from "./ui/button";
-import { DropdownMenu, DropdownMenuItem, DropdownMenuLabel } from "./ui/dropdown-menu";
 import { Input } from "./ui/input";
 import {
     Select,
@@ -34,324 +31,104 @@ import {
     SelectTrigger,
     SelectValue,
 } from "./ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
-type Entry = {
-    name: string;
-    id: string;
-    current: string;
-    latest: string;
-    detail: string;
-    path: string;
-    managed: boolean;
-    upgradable: boolean;
-    pinned?: boolean;
-    origin?: string;
-    cached?: string[];
-    cached_paths?: string[];
-};
-type Inventory = { items: Entry[]; notice: string };
-type Operation = "pin" | "unpin" | "install" | "upgrade" | "remove" | "check";
+import { Table, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
+import { useGlobalRows } from "./use-global-rows";
+// Keep navigation state in this window only. Never restore a pending command or confirmation.
+const pages = new Map<string, { query: string; focus: string; catalog?: Entry[] }>();
 type Plan = { op: Operation; id: string; command: string };
-type Info = {
-    developerName?: string;
-    releaseNotes?: string;
-    version?: string;
-    description?: string;
-    fileSizeBytes?: number;
-    minimumOSVersion?: string;
-};
-function StoreInfo({ id, lang }: { id: string } & Locale) {
-    const [info, set] = useState<Info>();
-    const [failed, fail] = useState("");
-    useIssue("Mac App Store · " + id, failed);
-    useEffect(() => {
-        let active = true;
-        void invoke<Info>("store_info", { id })
-            .then((data) => active && set(data))
-            .catch((e: unknown) => active && fail(String(e)));
-        return () => {
-            active = false;
-        };
-    }, [id]);
-    if (!info) {
-        return failed ? null : <p>{labels.checking[lang]}</p>;
-    }
-    return (
-        <>
-            <dl>
-                <dt>{labels.publisher[lang]}</dt>
-                <dd>{info.developerName}</dd>
-                <dt>{labels.latest[lang]}</dt>
-                <dd>{info.version}</dd>
-                <dt>macOS</dt>
-                <dd>{info.minimumOSVersion}</dd>
-                {!!info.fileSizeBytes && (
-                    <>
-                        <dt>MiB</dt>
-                        <dd>{(info.fileSizeBytes / 1048576).toFixed(1)}</dd>
-                    </>
-                )}
-            </dl>
-            <p>{info.description}</p>
-            {info.releaseNotes && (
-                <>
-                    <h3>{labels.release[lang]}</h3>
-                    <p>{info.releaseNotes}</p>
-                </>
-            )}
-        </>
-    );
-}
-function identity(m: Manager, p: Entry) {
-    if (m === "npx") {
-        return p.name;
-    }
-    if (m === "skills" && !p.id.startsWith("https://") && p.detail.split("/").length === 2) {
-        return "https://skills.sh/" + p.detail + "/" + p.id;
-    }
-    return p.id;
-}
-const keyFor = (m: Manager, p: Entry) => m + ":" + identity(m, p);
-function bookmarked(m: Manager, stars: string[], items: Entry[]): Entry[] {
-    return stars
-        .filter((k) => k.startsWith(m + ":"))
-        .map((k) => {
-            const id = k.slice(m.length + 1);
-            return (
-                items.find((p) => keyFor(m, p) === k) ?? {
-                    id,
-                    name: m === "skills" ? (id.split("/").at(-1) ?? id) : id,
-                    current: "",
-                    latest: "",
-                    path: "",
-                    detail: m === "skills" ? id.split("/").slice(3, 5).join("/") : "",
-                    managed: m !== "skills" || id.startsWith("https://skills.sh/"),
-                    upgradable: false,
-                }
-            );
-        });
-}
-type RunAction = (op: Operation | "open" | "details", id: string, focus: string) => Promise<void>;
-function PackageControls({
-    entry,
-    focus,
-    manager,
-    installed,
-    disabled,
-    lang,
-    run,
-    menu = false,
-}: Locale & {
-    entry: Entry;
-    focus: string;
-    manager: Manager;
-    installed: boolean;
-    disabled: boolean;
-    run: RunAction;
-    menu?: boolean;
-}) {
-    const t = (key: keyof typeof labels) => labels[key][lang];
-    const { id, name, pinned, managed, upgradable } = entry;
-    const npx = manager === "npx";
-    const uvx = manager === "uvx";
-    const store = manager === "mas";
-    const act = useCallback(
-        (e: React.MouseEvent<HTMLElement>) => {
-            const op = e.currentTarget.dataset.op;
-            if (
-                op === "details" ||
-                op === "open" ||
-                op === "install" ||
-                op === "upgrade" ||
-                op === "remove" ||
-                op === "pin" ||
-                op === "unpin"
-            ) {
-                void run(op, id, focus);
-            }
-        },
-        [run, id, focus],
-    );
-    const actions: { op: Parameters<RunAction>[0]; label: string; icon: typeof Info }[] = [];
-    if (store) {
-        actions.push({ op: "open", label: "App Store", icon: ExternalLink });
-    } else if (managed && !installed) {
-        actions.push({
-            op: "install",
-            label: t(npx || uvx ? "cacheAdd" : "install"),
-            icon: PackagePlus,
-        });
-    } else if (managed) {
-        if (upgradable) {
-            actions.push({ op: "upgrade", label: t("upgrade"), icon: CircleArrowUp });
-        }
-        if (npx || uvx) {
-            actions.push({
-                op: pinned ? "unpin" : "pin",
-                label: t(pinned ? "unpin" : "pin"),
-                icon: pinned ? PinOff : Pin,
-            });
-        }
-        actions.push({
-            op: "remove",
-            label: t(uvx ? "cleanDownloads" : npx ? "evict" : "remove"),
-            icon: Trash2,
-        });
-    }
-    if (menu) {
-        return (
-            <DropdownMenu label={t("actions") + " · " + name} icon={Ellipsis}>
-                <DropdownMenuLabel>
-                    {name} · {entry.current || managers[manager][0]}
-                </DropdownMenuLabel>
-                <DropdownMenuItem disabled={disabled} data-op="details" onClick={act}>
-                    <Info />
-                    {t("details")}
-                </DropdownMenuItem>
-                {actions.map(({ op, label, icon: Icon }) => (
-                    <DropdownMenuItem key={op} disabled={disabled} data-op={op} onClick={act}>
-                        <Icon className={op === "remove" ? "danger" : undefined} />
-                        {label}
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenu>
-        );
-    }
-    const buttons = actions.map(({ op, label, icon: Icon }) => (
-        <Button
-            key={op}
-            data-op={op}
-            value={op}
-            variant={op === "remove" || op === "pin" || op === "unpin" ? "outline" : "default"}
-            onClick={act}
-            disabled={disabled}
-        >
-            <Icon className={op === "remove" ? "danger" : undefined} />
-            {label}
-        </Button>
-    ));
-    return (
-        <>
-            <div className="primary-actions">
-                {!actions.length && <small>{t("readOnly")}</small>}
-                {buttons.filter((_, i) => !["pin", "unpin"].includes(actions[i].op))}
-            </div>
-            {buttons.filter((_, i) => ["pin", "unpin"].includes(actions[i].op))}
-        </>
-    );
-}
-function CachedVersions({
-    item,
-    lang,
-    disabled,
-    pinVersion,
-}: Locale & { item: Entry; disabled: boolean; pinVersion: (id: string, version: string) => void }) {
-    const t = (k: keyof typeof labels) => labels[k][lang];
-    const selectedId = item?.id ?? "";
-    const chooseCached = useCallback(
-        (version: string) => pinVersion(selectedId, version === "auto" ? "" : version),
-        [pinVersion, selectedId],
-    );
-    return (
-        <>
-            <div className="batch">
-                <small>{t("cachedVersions")}</small>
-                <Select
-                    value={item.pinned ? item.current : "auto"}
-                    onValueChange={chooseCached}
-                    disabled={disabled}
-                >
-                    <SelectTrigger aria-label={t("cachedVersions")}>
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectGroup>
-                            <SelectItem value="auto">{t("automatic")}</SelectItem>
-                            {item.cached?.map((v) => (
-                                <SelectItem value={v} key={v}>
-                                    {v}
-                                </SelectItem>
-                            ))}
-                        </SelectGroup>
-                    </SelectContent>
-                </Select>
-            </div>
-            <pre>
-                uvx --isolated --from {item.name}
-                {item.pinned ? "==" + item.current : ""} {item.detail.split(",")[0]}
-            </pre>
-        </>
-    );
-}
 
 export function GlobalPackages({
+    submit,
+    reserved,
+    invalidateManager,
+    revision,
+    python,
+    selectPython,
+    original,
+    reportUpdates,
     lang,
     manager,
     view,
     side,
     drag,
     reveal,
-    busy,
-    setBusy,
+
     following,
     toggle,
 }: Locale &
     SideProps & {
+        submit: Submit;
+        reserved: Set<string>;
+        invalidateManager: (manager: Manager) => void;
+        revision: number;
+        python?: string;
+        selectPython: (path: string) => void;
+        original: boolean;
+        reportUpdates: (manager: Manager, count: number) => void;
         manager: Manager;
         following: string[];
         toggle: (repository: string) => void;
         view: View;
-        busy: boolean;
-        setBusy: (v: "updating" | null) => void;
     }) {
     const t = (k: keyof typeof labels) => labels[k][lang];
-    const [data, receive] = useState<Inventory>();
-    const [catalog, results] = useState<Entry[]>();
-    const [query, search] = useState("");
-    const [focus, select] = useState("");
+    const [data, receive] = useState<Inventory | undefined>(() => cachedInventory(manager, python));
+    const [verified, verify] = useState(false);
+    const pageKey = JSON.stringify([manager, python, view]);
+    const [catalog, results] = useState<Entry[] | undefined>(() => pages.get(pageKey)?.catalog);
+    const [query, search] = useState(() => pages.get(pageKey)?.query ?? "");
+    const [focus, select] = useState(() => pages.get(pageKey)?.focus ?? "");
+    useEffect(() => {
+        pages.set(pageKey, { catalog, query, focus });
+    }, [pageKey, catalog, query, focus]);
     const [plan, preview] = useState<Plan>();
 
     const [message, report] = useState("");
     const [error, fail] = useState("");
     const [pending, wait] = useState(true);
     const [checking, markChecking] = useState(false);
-    const [stars, setStars] = useState(() => saved("globalFavorites"));
-    const [pins, setPins] = useState(() => saved("uvxPins"));
+
+    const bunx = manager === "bunx";
+
     const [checked, setChecked] = useState(false);
     const npx = manager === "npx";
     const uvx = manager === "uvx";
     const skills = manager === "skills";
 
     const store = manager === "mas";
+    const ollama = manager === "ollama";
     const browse = view === "catalog";
     const updates = view === "updates";
-    const shouldCheck = !skills && (updates || view === "installed" || view === "favorites");
+    const shouldCheck =
+        !skills && !ollama && (updates || view === "installed" || view === "favorites");
     const generation = React.useRef(0);
     const invalidate = useCallback(() => {
         generation.current++;
     }, []);
     const selection = React.useRef(0);
-    const Icon = managers[manager][1];
+    const clearSelection = useCallback(() => {
+        selection.current++;
+    }, []);
     const load = useCallback(
         async (check: boolean) => {
+            setChecked(false);
+            verify(false);
             const ticket = ++generation.current;
             try {
-                const first = await invoke<Inventory>("inventory_global", {
+                const first = await readInventory(
                     manager,
-                    updates: check && updates,
-                });
+                    python,
+                    check && (updates || manager === "android"),
+                );
                 if (ticket !== generation.current) {
                     return;
                 }
                 receive(first);
+                verify(true);
                 fail(first.notice);
-                if (check && !updates && first.items.length) {
+                if (check && !updates && manager !== "android" && first.items.length) {
                     wait(false);
                     markChecking(true);
-                    const fresh = await invoke<Inventory>("inventory_global", {
-                        manager,
-                        updates: true,
-                    });
+                    const fresh = await readInventory(manager, python, true);
                     if (ticket !== generation.current) {
                         return;
                     }
@@ -372,15 +149,21 @@ export function GlobalPackages({
                 }
             }
         },
-        [manager, updates],
+        [manager, updates, python],
     );
     useEffect(() => {
-        const timer = window.setTimeout(() => void load(shouldCheck), 0);
+        const timer = window.setTimeout(() => {
+            if (revision) {
+                wait(true);
+            }
+            void load(shouldCheck);
+        }, 0);
         return () => {
             invalidate();
+            clearSelection();
             window.clearTimeout(timer);
         };
-    }, [load, shouldCheck, invalidate]);
+    }, [load, shouldCheck, invalidate, clearSelection, revision]);
     const refresh = useCallback(() => {
         wait(true);
         preview(undefined);
@@ -388,6 +171,7 @@ export function GlobalPackages({
         void load(shouldCheck);
     }, [load, shouldCheck]);
     const edit = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+        selection.current++;
         search(e.target.value);
         preview(undefined);
         results(undefined);
@@ -403,8 +187,12 @@ export function GlobalPackages({
             wait(true);
             fail("");
             try {
-                results(await invoke<Entry[]>("search_global", { manager, query }));
-                reveal();
+                const ticket = ++selection.current;
+                const matches = await invoke<Entry[]>("search_global", { manager, query });
+                if (ticket === selection.current) {
+                    results(matches);
+                    reveal();
+                }
             } catch (err) {
                 fail(String(err));
             } finally {
@@ -413,70 +201,18 @@ export function GlobalPackages({
         },
         [manager, query, pending, reveal],
     );
-    const pinVersion = useCallback(
-        (id: string, v: string) => {
-            const next = pins.filter((k) => !k.startsWith(id + "="));
-            if (v) {
-                next.push(id + "=" + v);
-            }
-            save("uvxPins", next);
-            setPins(next);
-        },
-        [pins],
-    );
-    const inventory = (data?.items ?? []).map((p) => {
-        if (!uvx || !p.cached) {
-            return p;
+    const { rows, resolve, installedEntries, updateCount, starred, star, pinVersion } =
+        useGlobalRows(manager, view, data, catalog, query);
+    useEffect(() => {
+        if (checked) {
+            reportUpdates(manager, updateCount);
         }
-        const v = pins.find((k) => k.startsWith(p.id + "="))?.split("=")[1];
-        const index = v ? p.cached.indexOf(v) : -1;
-        if (index < 0 || !v) {
-            return p;
-        }
-        return Object.assign({}, p, {
-            current: v,
-            pinned: true,
-            path: p.cached_paths?.[index] ?? p.path,
-            latest: "",
-            upgradable: false,
-        });
-    });
-    const favorites = view === "favorites";
-    const rows = (
-        browse ? (catalog ?? []) : favorites ? bookmarked(manager, stars, inventory) : inventory
-    ).filter(
-        (p) =>
-            (!updates || p.latest) &&
-            (view !== "favorites" || stars.includes(keyFor(manager, p))) &&
-            (browse ||
-                [p.id, p.name, p.detail]
-                    .join(" ")
-                    .toLowerCase()
-                    .includes(query.trim().toLowerCase())),
-    );
+    }, [checked, manager, reportUpdates, updateCount]);
+
     const raw = rows.find((p) => p.id === focus) ?? rows[0];
-    const resolve = (p: Entry) =>
-        browse ? (inventory.find((v) => keyFor(manager, v) === keyFor(manager, p)) ?? p) : p;
+
     const item = raw && resolve(raw);
-    const registry =
-        manager === "cargo"
-            ? "cargo"
-            : manager === "uv" || uvx
-              ? "uv"
-              : npx || manager === "npm" || manager === "bun"
-                ? "npm"
-                : null;
-    const publicItem =
-        item &&
-        (!item.current ||
-            (manager === "uv"
-                ? !item.origin || item.origin.startsWith("==")
-                : uvx
-                  ? item.managed
-                  : manager === "cargo" || manager === "npm"
-                    ? item.upgradable || !item.managed
-                    : true));
-    const skillId = skills && item ? identity(manager, item) : "";
+
     const choose = useCallback(
         (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
             if (
@@ -500,16 +236,7 @@ export function GlobalPackages({
         },
         [reveal],
     );
-    const star = useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => {
-            e.stopPropagation();
-            const key = e.currentTarget.value;
-            const next = stars.includes(key) ? stars.filter((s) => s !== key) : [...stars, key];
-            save("globalFavorites", next);
-            setStars(next);
-        },
-        [stars],
-    );
+
     const cancel = useCallback(() => preview(undefined), []);
     const run = useCallback<RunAction>(
         async (op, id, rowId) => {
@@ -540,6 +267,7 @@ export function GlobalPackages({
             wait(true);
             try {
                 const command = await invoke<string>("global_action", {
+                    python: data?.python?.selected,
                     manager,
                     op,
                     id,
@@ -558,79 +286,108 @@ export function GlobalPackages({
         },
         [manager, reveal, uvx, data, pinVersion, invalidate],
     );
+    const download = useCallback(
+        (e: React.FormEvent) => {
+            e.preventDefault();
+            const name = query.trim();
+            if (name && !pending) {
+                void run("install", name, name);
+            }
+        },
+        [query, pending, run],
+    );
     const begin = useCallback(() => void run("check", "", ""), [run]);
-    const confirm = useCallback(async () => {
-        if (!plan) {
+    const jobKey = useCallback(
+        (id: string) => JSON.stringify([manager, data?.python?.selected, id]),
+        [manager, data],
+    );
+    const confirm = useCallback(() => {
+        if (!plan || reserved.has(jobKey(plan.id))) {
             return;
         }
-        setBusy("updating");
         fail("");
         preview(undefined);
-        try {
-            const output = await invoke<string>("global_action", {
-                manager,
-                op: plan.op,
-                id: plan.id,
-                confirmed: plan.command,
-            });
-            report(output || labels.done[lang]);
-            if (plan.op === "check") {
-                receive(
-                    (prev) =>
-                        prev && {
-                            ...prev,
-                            items: prev.items.map((p) => ({
-                                ...p,
-                                latest: output.includes("↑ " + p.id + " has an update") ? "↑" : "",
-                            })),
-                        },
-                );
-                setChecked(true);
-            } else {
-                await load(shouldCheck);
-            }
-        } catch (err) {
-            fail(String(err));
-        } finally {
-            setBusy(null);
-        }
-    }, [plan, setBusy, manager, load, shouldCheck, lang]);
-    const missed =
-        npx && error.startsWith("npm view: ") ? error.slice("npm view: ".length).split(", ") : [];
+        submit({
+            manager,
+            keys: [jobKey(plan.id)],
+            title: plan.command,
+            run: async () => {
+                const output = await invoke<string>("global_action", {
+                    python: data?.python?.selected,
+                    manager,
+                    op: plan.op,
+                    id: plan.id,
+                    confirmed: plan.command,
+                });
+                report(output || labels.done[lang]);
+                if (plan.op === "check") {
+                    receive(
+                        (prev) =>
+                            prev && {
+                                ...prev,
+                                items: prev.items.map((p) => ({
+                                    ...p,
+                                    latest: output.includes("↑ " + p.id + " has an update")
+                                        ? "↑"
+                                        : "",
+                                })),
+                            },
+                    );
+                    setChecked(true);
+                } else {
+                    forgetInventory(manager, python);
+                    invalidateManager(manager);
+                }
+            },
+        });
+    }, [plan, submit, manager, python, lang, data, invalidateManager, jobKey, reserved]);
+    const missed = error.startsWith("unchecked: ")
+        ? error.slice("unchecked: ".length).split(", ")
+        : (bunx || npx) && error.startsWith("npm view: ")
+          ? error.slice("npm view: ".length).split(", ")
+          : [];
     useIssue(
         managers[manager][0],
-        error.startsWith("CLI: ")
-            ? t("missingTool") + " · " + error.slice(5)
-            : missed.length
-              ? t("uncheckedPackages") + " · " + missed.length + "\n" + missed.join("\n")
-              : error === "diskDenied"
-                ? t("diskDenied")
-                : error === "skillExists"
-                  ? t("skillExists")
-                  : error === "skillLink"
-                    ? t("skillLink")
-                    : error === "invalid"
-                      ? t("exactPackage")
-                      : error === "stale"
-                        ? t("stale")
-                        : error,
+        error === "ollamaOffline" || error === "sdkLicense"
+            ? t(error)
+            : ollama && error === "invalid"
+              ? t("modelInvalid")
+              : error.startsWith("CLI: ")
+                ? t("missingTool") + " · " + error.slice(5)
+                : missed.length
+                  ? t("uncheckedPackages") + " · " + missed.length + "\n" + missed.join("\n")
+                  : error === "diskDenied"
+                    ? t("diskDenied")
+                    : error === "skillExists"
+                      ? t("skillExists")
+                      : error === "skillLink"
+                        ? t("skillLink")
+                        : error === "invalid"
+                          ? t("exactPackage")
+                          : error === "stale"
+                            ? t("stale")
+                            : error,
     );
-    const disabled = pending || busy;
-    const hint = manager === "uv" || uvx ? "exactPackage" : skills ? "searchSkills" : "search";
+    const disabled = pending;
+    const actionsDisabled = disabled || !verified;
+    const hint = ollama
+        ? "modelName"
+        : manager === "go"
+          ? "goQuery"
+          : manager === "dart" || manager === "uv" || uvx || manager === "pip" || manager === "pipx"
+            ? "exactPackage"
+            : skills
+              ? "searchSkills"
+              : "search";
     return (
         <>
             <section className="global-packages">
                 <div className="bar">
-                    <h1>
-                        {t(
-                            uvx && view === "installed"
-                                ? "uvxCache"
-                                : npx && view === "installed"
-                                  ? "npxCache"
-                                  : view,
-                        )}
-                    </h1>
+                    <h1>{t(viewLabel(manager, view))}</h1>
                     <small>{rows.length}</small>
+                    {ollama && error === "ollamaOffline" && (
+                        <StartOllama lang={lang} ready={refresh} />
+                    )}
                     {!browse && (
                         <Button
                             size="icon"
@@ -644,19 +401,52 @@ export function GlobalPackages({
                         </Button>
                     )}
                 </div>
+                {data?.python && (
+                    <>
+                        <Select
+                            value={data.python.selected}
+                            onValueChange={selectPython}
+                            disabled={pending}
+                        >
+                            <SelectTrigger
+                                aria-label={t("pythonInterpreter")}
+                                title={data.python.selected}
+                                className="w-full min-w-0"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    {data.python.paths.map((path) => (
+                                        <SelectItem key={path} value={path}>
+                                            {path}
+                                        </SelectItem>
+                                    ))}
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                        <p>{t(data.python.writable ? "pipGlobal" : "pipProtected")}</p>
+                    </>
+                )}
                 {browse ? (
-                    <form className="bar flex-wrap" onSubmit={lookup}>
+                    <form className="bar flex-wrap" onSubmit={ollama ? download : lookup}>
                         <Input
                             className="flex-1"
-                            disabled={disabled}
                             value={query}
                             onChange={edit}
                             placeholder={t(hint)}
                             aria-label={t(hint)}
                         />
-                        <Button type="submit" disabled={disabled || !query.trim()}>
-                            <Search />
-                            {t("search")}
+                        <Button
+                            type="submit"
+                            disabled={
+                                disabled ||
+                                !query.trim() ||
+                                (ollama && reserved.has(jobKey(query.trim())))
+                            }
+                        >
+                            {ollama ? <Download /> : <Search />}
+                            {t(ollama ? "downloadModel" : "search")}
                         </Button>
                     </form>
                 ) : (
@@ -669,20 +459,26 @@ export function GlobalPackages({
                                 placeholder={t("search")}
                                 value={query}
                                 onChange={edit}
-                                disabled={disabled}
                             />
                         </div>
                         {skills && updates && (
                             <Button
                                 value="check"
                                 onClick={begin}
-                                disabled={disabled || !data?.items.some((p) => p.managed)}
+                                disabled={actionsDisabled || !data?.items.some((p) => p.managed)}
                             >
                                 {t("checkGlobal")}
                             </Button>
                         )}
                     </div>
                 )}
+                {browse && ollama && <p>{t("modelHint")}</p>}
+                {browse && manager === "android" && <p>{t("sdkHint")}</p>}
+                {manager === "mise" && <p>{t("miseHint")}</p>}
+                {manager === "pnpm" && item && !item.managed && <p>{t("pnpmHint")}</p>}
+                {browse && manager === "go" && <p>{t("goHint")}</p>}
+                {browse && manager === "dart" && <p>{t("dartHint")}</p>}
+                {bunx && <p>{t("bunxHint")}</p>}
                 {npx && <p>{t("cacheHint")}</p>}
                 {uvx && <p>{t("uvxHint")}</p>}
                 {skills && browse && <p>{t("skillHint")}</p>}
@@ -696,21 +492,28 @@ export function GlobalPackages({
                     !(skills && updates && !checked) && (
                         <p>{t(updates && checked ? "nothing" : "empty")}</p>
                     )}
-                <div className="scroll">
+                <InventoryScroll ready={rows.length > 0} route={pageKey} filter={query}>
                     {!!rows.length && (
                         <Table className="inventory">
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>{t("name")}</TableHead>
+                                    <TableHead>{t(ollama ? "model" : "name")}</TableHead>
                                     <TableHead>
-                                        {t(skills && browse ? "installs" : "version")}
+                                        {t(
+                                            ollama
+                                                ? "modelSize"
+                                                : skills && browse
+                                                  ? "installs"
+                                                  : "version",
+                                        )}
                                     </TableHead>
                                     <TableHead aria-label={t("actions")} />
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
-                                {rows.map((p) => {
-                                    const favorite = stars.includes(keyFor(manager, p));
+                            <InventoryBody items={rows}>
+                                {(p) => {
+                                    const favorite = starred.has(keyFor(manager, p));
+
                                     const entry = resolve(p);
                                     return (
                                         <TableRow
@@ -723,7 +526,10 @@ export function GlobalPackages({
                                         >
                                             <TableCell>
                                                 <div className="pkg">
-                                                    <Icon />
+                                                    <ManagerIcon
+                                                        manager={manager}
+                                                        original={original}
+                                                    />
                                                     <div className="identity">
                                                         <div>
                                                             <b title={p.name}>{p.name}</b>
@@ -771,8 +577,11 @@ export function GlobalPackages({
                                                         entry={entry}
                                                         focus={p.id}
                                                         manager={manager}
-                                                        installed={inventory.includes(entry)}
-                                                        disabled={disabled}
+                                                        installed={installedEntries.has(entry)}
+                                                        disabled={
+                                                            actionsDisabled ||
+                                                            reserved.has(jobKey(entry.id))
+                                                        }
                                                         lang={lang}
                                                         run={run}
                                                     />
@@ -780,11 +589,11 @@ export function GlobalPackages({
                                             </TableCell>
                                         </TableRow>
                                     );
-                                })}
-                            </TableBody>
+                                }}
+                            </InventoryBody>
                         </Table>
                     )}
-                </div>
+                </InventoryScroll>
             </section>
             {side && (
                 <Side label={t("details")} drag={drag}>
@@ -802,10 +611,17 @@ export function GlobalPackages({
                                 {skills && <p>{t("npxHint")}</p>}
                                 {skills && plan.op === "remove" && <p>{t("skillRemoval")}</p>}
                                 <div className="batch">
-                                    <Button disabled={disabled} onClick={confirm}>
+                                    <Button
+                                        disabled={actionsDisabled || reserved.has(jobKey(plan.id))}
+                                        onClick={confirm}
+                                    >
                                         {t("confirm")}
                                     </Button>
-                                    <Button variant="outline" disabled={disabled} onClick={cancel}>
+                                    <Button
+                                        variant="outline"
+                                        disabled={actionsDisabled}
+                                        onClick={cancel}
+                                    >
                                         {t("cancel")}
                                     </Button>
                                 </div>
@@ -816,15 +632,17 @@ export function GlobalPackages({
                                 {item && (
                                     <>
                                         <h2>
-                                            <Icon />
+                                            <ManagerIcon manager={manager} original={original} />
                                             {item.name}
                                         </h2>
                                         <PackageControls
                                             entry={item}
                                             focus={raw?.id ?? item.id}
                                             manager={manager}
-                                            installed={inventory.includes(item)}
-                                            disabled={disabled}
+                                            installed={installedEntries.has(item)}
+                                            disabled={
+                                                actionsDisabled || reserved.has(jobKey(item.id))
+                                            }
                                             lang={lang}
                                             run={run}
                                         />
@@ -833,58 +651,17 @@ export function GlobalPackages({
                                                 item={item}
                                                 lang={lang}
                                                 pinVersion={pinVersion}
-                                                disabled={disabled}
+                                                disabled={actionsDisabled}
                                             />
                                         )}
-                                        <dl>
-                                            {!skills && (
-                                                <>
-                                                    <dt>ID</dt>
-                                                    <dd>{item.id}</dd>
-                                                </>
-                                            )}
-                                            {item.origin && (
-                                                <>
-                                                    <dt>{t("downloadSource")}</dt>
-                                                    <dd>{item.origin}</dd>
-                                                </>
-                                            )}
-                                            {item.current && (
-                                                <>
-                                                    <dt>{t("current")}</dt>
-                                                    <dd>{item.current}</dd>
-                                                </>
-                                            )}
-                                            {item.latest && !(skills && browse) && (
-                                                <>
-                                                    <dt>{t("latest")}</dt>
-                                                    <dd>{item.latest}</dd>
-                                                </>
-                                            )}
-                                        </dl>
-                                        {(item.current || !registry) && <p>{item.detail}</p>}
-                                        {registry && publicItem && (
-                                            <RegistryInfo
-                                                key={JSON.stringify([
-                                                    registry,
-                                                    item.name,
-                                                    item.current,
-                                                ])}
-                                                manager={registry}
-                                                name={item.name}
-                                                version={item.current}
-                                                lang={lang}
-                                                following={following}
-                                                toggle={toggle}
-                                            />
-                                        )}
-                                        {skillId.startsWith("https://skills.sh/") && (
-                                            <SkillInfo key={skillId} id={skillId} lang={lang} />
-                                        )}
-                                        {item.path && <pre>{item.path}</pre>}
-                                        {store && (
-                                            <StoreInfo key={item.id} id={item.id} lang={lang} />
-                                        )}
+                                        <GlobalMetadata
+                                            manager={manager}
+                                            item={item}
+                                            lang={lang}
+                                            browse={browse}
+                                            following={following}
+                                            toggle={toggle}
+                                        />
                                     </>
                                 )}
                             </>

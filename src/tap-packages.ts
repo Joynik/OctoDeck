@@ -1,4 +1,4 @@
-import type { Package } from "./main";
+import type { Package } from "./brew-package";
 
 const numeric = new Intl.Collator("en", { numeric: true });
 const suffix = /@([0-9]+(?:\.[0-9]+)*|latest|nightly|rc|beta|canary|preview|alpha|dev)$/iu;

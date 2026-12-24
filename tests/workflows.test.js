@@ -13,6 +13,7 @@ for (const prop of [
     "MutationObserver",
     "CustomEvent",
     "Event",
+    "EventTarget",
     "NodeFilter",
     "DocumentFragment",
     "ResizeObserver",
@@ -36,6 +37,32 @@ for (const prop of [
 }
 document.body.innerHTML = '<div id="root"></div>';
 const calls = [];
+const installedManagers = [
+    "brew",
+    "mas",
+    "cargo",
+    "go",
+    "dart",
+    "npm",
+    "npx",
+    "pnpm",
+    "pip",
+    "pipx",
+    "uv",
+    "uvx",
+    "bun",
+    "bunx",
+    "mise",
+    "android",
+    "ollama",
+    "skills",
+];
+let ollamaRunning = false;
+const startup = Promise.withResolvers();
+let firstLoad = true;
+let delayedMas;
+let slowInstall;
+let delayedModel;
 const pkg = {
     id: "alpha",
     repository: "example/alpha",
@@ -63,6 +90,28 @@ const extra = {
 mock.module("@tauri-apps/api/core", () => ({
     invoke: (cmd, args = {}) => {
         calls.push([cmd, args]);
+        if (cmd === "global_action" && args.confirmed && delayedModel) {
+            return delayedModel.promise;
+        }
+        if (cmd === "change" && args.id === "beta" && slowInstall) {
+            return slowInstall.promise;
+        }
+        if (cmd === "details" && args.id === "beta") {
+            return Promise.resolve({ ...extra, latest: "3" });
+        }
+        if (cmd === "inventory_global" && args.manager === "mas" && delayedMas) {
+            return delayedMas.promise;
+        }
+        if (cmd === "snapshot") {
+            return Promise.resolve({
+                time: 1,
+                rows: [{ ...pkg, name: "Cached Alpha", dependency: false }],
+            });
+        }
+        if (cmd === "load" && firstLoad) {
+            firstLoad = false;
+            return startup.promise;
+        }
         if (args.tool === "trust" && args.confirmed) {
             return Promise.resolve(
                 JSON.stringify({
@@ -82,7 +131,33 @@ mock.module("@tauri-apps/api/core", () => ({
         }
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 2);
+        if (cmd === "install_manager") {
+            installedManagers.push(args.manager);
+        }
+        if (cmd === "start_ollama") {
+            ollamaRunning = true;
+        }
         const values = {
+            manager_offers: args.missing?.includes("pnpm")
+                ? [
+                      {
+                          manager: "pnpm",
+                          package: "pnpm",
+                          version: "11",
+                          command: "brew install --formula homebrew/core/pnpm",
+                      },
+                  ]
+                : [],
+            manager_versions: {
+                brew: "7.0.22",
+                npm: "12.2.3",
+                npx: "12.2.4",
+                ollama: "0.40.25",
+                python: "3.15.0",
+                pip: "26.1",
+                pnpm: "11.0.0",
+            },
+            manager_status: { installed: [...installedManagers], running: ollamaRunning },
             receipt_changes: {
                 incomplete: false,
                 rows: [
@@ -93,6 +168,30 @@ mock.module("@tauri-apps/api/core", () => ({
             catalog_metadata: { beta: { groups: ["productivity", "ai"], icon: null } },
             discovery: args.cask ? { beta: "150" } : { alpha: "95" },
             preferences: args.initial,
+            global_action: args.confirmed ? "done" : "ollama pull " + args.id,
+            inventory_global: {
+                python:
+                    args.manager === "pip"
+                        ? {
+                              paths: ["/example/python3.13", "/example/python3.14"],
+                              selected: args.python ?? "/example/python3.13",
+                              writable: false,
+                          }
+                        : undefined,
+                notice: "",
+                items: [
+                    {
+                        id: "test-package",
+                        name: "Test package",
+                        current: "1",
+                        latest: args.updates ? "2" : "",
+                        path: "",
+                        detail: "",
+                        managed: true,
+                        upgradable: true,
+                    },
+                ],
+            },
             load: [args.catalog ? [pkg, extra] : [pkg], ""],
             release_notes: [
                 { date: "2026-01-03", tag: "v3", body: "newest changes" },
@@ -100,7 +199,14 @@ mock.module("@tauri-apps/api/core", () => ({
             ],
             media: [null, []],
             applications: ["/Applications/Beta.app"],
-            activity: [[], null, []],
+            activity: delayedModel
+                ? [
+                      [],
+                      "ollama pull qwen3:4b",
+                      ['{"status":"downloading","completed":25,"total":100}'],
+                      null,
+                  ]
+                : [[], null, []],
             tool_output: args.offset ? [] : ["$ brew config", "test output"],
             upgrade_selected: [["alpha", false, "failed"]],
             tool:
@@ -132,6 +238,33 @@ async function click(name) {
     button(name).click();
     await Bun.sleep(35);
 }
+test("a slow startup refresh allows navigation and does not enqueue abandoned catalog pages", async () => {
+    await import("../src/main.tsx");
+    await waitFor(() => document.querySelector("tbody")?.textContent.includes("Cached Alpha"));
+    await click("Updates");
+    await click("Select filtered");
+    expect(button("Update selected").disabled).toBe(true);
+    await click("All packages");
+    await click("Mac App Store");
+    await waitFor(() => document.querySelector(".global-packages"));
+    await click("Settings");
+    expect(document.querySelector(".settings")).toBeTruthy();
+    await click("Back");
+    await click("Homebrew");
+    expect(calls.filter(([cmd]) => cmd === "load")).toHaveLength(1);
+    expect(document.querySelector("tbody").textContent).toContain("Cached Alpha");
+    startup.resolve([[pkg], ""]);
+    await waitFor(
+        () =>
+            document.querySelector("tbody") &&
+            !document.querySelector("tbody").textContent.includes("Cached Alpha"),
+    );
+    await click("Updates");
+    if (button("Clear")) {
+        await click("Clear");
+    }
+    await click("Installed");
+});
 test("settings, exclusions, batch failure, tools and explicit cleanup confirmation", async () => {
     await import("../src/main.tsx");
     await waitFor(() => document.querySelector("tbody")?.textContent.includes("Alpha"));
@@ -167,7 +300,7 @@ test("settings, exclusions, batch failure, tools and explicit cleanup confirmati
     await waitFor(() => document.querySelector('header [aria-label="Notifications"] .danger'));
     expect(button("Update selected")).toBeTruthy();
     await click("Taps");
-    await waitFor(() => document.querySelector(".operations").textContent.includes("user/repo"));
+    await waitFor(() => document.querySelector(".operations")?.textContent.includes("user/repo"));
     await click("Trust tap");
     expect(document.querySelector(".plan").textContent).toContain("load code");
     await click("Cancel");
@@ -225,13 +358,38 @@ test("favorites preserve the package and Formula has no Finder shortcut", async 
     );
     expect(document.querySelector("aside .primary-actions [value=finder]")).toBeNull();
     await click("By category");
+    await waitFor(() => document.querySelector(".categories button"));
     expect(document.querySelectorAll(".categories button")).toHaveLength(1);
     document.querySelector(".categories button").click();
     await waitFor(() => document.querySelector("tbody")?.textContent.includes("Alpha"));
     await click("By category");
+    await waitFor(() => document.querySelector(".categories button"));
     expect(document.querySelector(".categories")).toBeTruthy();
     await click("All favorites");
     expect(document.querySelector("tbody").textContent).toContain("Alpha");
+});
+
+test("history and queue share the main toolbar only", async () => {
+    expect(
+        document.querySelector('.bar [title="Show cards"], .bar [title="Show list"]'),
+    ).toBeTruthy();
+    await click("History");
+    expect(document.querySelector("header [title=History]").getAttribute("aria-pressed")).toBe(
+        "true",
+    );
+    await click("History");
+    await waitFor(() => document.querySelector("h1")?.textContent.includes("Favorites"));
+    expect(document.querySelector(".console .command-strip").textContent).toBe(
+        "No active operations",
+    );
+    expect(document.querySelector("nav [title=History]")).toBeNull();
+    expect(document.querySelector("header [title=History] .lucide-history")).toBeTruthy();
+    expect(document.querySelector("header [title=Queue]").textContent.trim()).toBe("");
+    await click("Settings");
+    expect(document.querySelector(".manager-rail").hidden).toBe(true);
+    expect(document.querySelectorAll("header button:not([hidden])")).toHaveLength(1);
+    await click("Back");
+    expect(document.querySelector(".manager-rail").hidden).toBe(false);
 });
 
 test("sidebar icons match their sections", async () => {
@@ -240,7 +398,7 @@ test("sidebar icons match their sections", async () => {
     for (const [section, icon] of Object.entries({
         Favorites: "star",
         Diagnostics: "stethoscope",
-        History: "history",
+
         Cleanup: "brush-cleaning",
         Services: "server",
         Taps: "git-branch",
@@ -356,4 +514,398 @@ test("receipt dates include terminal changes and respect package filters", async
     await click("Date range");
     expect(document.querySelectorAll(".changes input[type=date]").length).toBe(2);
     await click("Installed");
+});
+
+test("manager groups keep separate caches and show combined update counts", async () => {
+    const rail = document.querySelector(".manager-rail");
+    expect([...rail.querySelectorAll("button[aria-pressed]")].map((b) => b.value)).toEqual([
+        "brew",
+        "mas",
+    ]);
+    await click("Settings");
+    async function toggleManager(value) {
+        const checkbox = document.querySelector(
+            '.manager-options-grid button[value="' + value + '"]',
+        );
+        const checked = checkbox.getAttribute("aria-checked") === "true";
+        checkbox.click();
+        await waitFor(
+            () => Boolean(rail.querySelector('button[value="' + value + '"]')) !== checked,
+        );
+    }
+    await toggleManager("uv");
+    await toggleManager("npm");
+    await toggleManager("bun");
+    await toggleManager("cargo");
+    await toggleManager("skills");
+    expect(rail.querySelectorAll("button[aria-pressed]")).toHaveLength(7);
+    expect(rail.querySelectorAll("img")).toHaveLength(7);
+    await toggleManager("go");
+    await toggleManager("dart");
+    expect(rail.querySelectorAll("img")).toHaveLength(9);
+    expect(calls.findLast(([cmd]) => cmd === "persist")[1].settings.enabledManagers).toContain(
+        "go",
+    );
+    await click("Back");
+    await click("Go");
+    await waitFor(() => calls.some(([cmd, a]) => cmd === "inventory_global" && a.manager === "go"));
+    await click("Settings");
+    await toggleManager("go");
+    await click("Back");
+    expect(rail.querySelector('[aria-pressed="true"]').value).toBe("brew");
+    await click("Dart");
+    await waitFor(() =>
+        calls.some(([cmd, a]) => cmd === "inventory_global" && a.manager === "dart"),
+    );
+    async function checkGroup(name, child) {
+        const source = rail.querySelector('[aria-label="' + name + '"]');
+        source.click();
+        const badge = () => source.parentElement.querySelector(".manager-count");
+        await waitFor(() => badge()?.textContent === "1");
+        const cache = document.querySelector('nav [aria-label="' + child + '"] button');
+        expect(cache.textContent).toContain(child + " cache");
+        cache.click();
+        await waitFor(() => badge()?.textContent === "2");
+        expect(source.getAttribute("aria-pressed")).toBe("true");
+        expect(calls.findLast(([cmd]) => cmd === "inventory_global")[1].manager).toBe(child);
+        badge().click();
+        await waitFor(
+            () =>
+                document.querySelector('nav [aria-current="page"]')?.title === child + " · Updates",
+        );
+        expect(document.querySelectorAll("nav .counter")).toHaveLength(2);
+    }
+    await checkGroup("uv", "uvx");
+    await checkGroup("npm", "npx");
+    await checkGroup("Bun", "bunx");
+    await waitFor(() => document.querySelector("aside")?.textContent.includes("View only"));
+    expect(document.querySelector(".global-packages h1").textContent).toBe("Updates");
+    expect(document.querySelector("aside .primary-actions button")).toBeNull();
+    await click("Homebrew");
+    await waitFor(() => document.querySelector('nav [aria-current="page"]')?.title === "Installed");
+});
+
+test("global pip respects protected interpreters and pipx has separate actions", async () => {
+    await click("Settings");
+    document.querySelector('.manager-options-grid button[value="pip"]').click();
+    await waitFor(() => document.querySelector('.manager-rail [aria-label="Python"]'));
+    await click("Back");
+    await click("Python");
+    await waitFor(() => document.querySelector('button[aria-label="Python interpreter"]'));
+    expect(document.querySelector("aside .primary-actions").textContent).toContain("View only");
+    document.querySelector('nav [aria-label="pipx"] button').click();
+    await waitFor(() =>
+        calls.some(([cmd, a]) => cmd === "inventory_global" && a.manager === "pipx"),
+    );
+    await waitFor(() => document.querySelector("aside .primary-actions button"));
+    expect(document.querySelector('button[aria-label="Python interpreter"]')).toBeNull();
+    await click("Homebrew");
+});
+
+test("optional managers and explicit Ollama download confirmation", async () => {
+    await click("Settings");
+    const start = calls.length;
+    const enable = async (key) => {
+        const option = document.querySelector('.manager-options-grid button[value="' + key + '"]');
+        expect(option.getAttribute("aria-checked")).toBe("false");
+        option.click();
+        await waitFor(() => document.querySelector('.manager-rail button[value="' + key + '"]'));
+    };
+    await enable("pnpm");
+    await enable("mise");
+    await enable("android");
+    await enable("ollama");
+    await click("Back");
+    const visit = async (key) => {
+        document.querySelector('.manager-rail button[value="' + key + '"]').click();
+        await waitFor(() =>
+            calls.some(([cmd, a]) => cmd === "inventory_global" && a.manager === key),
+        );
+    };
+    await visit("pnpm");
+    await visit("mise");
+    await visit("android");
+    await visit("ollama");
+    await click("Download model");
+    const input = document.querySelector("form.bar input");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+        input,
+        "qwen3:4b",
+    );
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitFor(() => !document.querySelector("form.bar button").disabled);
+    document.querySelector("form.bar button").click();
+    await waitFor(() => document.querySelector(".plan pre"));
+    const pulls = () =>
+        calls
+            .slice(start)
+            .filter(([cmd, a]) => cmd === "global_action" && a.manager === "ollama")
+            .map(([, a]) => a.confirmed);
+    expect(pulls()).toEqual([null]);
+    expect(document.querySelector(".plan pre").textContent).toBe("ollama pull qwen3:4b");
+    await click("Confirm");
+    expect(pulls()).toEqual([null, "ollama pull qwen3:4b"]);
+    const { modelProgress } = await import("../src/components/console.tsx");
+    expect(modelProgress('{"status":"pulling","completed":4,"total":10}')).toEqual({
+        status: "pulling",
+        percent: 40,
+    });
+    expect(modelProgress("partial")).toBeNull();
+    await click("Homebrew");
+});
+
+test("missing managers are disabled, partial groups work and starting Ollama is explicit", async () => {
+    installedManagers.splice(installedManagers.indexOf("pipx"), 1);
+    installedManagers.splice(installedManagers.indexOf("pnpm"), 1);
+    await click("Settings");
+    const pnpm = document.querySelector('.manager-options-grid button[value="pnpm"]');
+    await waitFor(() => pnpm.disabled);
+    expect(pnpm.getAttribute("aria-checked")).toBe("false");
+    expect(document.querySelector('.manager-rail button[value="pnpm"]')).toBeNull();
+    expect(document.querySelector('.manager-options-grid button[value="pip"]').disabled).toBe(
+        false,
+    );
+    expect(calls.some(([cmd]) => cmd === "start_ollama")).toBe(false);
+    await click("Start Ollama");
+    await waitFor(() => !button("Start Ollama"));
+    expect(calls.filter(([cmd]) => cmd === "start_ollama")).toHaveLength(1);
+    expect(document.querySelector(".manager-options-grid").textContent).toContain("Running");
+    await click("Back");
+    await click("Python");
+    expect(document.querySelector('nav [aria-label="pipx"]')).toBeNull();
+    await click("Homebrew");
+});
+
+test("settings preview and confirmation unlock a newly detected manager without enabling it", async () => {
+    await click("Settings");
+    await click("Install pnpm");
+    await waitFor(() => document.querySelector(".confirmation pre"));
+    expect(document.querySelector(".confirmation pre").textContent).toBe(
+        "brew install --formula homebrew/core/pnpm",
+    );
+    await click("Cancel");
+    expect(calls.some(([cmd]) => cmd === "install_manager")).toBe(false);
+    await click("Install pnpm");
+    await click("Confirm");
+    const option = document.querySelector('.manager-options-grid button[value="pnpm"]');
+    await waitFor(() => !option.disabled);
+    expect(calls.filter(([cmd]) => cmd === "install_manager")).toEqual([
+        [
+            "install_manager",
+            {
+                manager: "pnpm",
+                version: "11",
+                confirmed: "brew install --formula homebrew/core/pnpm",
+            },
+        ],
+    ]);
+    expect(option.getAttribute("aria-checked")).toBe("false");
+    expect(button("Install pnpm")).toBeUndefined();
+    option.click();
+    await waitFor(() => document.querySelector('.manager-rail button[value="pnpm"]'));
+    await click("Back");
+});
+
+test("settings display installed versions for individual and grouped managers", async () => {
+    await click("Settings");
+    const grid = document.querySelector(".manager-options-grid");
+    const row = (key) => grid.querySelector('button[value="' + key + '"]').closest("label");
+    await waitFor(() => row("brew").textContent.includes("7.0.22"));
+    expect(row("npm").textContent).toContain("npm 12.2.3");
+    expect(row("npm").textContent).toContain("npx 12.2.4");
+    expect(row("pip").textContent).toContain("Python 3.15.0");
+    expect(row("pip").textContent).toContain("pip 26.1");
+    expect(row("ollama").textContent).toContain("0.40.25");
+    expect(row("ollama").textContent).toContain("Running");
+    expect(row("pnpm").textContent).toContain("11.0.0");
+    expect(row("go").textContent).toContain("Installed");
+    await click("Back");
+});
+
+test("returning to a manager reuses its pending read and keeps cached rows visible", async () => {
+    const index = calls.length;
+    delayedMas = Promise.withResolvers();
+    await click("Mac App Store");
+    await waitFor(() =>
+        document.querySelector(".global-packages tbody")?.textContent.includes("Test package"),
+    );
+    await click("Homebrew");
+    await click("Mac App Store");
+    await waitFor(() =>
+        document.querySelector(".global-packages tbody")?.textContent.includes("Test package"),
+    );
+    expect(
+        calls.slice(index).filter(([cmd, a]) => cmd === "inventory_global" && a.manager === "mas"),
+    ).toHaveLength(1);
+    await click("Settings");
+    await click("Back");
+    await click("Homebrew");
+    delayedMas.resolve({ items: [], notice: "" });
+    delayedMas = undefined;
+    await Bun.sleep(30);
+    expect(document.querySelector("tbody").textContent).toContain("Alpha");
+});
+
+test("a Cask transfer allows navigation and a confirmed second job runs once, in order", async () => {
+    slowInstall = Promise.withResolvers();
+    const offset = calls.length;
+    const changes = () =>
+        calls
+            .slice(offset)
+            .filter(([cmd]) => cmd === "change")
+            .map(([, args]) => args.id);
+    await click("All packages");
+    await waitFor(() => document.querySelector('tr[data-id="true:beta"]'));
+    document.querySelector('tr[data-id="true:beta"]').click();
+    const body = document.body;
+    const primary = () => body.querySelector("aside .primary-actions button");
+    await waitFor(() => primary()?.textContent === "Install" && !primary().disabled);
+    primary().click();
+    await waitFor(() => changes().length === 1);
+    expect(primary().disabled).toBe(true);
+    await click("Mac App Store");
+    expect(document.querySelector('.manager-rail [value="brew"]').getAttribute("aria-busy")).toBe(
+        "true",
+    );
+    await click("Settings");
+    await click("Back");
+    await click("Homebrew");
+    await click("Updates");
+    await waitFor(() => primary()?.textContent === "Update" && !primary().disabled);
+    primary().click();
+    await waitFor(() => document.querySelector(".confirmation"));
+    await click("Cancel");
+    expect(changes()).toEqual(["beta"]);
+    primary().click();
+    await click("Add to queue");
+    expect(changes()).toEqual(["beta"]);
+    expect(primary().disabled).toBe(true);
+    await click("Queue");
+    await waitFor(() => document.querySelectorAll(".operation-queue .queue-row").length >= 2);
+    expect(document.querySelector(".operation-queue").textContent).toContain("Waiting");
+    await click("Remove from queue · Update · Alpha");
+    expect(primary().disabled).toBe(false);
+    await click("Queue");
+    primary().click();
+    await click("Add to queue");
+    await click("Settings");
+    slowInstall.resolve();
+    await waitFor(() => changes().length === 2 && !document.querySelector(".manager-running"));
+    expect(changes()).toEqual(["beta", "alpha"]);
+    expect(document.querySelector(".settings")).toBeTruthy();
+    await click("Back");
+});
+
+test("a failed model pull releases the next Cask and keeps the failure in queue history", async () => {
+    delayedModel = Promise.withResolvers();
+    const offset = calls.length;
+    await click("Ollama");
+    await click("Download model");
+    const input = document.querySelector("form.bar input");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+        input,
+        "qwen3:4b",
+    );
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitFor(() => !document.querySelector("form.bar button").disabled);
+    await click("Homebrew");
+    await click("Ollama");
+    await click("Download model");
+    await waitFor(() => document.querySelector("form.bar input")?.value === "qwen3:4b");
+    await waitFor(() => !document.querySelector("form.bar button").disabled);
+    document.querySelector("form.bar button").click();
+    await click("Confirm");
+    await click("Homebrew");
+    expect(
+        document.querySelector('.manager-rail button[value="ollama"]').getAttribute("aria-busy"),
+    ).toBe("true");
+    await click("All packages");
+    await waitFor(() => document.querySelector('tr[data-id="true:beta"]'));
+    document.querySelector('tr[data-id="true:beta"]').click();
+    await waitFor(
+        () => document.querySelector("aside .primary-actions button")?.textContent === "Install",
+    );
+    document.querySelector("aside .primary-actions button").click();
+    await click("Add to queue");
+    expect(calls.slice(offset).some(([cmd]) => cmd === "change")).toBe(false);
+    await click("Settings");
+    await waitFor(() => document.querySelector(".command-strip")?.textContent.includes("25%"));
+    expect(document.querySelectorAll(".console")).toHaveLength(1);
+    await click("Command output");
+    await waitFor(() =>
+        document.querySelector(".command-output pre")?.textContent.includes("ollama pull qwen3:4b"),
+    );
+    await click("Command output");
+    delayedModel.reject(new Error("offline"));
+    delayedModel = undefined;
+    await waitFor(
+        () =>
+            calls.slice(offset).some(([cmd]) => cmd === "change") &&
+            !document.querySelector(".manager-running"),
+    );
+    await click("Back");
+    await click("Queue");
+    await waitFor(() => document.querySelector(".operation-queue"));
+    const history = document.querySelector(".operation-queue").textContent;
+    expect(history).toContain("ollama pull qwen3:4b");
+    expect(history).toContain("Failed");
+    await click("Queue");
+});
+
+test("a held queue lets the user remove even its first waiting package", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { createElement } = await import("react");
+    const { useOperationQueue } = await import("../src/components/operation-queue.tsx");
+    const root = createRoot(document.createElement("div"));
+    let queue;
+    function Probe({ held }) {
+        queue = useOperationQueue(held);
+        return null;
+    }
+    root.render(createElement(Probe, { held: true }));
+    await waitFor(() => queue);
+    const ran = [];
+    queue.submit({
+        manager: "brew",
+        keys: ["alpha"],
+        title: "Alpha",
+        run: async () => ran.push("alpha"),
+    });
+    await waitFor(() => queue.state.prompt);
+    queue.accept();
+    await waitFor(() => queue.state.jobs.length === 1);
+    expect(queue.current).toBeUndefined();
+    queue.remove({ currentTarget: { value: "alpha" } });
+    await waitFor(() => queue.state.jobs.length === 0);
+    root.render(createElement(Probe, { held: false }));
+    await Bun.sleep(35);
+    expect(ran).toEqual([]);
+    root.unmount();
+});
+
+test("shared inventory cache deduplicates reads and ignores responses from invalidated generations", async () => {
+    const { InventoryCache } = await import("../src/inventory-cache.ts");
+    const cache = new InventoryCache();
+    const old = Promise.withResolvers();
+    const pending = cache.read("pip", () => old.promise);
+    expect(cache.read("pip", () => Promise.resolve("unexpected"))).toBe(pending);
+    cache.invalidate("pip");
+    await cache.read("pip", () => Promise.resolve("new"));
+    old.resolve("stale");
+    await pending;
+    expect(cache.get("pip")).toBe("new");
+    await expect(cache.read("brew", () => Promise.reject(new Error("busy")))).rejects.toThrow(
+        "busy",
+    );
+    expect(await cache.read("brew", () => Promise.resolve("retry"), false)).toBe("retry");
+    expect(cache.get("brew")).toBeUndefined();
+});
+test("windowed tables render the full viewport including the last package", async () => {
+    const { rowRange } = await import("../src/components/inventory-list.tsx");
+    expect(rowRange(3, 0, 640, 54)).toEqual([0, 3]);
+    const [start, end] = rowRange(10000, 54000, 540, 54);
+    expect(start).toBeLessThanOrEqual(1000);
+    expect(end).toBeGreaterThanOrEqual(1010);
+    expect(end - start).toBeLessThan(30);
+    expect(rowRange(10000, 539460, 540, 54)[1]).toBe(10000);
 });

@@ -1,0 +1,110 @@
+import { invoke } from "@tauri-apps/api/core";
+import * as React from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import {
+    enabledGroups,
+    groupFor,
+    type Manager,
+    type ManagerStatus,
+    membersFor,
+} from "@/components/managers";
+import { useIssue } from "@/issues";
+import { saved } from "@/preferences";
+
+import { labels } from "./i18n";
+
+export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
+    const [opened, showSettings] = useState(false);
+    const toggleSettings = useCallback(() => showSettings((open) => !open), []);
+    useEffect(() => {
+        function onKey(e: KeyboardEvent) {
+            if (e.key === "Escape" && !e.defaultPrevented) {
+                showSettings(false);
+            }
+            if (e.metaKey && e.key === ",") {
+                e.preventDefault();
+                showSettings(true);
+            }
+        }
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, []);
+    const [availability, setAvailability] = useState<ManagerStatus>(
+        initial ?? { installed: [], running: false },
+    );
+    const [scanning, setScanning] = useState(false);
+    const [failedScan, setFailedScan] = useState(!initial);
+    const [chosenGroups, setEnabled] = useState(() => enabledGroups(saved("enabledManagers")));
+    const enabled = useMemo(
+        () => chosenGroups.filter((g) => membersFor(g, availability).length),
+        [chosenGroups, availability],
+    );
+    const settings = opened || !enabled.length;
+    const scanGeneration = React.useRef(0);
+    const scan = useCallback(async () => {
+        const ticket = ++scanGeneration.current;
+        setScanning(true);
+        try {
+            const result = await invoke<ManagerStatus>("manager_status");
+            if (ticket !== scanGeneration.current) {
+                return null;
+            }
+            if (!result) {
+                throw new Error("manager_status");
+            }
+            setAvailability(result);
+            setFailedScan(false);
+            return result;
+        } catch {
+            if (ticket === scanGeneration.current) {
+                setFailedScan(true);
+            }
+            return null;
+        } finally {
+            if (ticket === scanGeneration.current) {
+                setScanning(false);
+            }
+        }
+    }, []);
+    const [deferredScan] = useState(
+        () => chosenGroups[0] === "brew" && chosenGroups.some((g) => g === "pip" || g === "ollama"),
+    );
+    const scanned = React.useRef(false);
+    useEffect(() => {
+        if (settings || (deferredScan && !scanned.current)) {
+            const timer = window.setTimeout(() => {
+                scanned.current = true;
+                void scan();
+            }, 0);
+            return () => window.clearTimeout(timer);
+        }
+        return undefined;
+    }, [settings, scan, deferredScan]);
+    useIssue(
+        "ToolAtlas · " + labels.managerSections[lang],
+        failedScan ? labels.scanFailed[lang] : "",
+    );
+    const brewEnabled = enabled.includes("brew");
+    const [requested, chooseManager] = useState<Manager>(chosenGroups[0]);
+    const manager =
+        enabled.includes(groupFor(requested)) && availability.installed.includes(requested)
+            ? requested
+            : enabled.length
+              ? membersFor(enabled[0], availability)[0]
+              : "brew";
+    return {
+        settings,
+        showSettings,
+        toggleSettings,
+        availability,
+        scanning,
+        scan,
+        enabled,
+        chosenGroups,
+        setEnabled,
+        brewEnabled,
+        manager,
+        chooseManager,
+    };
+}

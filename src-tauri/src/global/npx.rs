@@ -2,7 +2,7 @@ use super::{Item, Npm, journal, program, read, valid};
 use serde_json::Value;
 use std::{fs, path::Path};
 
-fn version(s: &str) -> bool {
+pub(super) fn version(s: &str) -> bool {
     let core = s.split(['-', '+']).next().unwrap_or_default();
     s.len() < 100
         && s.bytes()
@@ -14,7 +14,7 @@ fn key(id: &str) -> bool {
     id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-fn manifest(path: &Path) -> Option<Value> {
+pub(super) fn manifest(path: &Path) -> Option<Value> {
     if path.is_symlink() {
         return None;
     }
@@ -96,7 +96,7 @@ fn parse_latest(text: &str) -> Result<String, String> {
         .map(str::to_owned)
         .ok_or_else(|| "invalid version".into())
 }
-fn numbers(v: &str) -> Option<[u64; 3]> {
+pub(super) fn numbers(v: &str) -> Option<[u64; 3]> {
     let mut parts = v.split(['.', '-', '+']);
     Some([
         parts.next()?.parse().ok()?,
@@ -104,11 +104,11 @@ fn numbers(v: &str) -> Option<[u64; 3]> {
         parts.next()?.parse().ok()?,
     ])
 }
-pub(super) fn check(items: &mut [Item]) -> Result<(), String> {
+pub(super) fn check(items: &mut [Item], manager: super::Manager) -> Result<(), String> {
     let mut failures = Vec::new();
     let mut available = items
         .iter_mut()
-        .filter(|p| p.upgradable)
+        .filter(|p| p.upgradable || (manager == super::Bunx && !p.pinned))
         .collect::<Vec<_>>();
     for chunk in available.chunks_mut(4) {
         let results = std::thread::scope(|scope| {

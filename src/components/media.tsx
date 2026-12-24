@@ -3,10 +3,10 @@ import { AppWindow, Box } from "lucide-react";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import type { Package } from "@/brew-package";
 import { CatalogContext, metadataFor } from "@/catalog";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
-import type { Package } from "@/main";
 
 function FallbackIcon({ item, large = false }: { item: Package; large?: boolean }) {
     const remote = metadataFor(React.useContext(CatalogContext), item)?.icon;

@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Added
+
+- Follow active commands in a shared bottom bar and expand their live output.
+- Restore Homebrew tab filters and scroll positions during the session.
+- Render only visible rows and a small buffer in large package tables.
+- Queue package changes, track the active manager, and remove waiting jobs from the toolbar.
+- Keep both navigation columns accessible during installs, updates, and removals.
+- Show local tool versions alongside manager status in Settings.
+- Install missing managers from official Homebrew packages directly in Settings.
+- Check installed managers in Settings, disable missing tools, and offer to start Ollama when
+  stopped.
+- Download Ollama models by name with progress and manage local models.
+- Manage mise tool versions, pnpm global packages, and Android SDK components.
+- Choose visible managers in Settings. Homebrew and Mac App Store are visible by default.
+- Manage Go commands, globally activated Dart tools, global pip packages and pipx tools.
+- Browse the bunx cache under Bun and check for newer npm releases without running cached tools.
+- Switch managers from a persistent sidebar. Open known updates from the count on each logo.
+- Choose original logos or ToolAtlas icons and toggle their labels under Settings → Interface.
+
+### Changed
+
+- Keep navigation and Settings available during background reads. Reuse pending requests and display
+  cached manager inventories while refreshing.
+- Group uv tool with uvx and npm with npx, keeping separate navigation for each.
+
 ## 0.1.0 — 2026-12-15
 
 ### Fixed

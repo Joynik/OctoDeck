@@ -82,12 +82,31 @@ type Activity = (
     Option<(usize, usize)>,
 );
 #[tauri::command]
-pub(crate) fn activity() -> Activity {
+pub(crate) async fn activity(
+    live_only: Option<bool>,
+    tail_only: Option<bool>,
+) -> Result<Activity, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        read_activity(live_only.unwrap_or(false), tail_only.unwrap_or(false))
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+fn read_activity(live_only: bool, tail_only: bool) -> Activity {
     let log = LOG.lock().unwrap_or_else(|e| e.into_inner());
     (
-        log.records.iter().cloned().collect(),
+        if live_only {
+            vec![]
+        } else {
+            log.records.iter().cloned().collect()
+        },
         log.active.clone(),
-        log.live.iter().cloned().collect(),
+        if tail_only {
+            log.live.back().cloned().into_iter().collect()
+        } else {
+            log.live.iter().cloned().collect()
+        },
         log.progress,
     )
 }
@@ -128,7 +147,12 @@ fn append(line: String) {
     }
 }
 #[tauri::command]
-pub(crate) fn tool_output(id: String, offset: usize) -> Vec<String> {
+pub(crate) async fn tool_output(id: String, offset: usize) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || transcript(&id, offset))
+        .await
+        .map_err(|e| e.to_string())
+}
+fn transcript(id: &str, offset: usize) -> Vec<String> {
     let log = TRANSCRIPT.lock().unwrap_or_else(|e| e.into_inner());
     if log.id != id {
         return vec![];
@@ -156,7 +180,8 @@ fn capture(stream: impl Read, live: Option<bool>, limit: usize) -> std::io::Resu
             let line = String::from_utf8_lossy(&bytes[offset..]);
             if recording {
                 append(line.trim_end_matches(['\n', '\r']).to_owned());
-            } else {
+            }
+            {
                 let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
                 log.live.push_back(line.trim().chars().take(600).collect());
                 if log.live.len() > 100 {
@@ -274,6 +299,14 @@ pub(crate) fn tracked(
     command: &mut Command,
     display: String,
 ) -> std::io::Result<std::process::Output> {
+    tracked_checked(command, display, |_| Ok(()))
+}
+
+pub(crate) fn tracked_checked(
+    command: &mut Command,
+    display: String,
+    validate: impl FnOnce(&std::process::Output) -> std::io::Result<()>,
+) -> std::io::Result<std::process::Output> {
     let time = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -296,7 +329,12 @@ pub(crate) fn tracked(
         log.records.truncate(250);
         log.save()
     }
-    let result = stream(command);
+    let result = stream(command).and_then(|out| {
+        if out.status.success() {
+            validate(&out)?;
+        }
+        Ok(out)
+    });
     let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(row) = log.records.iter_mut().find(|r| r.id == id) {
         row.state = if result.as_ref().is_ok_and(|o| o.status.success()) {
@@ -310,6 +348,14 @@ pub(crate) fn tracked(
     log.save();
     result
 }
+// The window event loop must not wait for the journal to flush to disk.
+pub(crate) fn prevent_close() -> bool {
+    LazyLock::get(&LOG).is_some_and(|journal| match journal.try_lock() {
+        Ok(log) => log.active.is_some() || log.progress.is_some(),
+        Err(_) => true,
+    })
+}
+
 pub(crate) fn active() -> bool {
     LOG.lock()
         .is_ok_and(|l| l.active.is_some() || l.progress.is_some())
@@ -343,8 +389,8 @@ mod tests {
         let _recording = Recording::start("demo".into());
         let bytes = b"first\n  second\nlast";
         assert_eq!(capture(&bytes[..], Some(true), LOG_LIMIT).unwrap(), bytes);
-        assert_eq!(tool_output("demo".into(), 1), ["  second", "last"]);
-        assert!(tool_output("old".into(), 0).is_empty());
-        assert!(tool_output("demo".into(), 9).is_empty());
+        assert_eq!(transcript("demo", 1), ["  second", "last"]);
+        assert!(transcript("old", 0).is_empty());
+        assert!(transcript("demo", 9).is_empty());
     }
 }

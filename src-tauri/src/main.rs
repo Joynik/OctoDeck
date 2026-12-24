@@ -11,13 +11,16 @@ fn main() -> tauri::Result<()> {
         .manage(brew::Store::default())
         .on_window_event(|_, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
-                && brew::journal::active()
+                && brew::journal::prevent_close()
             {
                 api.prevent_close()
             }
         })
         .invoke_handler(tauri::generate_handler![
             storage::preferences,
+            global::availability::manager_status,
+            global::versions::manager_versions,
+            global::availability::start_ollama,
             global::inventory_global,
             global::registry::registry_info,
             global::registry::registry_stats,
@@ -30,7 +33,9 @@ fn main() -> tauri::Result<()> {
             storage::persist,
             storage::snapshot,
             receipts::receipt_changes,
-            brew::load,
+            brew::inventory::load,
+            brew::managers::manager_offers,
+            brew::managers::install_manager,
             brew::tools::tool,
             brew::catalog::applications,
             brew::catalog::media,

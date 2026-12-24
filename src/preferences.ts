@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import { isPackage } from "./brew-data";
-import type { Package } from "./main";
+import type { Package } from "./brew-package";
 
 const defaults = {
     language: 0,
@@ -10,6 +10,9 @@ const defaults = {
     view: 0,
     collapse: 0,
     hideRight: 0,
+    enabledManagers: ["brew", "mas"],
+    managerIcons: 0,
+    managerLabels: 0,
     density: 0,
     font: 0,
     fontSize: 0,
@@ -25,6 +28,7 @@ const defaults = {
 type Settings = typeof defaults;
 export type OptionName = Exclude<
     keyof Settings,
+    | "enabledManagers"
     | "widths"
     | "favorites"
     | "excluded"

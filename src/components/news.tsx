@@ -3,10 +3,10 @@ import { BellMinus, BellPlus, Newspaper, RefreshCw } from "lucide-react";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import type { Package } from "@/brew-package";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
-import type { Package } from "@/main";
 
 import { RowIcon } from "./media";
 import { Side, type SideProps } from "./side";

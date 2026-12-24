@@ -1,68 +1,45 @@
-import { invoke } from "@tauri-apps/api/core";
 import {
     BrushCleaning,
-    Check,
     ChevronRight,
-    CircleCheck,
-    CircleX,
-    Clock3,
-    Download,
     Eye,
-    FileText,
     FolderOpen,
     GitFork,
-    History,
-    KeyRound,
-    KeySquare,
     PackageMinus,
-    Play,
-    Plus,
     PlusCircle,
     RefreshCw,
     RotateCcw,
-    RotateCw,
-    Server,
     Settings2,
     ShieldCheck,
     ShieldOff,
-    Square,
-    StepForward,
     Stethoscope,
     Terminal,
-    Trash2,
-    Upload,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
 import * as React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
-import { parseServices, parseTaps } from "@/brew-data";
+import type { Package, Tap } from "@/brew-package";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { labels, message } from "@/i18n";
-import { useIssue } from "@/issues";
-import type { Package } from "@/main";
-import { tapPackages } from "@/tap-packages";
+import { publishIssue, useIssue } from "@/issues";
+import { hasConsole } from "@/operation-types";
 
-import { type Activity, hasConsole, type RecordEntry, type tools } from "./console";
+import { Brewfile } from "./brewfile";
 import { RowIcon } from "./media";
+import { HistoryInfo, OperationHistory } from "./operation-history";
+import { ServiceInfo, ServiceList } from "./service-list";
 import { Side, type SideProps } from "./side";
+import { TapContents } from "./tap-contents";
+import { Action, commands } from "./tool-action";
+import { ToolConsole } from "./tool-console";
+import { type Page, request, useToolRows } from "./use-tool-rows";
 
-type Page = (typeof tools)[number];
 type Key = keyof typeof labels;
 function isLabel(value: string): value is Key {
     return Object.hasOwn(labels, value);
 }
-export type Tap = {
-    formulaNames?: string[] | null;
-    caskNames?: string[] | null;
-    name: string;
-    trusted?: boolean | null;
-    official: boolean;
-    formulae: number;
-    casks: number;
-};
-type Service = { name: string; status: string; file?: string; user?: string; exit_code?: number };
+
 type Plan = { command: string; input: string; preview: string };
 type Props = SideProps & {
     inspect: (id: string) => void;
@@ -71,71 +48,14 @@ type Props = SideProps & {
     page: Page;
     lang: number;
     busy: boolean;
-    setBusy: (v: "updating" | null) => void;
+    setBusy: (v: "updating" | "loading" | null) => void;
     taps: Tap[] | null;
     setTaps: (rows: Tap[] | null) => void;
     applyTrust: (result: string) => string;
     refresh: (catalog: boolean) => Promise<void>;
     packages: Package[];
 };
-const request = (
-    tool: string,
-    input = "",
-    confirmed: string | null = null,
-    trace: string | null = null,
-) => invoke<string>("tool", { tool, input, confirmed, trace });
-function ToolConsole({
-    trace,
-    running,
-    label,
-}: {
-    trace: string;
-    running: boolean;
-    label: string;
-}) {
-    const [lines, show] = useState<string[]>([]);
-    const offset = React.useRef(0);
-    const view = React.useRef<HTMLPreElement>(null);
-    useEffect(() => {
-        let active = true;
-        let timer: ReturnType<typeof setTimeout>;
-        const poll = async () => {
-            const data = await invoke<string[]>("tool_output", {
-                id: trace,
-                offset: offset.current,
-            }).catch(() => null);
-            if (!active) {
-                return;
-            }
-            if (data?.length) {
-                offset.current += data.length;
-                show((prev) => prev.concat(data));
-            }
-            if (running) {
-                timer = setTimeout(poll, 200);
-            }
-        };
-        void poll();
-        return () => {
-            active = false;
-            clearTimeout(timer);
-        };
-    }, [trace, running]);
-    useEffect(() => {
-        const el = view.current;
-        if (el && lines.length) {
-            el.scrollTop = el.scrollHeight;
-        }
-    }, [lines]);
-    if (!running && !lines.length) {
-        return null;
-    }
-    return (
-        <pre className="tool-console" aria-label={label}>
-            {lines.length ? lines.join("\n") : "…"}
-        </pre>
-    );
-}
+
 const previews = new Set([
     "trust",
     "untrust",
@@ -147,62 +67,7 @@ const previews = new Set([
     "adopt",
 ]);
 const readOnly = new Set(["doctor", "config", "export"]);
-const commands: Record<string, string> = {
-    cleanup: "brew cleanup",
-    prune: "brew cleanup --prune=all",
-    autoremove: "brew autoremove",
-    doctor: "brew doctor",
-    config: "brew config",
-    update: "brew update",
-};
-function Action({
-    command,
-    input = "",
-    disabled = false,
-    run,
-    label,
-}: {
-    command: string;
-    input?: string;
-    disabled?: boolean;
-    run: (cmd: string, arg: string) => void;
-    label: string;
-}) {
-    const icons: Partial<Record<string, typeof Play>> = {
-        export: Download,
-        import: Upload,
-        cleanup: Eye,
-        prune: Eye,
-        autoremove: Eye,
-        doctor: Play,
-        config: Play,
-        update: RefreshCw,
-        adopt: Eye,
-        start: Play,
-        stop: Square,
-        restart: RotateCw,
-        run: StepForward,
-        untap: Trash2,
-        tap: Plus,
-        trust: KeyRound,
-        untrust: KeySquare,
-    };
-    const Icon = icons[command];
-    const onClick = useCallback(() => run(command, input), [command, input, run]);
-    return (
-        <Button
-            variant={Icon ? "ghost" : "outline"}
-            size={Icon ? "icon" : "sm"}
-            className={Icon ? "action " + command : ""}
-            aria-label={label}
-            title={commands[command] ? label + " · " + commands[command] : label}
-            disabled={disabled}
-            onClick={onClick}
-        >
-            {Icon ? <Icon /> : label}
-        </Button>
-    );
-}
+
 function candidates(packages: Package[], apps: string[]) {
     const owned = new Set(packages.filter((p) => p.current && p.path).map((p) => p.path));
     const options = new Map<string, Package[]>();
@@ -219,101 +84,6 @@ function candidates(packages: Package[], apps: string[]) {
             (options.get(path.split("/").at(-1) ?? "") ?? []).map((p) => ({ path, p })),
         );
 }
-function TapContents({
-    tap,
-    packages,
-    lang,
-    select,
-    selected,
-    only,
-    locked,
-}: {
-    tap: Tap;
-    packages: Package[];
-    lang: number;
-    select: React.MouseEventHandler<HTMLButtonElement>;
-    selected: string;
-    only: boolean;
-    locked: boolean;
-}) {
-    const list = React.useMemo(() => {
-        const members = packages.filter((p) => p.tap === tap.name);
-        return [false, true]
-            .flatMap((cask) =>
-                tapPackages(
-                    (cask ? tap.caskNames : tap.formulaNames) ?? [],
-                    members.filter((p) => p.cask === cask),
-                    only,
-                ).map(({ name, item, variants, installed }) => ({
-                    name,
-                    item,
-                    variants,
-                    installed,
-                    cask,
-                })),
-            )
-            .toSorted((a, b) => a.name.localeCompare(b.name));
-    }, [packages, tap, only]);
-    const [limit, more] = useState(60);
-    const next = useCallback(() => more((v) => v + 60), []);
-    return (
-        <div className="tap-details">
-            {list.slice(0, limit).map(({ name, cask, item, variants, installed }) => {
-                const id = String(cask) + ":" + (item?.id ?? tap.name + "/" + name);
-                return (
-                    <Button
-                        key={id}
-                        value={id}
-                        onClick={select}
-                        variant="ghost"
-                        disabled={locked}
-                        className="data-row"
-                        aria-pressed={id === selected}
-                    >
-                        {item ? (
-                            <RowIcon item={item} />
-                        ) : (
-                            <span className="symbol">
-                                <GitFork />
-                            </span>
-                        )}
-                        <span className="row-copy">
-                            <span>
-                                <b>{item?.name.split("/").at(-1) ?? name}</b>{" "}
-                                <span className={cask ? "tag cask" : "tag"}>
-                                    {cask ? "Cask" : "Formula"}
-                                </span>
-                            </span>
-                            <small>
-                                {item?.description || item?.id || tap.name + "/" + name}
-                                {variants > 1 && " · " + labels.variants[lang] + " " + variants}
-                            </small>
-                            {installed.some((v) => v !== name) && (
-                                <small>
-                                    {labels.installed[lang]} · {installed.join(", ")}
-                                </small>
-                            )}
-                        </span>
-                        {item?.current && (
-                            <>
-                                <small>{item.current}</small>
-                                <Check className="good" />
-                            </>
-                        )}
-                        <ChevronRight />
-                    </Button>
-                );
-            })}
-            {!list.length && <p>{labels.empty[lang]}</p>}
-            {list.length > limit && (
-                <Button variant="outline" onClick={next}>
-                    {labels.next[lang]} · {list.length - limit}
-                </Button>
-            )}
-        </div>
-    );
-}
-
 export function Operations({
     page,
     lang,
@@ -332,11 +102,7 @@ export function Operations({
 }: Props) {
     const t = (k: Key) => labels[k][lang];
     const [text, setText] = useState("");
-    const [file, setFile] = useState("");
-    const [fileName, setFileName] = useState("");
-    const fileInput = React.useRef<HTMLInputElement>(null);
-    const browseFile = useCallback(() => fileInput.current?.click(), []);
-    const fileRead = React.useRef(0);
+
     const [expanded, expand] = useState("");
     const [only, filter] = useState(false);
     const [focus, focusOn] = useState("");
@@ -369,26 +135,29 @@ export function Operations({
         [reveal],
     );
 
-    const [services, setServices] = useState<Service[]>([]);
     const [manualPath, setManualPath] = useState("");
     const changePath = useCallback(
         (e: React.ChangeEvent<HTMLInputElement>) => setManualPath(e.target.value),
         [],
     );
-    const [apps, setApps] = useState<string[]>([]);
-    const [history, setHistory] = useState<RecordEntry[]>([]);
-    const [loading, setLoading] = useState(false);
+
     const [trace, setTrace] = useState("");
     const [running, setRunning] = useState(false);
     const [output, setOutput] = useState("");
     const [error, setError] = useState("");
+    const { services, apps, history, loading, reload } = useToolRows(
+        page,
+        busy,
+        taps,
+        setTaps,
+        setError,
+    );
     useIssue("Homebrew · " + labels[page][lang], message(error, lang));
     const [plan, setPlan] = useState<Plan>();
     const [checking, setChecking] = useState(false);
     const sequence = React.useRef(0);
     const queue = React.useRef(Promise.resolve());
-    const [epoch, setEpoch] = useState(0);
-    const reload = useCallback(() => setEpoch((v) => v + 1), []);
+
     const cancel = useCallback(() => {
         setPlan(undefined);
         setTrace("");
@@ -397,98 +166,12 @@ export function Operations({
         (e: React.ChangeEvent<HTMLInputElement>) => setText(e.target.value),
         [],
     );
-    const readFile = useCallback(
-        async (e: React.ChangeEvent<HTMLInputElement>) => {
-            const f = e.target.files?.[0];
-            if (!f) {
-                return;
-            }
-            e.target.value = "";
-            const seq = ++fileRead.current;
-            setFileName(f.name);
-            setFile("");
-            setTrace("");
-            setOutput("");
-            setError("");
-            cancel();
-            if (f.size > 1048576) {
-                setError("Brewfile > 1 MiB");
-                return;
-            }
-            try {
-                const contents = await f.text();
-                if (seq === fileRead.current) {
-                    setFile(contents);
-                }
-            } catch (err) {
-                if (seq === fileRead.current) {
-                    setError(String(err));
-                }
-            }
-        },
-        [cancel],
-    );
-    const readEpoch = React.useRef(-1);
-    useEffect(() => {
-        if (
-            busy ||
-            hasConsole(page) ||
-            (page === "taps" ? taps !== null : readEpoch.current === epoch)
-        ) {
-            return undefined;
-        }
-        let active = true;
-        async function read() {
-            if (page === "services") {
-                const rows: Service[] = parseServices(await request("services"));
-                if (active) {
-                    setServices(rows);
-                }
-            }
-            if (page === "taps") {
-                const list = await request("taps");
-                if (active) {
-                    setLoading(false);
-                    setTaps(parseTaps(list));
-                }
-            }
-            if (page === "adopt") {
-                const paths = await invoke<string[]>("applications");
-                if (active) {
-                    setApps(paths);
-                }
-            }
-            if (page === "history") {
-                const [entries] = await invoke<Activity>("activity");
-                if (active) {
-                    setHistory(entries);
-                }
-            }
-        }
-        const timer = setTimeout(
-            () => {
-                setLoading(true);
-                void read()
-                    .then(() => {
-                        if (active) {
-                            readEpoch.current = epoch;
-                        }
-                        return undefined;
-                    })
-                    .catch((err) => active && setError(String(err)))
-                    .finally(() => {
-                        if (active) {
-                            setLoading(false);
-                        }
-                    });
-            },
-            epoch === 0 ? 0 : 50,
-        );
-        return () => {
-            active = false;
-            clearTimeout(timer);
-        };
-    }, [page, epoch, busy, taps, setTaps]);
+    const resetFile = useCallback(() => {
+        cancel();
+        setOutput("");
+        setError("");
+    }, [cancel]);
+
     const perform = useCallback(
         async (command: string, arg: string, confirmed: string | null = null) => {
             if (busy || loading) {
@@ -505,7 +188,7 @@ export function Operations({
             focusOn(arg || command);
             const trust = command === "trust" || command === "untrust";
             const isPreview = previews.has(command) && confirmed === null;
-            setBusy("updating");
+            setBusy(isPreview || readOnly.has(command) ? "loading" : "updating");
             cancel();
             setError("");
             setOutput("");
@@ -531,7 +214,9 @@ export function Operations({
                     setText("");
                 }
             } catch (err) {
-                setError(String(err) || labels.error[lang]);
+                const failure = String(err) || labels.error[lang];
+                setError(failure);
+                publishIssue("Homebrew · " + labels[page][lang], message(failure, lang));
             }
             setRunning(false);
             if (
@@ -622,17 +307,9 @@ export function Operations({
         return counts;
     }, [page, packages]);
     const locked = busy || loading || (!!plan && page !== "adopt");
-    const statuses: Record<string, Key> = {
-        started: "started",
-        stopped: "stopped",
-        none: "inactive",
-        error: "failed",
-        unknown: "unknown",
-    };
+
     const service = services.find((s) => s.name === focus) ?? services[0];
-    const formula = packages.find(
-        (p) => !p.cask && p.current && p.id.split("/").at(-1) === service?.name,
-    );
+
     const entry = history.find((h) => String(h.id) === focus) ?? history[0];
     const tap = taps?.find((x) => x.name === expanded);
     const match = matches.find((x) => JSON.stringify([x.p.id, x.path]) === focus);
@@ -640,8 +317,8 @@ export function Operations({
     const feedback = (
         <>
             {" "}
-            {trace && (!plan || page !== "clean") && (
-                <ToolConsole key={trace} trace={trace} running={running} label={t("console")} />
+            {trace && !running && (!plan || page !== "clean") && (
+                <ToolConsole key={trace} trace={trace} label={t("console")} />
             )}
             {checking && <output>{t("checking")}</output>}
             {output && <pre className="result">{output}</pre>}
@@ -860,52 +537,15 @@ export function Operations({
                     </>
                 )}
                 {page === "services" && (
-                    <>
-                        {services.map((s) => (
-                            <div key={s.name} className="service-row">
-                                <Button
-                                    variant="ghost"
-                                    className="data-row"
-                                    value={s.name}
-                                    onClick={pick}
-                                    aria-pressed={s === service}
-                                >
-                                    <Server />
-                                    <span className="row-copy">
-                                        <b>{s.name}</b>
-                                        <small>{s.user}</small>
-                                    </span>
-                                    <span
-                                        className={
-                                            s.status === "started"
-                                                ? "good"
-                                                : s.status === "error"
-                                                  ? "danger"
-                                                  : "muted"
-                                        }
-                                    >
-                                        ● {t(statuses[s.status] ?? "unknown")}
-                                    </span>
-                                </Button>
-                                <div className="service-actions">
-                                    {(s.status === "started"
-                                        ? (["stop", "restart"] as const)
-                                        : (["start", "run", "stop"] as const)
-                                    ).map((cmd) => (
-                                        <Action
-                                            key={cmd}
-                                            command={cmd}
-                                            label={t(cmd)}
-                                            input={s.name}
-                                            run={perform}
-                                            disabled={locked}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-                        ))}
-                        {!loading && !services.length && <p>{t("empty")}</p>}
-                    </>
+                    <ServiceList
+                        lang={lang}
+                        locked={locked}
+                        perform={perform}
+                        services={services}
+                        service={service}
+                        loading={loading}
+                        pick={pick}
+                    />
                 )}
                 {page === "adopt" && (
                     <>
@@ -935,52 +575,13 @@ export function Operations({
                     </>
                 )}
                 {page === "bundle" && (
-                    <>
-                        <div className="utility">
-                            <FileText />
-                            <span>
-                                <b>{t("export")}</b>
-                                <small>~/Downloads/Brewfile</small>
-                            </span>
-                            <Action
-                                command="export"
-                                label={t("export")}
-                                run={perform}
-                                disabled={locked}
-                            />
-                        </div>
-                        <div className="utility file-import">
-                            <FolderOpen />
-                            <span>
-                                <b>{t("import")}</b>
-                                <Button
-                                    className="file-picker"
-                                    variant="outline"
-                                    disabled={locked}
-                                    onClick={browseFile}
-                                    title={fileName || t("noFile")}
-                                >
-                                    <span>{t("chooseFile")}</span>
-                                    <small>{fileName || t("noFile")}</small>
-                                </Button>
-                                <Input
-                                    ref={fileInput}
-                                    hidden
-                                    type="file"
-                                    aria-label={t("import")}
-                                    onChange={readFile}
-                                    disabled={locked}
-                                />
-                            </span>
-                            <Action
-                                command="import"
-                                input={file}
-                                label={t("import") + " · " + t("preview")}
-                                run={perform}
-                                disabled={!file || locked}
-                            />
-                        </div>
-                    </>
+                    <Brewfile
+                        lang={lang}
+                        locked={locked}
+                        perform={perform}
+                        resetFile={resetFile}
+                        setError={setError}
+                    />
                 )}
                 {(page === "clean" || page === "diagnostics") &&
                     (page === "clean"
@@ -1005,53 +606,14 @@ export function Operations({
                         );
                     })}
                 {page === "history" && (
-                    <>
-                        {!loading && !history.length && (
-                            <div className="no-history">
-                                <History />
-                                <h3>{t("emptyHistory")}</h3>
-                                {!side && <p>{t("historyHint")}</p>}
-                            </div>
-                        )}
-                        {history.map((h) => {
-                            const Icon =
-                                h.state === "done"
-                                    ? CircleCheck
-                                    : h.state === "failed"
-                                      ? CircleX
-                                      : Clock3;
-                            return (
-                                <Button
-                                    key={h.id}
-                                    variant="ghost"
-                                    className="data-row"
-                                    onClick={pick}
-                                    value={h.id}
-                                    aria-pressed={entry === h}
-                                >
-                                    <Icon
-                                        className={
-                                            h.state === "done"
-                                                ? "good"
-                                                : h.state === "failed"
-                                                  ? "danger"
-                                                  : "caution"
-                                        }
-                                    />
-                                    <span className="row-copy">
-                                        <b>{h.command}</b>
-                                        <small>
-                                            {new Date(h.time).toLocaleString(
-                                                ["en", "ru", "uk"][lang],
-                                            )}
-                                        </small>
-                                    </span>
-                                    {t(h.state)}
-                                    <ChevronRight />
-                                </Button>
-                            );
-                        })}
-                    </>
+                    <OperationHistory
+                        lang={lang}
+                        history={history}
+                        loading={loading}
+                        side={side}
+                        entry={entry}
+                        pick={pick}
+                    />
                 )}
             </section>
             {side && (
@@ -1091,47 +653,7 @@ export function Operations({
                             </>
                         )}
                         {page === "services" && service && (
-                            <>
-                                <h2>
-                                    <Server />
-                                    {service.name}
-                                </h2>
-                                <p>{formula?.description}</p>
-                                <dl>
-                                    <dt>{t("stateLabel")}</dt>
-                                    <dd>{t(statuses[service.status] ?? "unknown")}</dd>
-                                    {service.user && (
-                                        <>
-                                            <dt>{t("serviceUser")}</dt>
-                                            <dd>{service.user}</dd>
-                                        </>
-                                    )}
-                                    {formula && (
-                                        <>
-                                            <dt>{t("version")}</dt>
-                                            <dd>{formula.current}</dd>
-                                            <dt>{t("taps")}</dt>
-                                            <dd>{formula.tap}</dd>
-                                        </>
-                                    )}
-                                    {service.exit_code !== undefined &&
-                                        service.exit_code !== null && (
-                                            <>
-                                                <dt>{t("exitCode")}</dt>
-                                                <dd>{service.exit_code}</dd>
-                                            </>
-                                        )}
-                                </dl>
-                                {service.file && (
-                                    <div className="location">
-                                        <h3>
-                                            <FolderOpen />
-                                            {t("location")}
-                                        </h3>
-                                        <code>{service.file}</code>
-                                    </div>
-                                )}
-                            </>
+                            <ServiceInfo lang={lang} service={service} packages={packages} />
                         )}
                         {page === "adopt" && (
                             <>
@@ -1147,25 +669,7 @@ export function Operations({
                                 )}
                             </>
                         )}
-                        {page === "history" && entry && (
-                            <>
-                                <h2>
-                                    <History />
-                                    {t("history")}
-                                </h2>
-                                <pre>{entry.command}</pre>
-                                <dl>
-                                    <dt>{t("stateLabel")}</dt>
-                                    <dd>{t(entry.state)}</dd>
-                                    <dt>{t("operationTime")}</dt>
-                                    <dd>
-                                        {new Date(entry.time).toLocaleString(
-                                            ["en", "ru", "uk"][lang],
-                                        )}
-                                    </dd>
-                                </dl>
-                            </>
-                        )}
+                        {page === "history" && entry && <HistoryInfo lang={lang} entry={entry} />}
                         {hasConsole(page) && (
                             <>
                                 <h2>

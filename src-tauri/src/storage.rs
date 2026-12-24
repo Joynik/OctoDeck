@@ -87,24 +87,33 @@ fn migrate_log(dir: &Path, previous: &Path) -> io::Result<()> {
     Ok(())
 }
 
-#[tauri::command]
-pub(crate) fn preferences(initial: Value) -> Result<Value, String> {
-    root()
-        .and_then(|dir| initialize(&dir, &legacy()?, initial))
+async fn on_disk<T: Send + 'static>(
+    task: impl FnOnce() -> io::Result<T> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(task)
+        .await
+        .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub(crate) fn persist(settings: Value) -> Result<(), String> {
-    root()
-        .and_then(|dir| write(&dir.join("settings.json"), &settings))
-        .map_err(|e| e.to_string())
+pub(crate) async fn preferences(initial: Value) -> Result<Value, String> {
+    on_disk(move || initialize(&root()?, &legacy()?, initial)).await
 }
 
 #[tauri::command]
-pub(crate) fn snapshot() -> Option<Value> {
-    let data = fs::read(root().ok()?.join("cache/inventory.json")).ok()?;
-    serde_json::from_slice(&data).ok()
+pub(crate) async fn persist(settings: Value) -> Result<(), String> {
+    on_disk(move || write(&root()?.join("settings.json"), &settings)).await
+}
+
+#[tauri::command]
+pub(crate) async fn snapshot() -> Option<Value> {
+    on_disk(|| {
+        let data = fs::read(root()?.join("cache/inventory.json"))?;
+        Ok(serde_json::from_slice(&data)?)
+    })
+    .await
+    .ok()
 }
 
 #[cfg(test)]

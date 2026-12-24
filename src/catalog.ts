@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { createContext, useEffect, useState } from "react";
 
-import type { Package } from "./main";
+import type { Package } from "./brew-package";
 
 export const categories = [
     "category",
@@ -27,9 +27,12 @@ export const categories = [
 type Category = (typeof categories)[number];
 type Metadata = Record<string, { groups: string[]; icon: string | null }>;
 export const CatalogContext = createContext<Metadata>({});
-export function useCatalogMetadata() {
+export function useCatalogMetadata(enabled: boolean) {
     const [data, setData] = useState<Metadata>({});
     useEffect(() => {
+        if (!enabled) {
+            return undefined;
+        }
         let active = true;
         const load = async (refresh: boolean) => {
             const result = await invoke<Metadata>("catalog_metadata", { refresh }).catch(
@@ -43,7 +46,7 @@ export function useCatalogMetadata() {
         return () => {
             active = false;
         };
-    }, []);
+    }, [enabled]);
     return data;
 }
 type Entry = Pick<Package, "id" | "tap" | "cask" | "name" | "description">;

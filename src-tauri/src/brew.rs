@@ -1,5 +1,12 @@
+mod package;
+pub(crate) use package::{Package, github_repository};
+pub(crate) mod inventory;
+#[cfg(test)]
+use inventory::catalog_package;
+use inventory::{replace_tap, tap_packages};
 pub(crate) mod catalog;
 pub(crate) mod journal;
+pub(crate) mod managers;
 pub(crate) mod provider;
 pub(crate) mod tools;
 pub(crate) mod versions;
@@ -10,165 +17,7 @@ use std::{
     process::Command,
     sync::{Arc, Mutex},
 };
-const BREW: &str = "/opt/homebrew/bin/brew";
-
-#[derive(Clone, Debug, Serialize)]
-pub(crate) struct Package {
-    id: String,
-    name: String,
-    cask: bool,
-    description: String,
-    homepage: String,
-    host: Option<String>,
-    repository: Option<String>,
-    location: Option<String>,
-    current: String,
-    latest: String,
-    outdated: bool,
-    pinned: bool,
-    linked: bool,
-    tap: String,
-    dependency: bool,
-    path: Option<String>,
-    #[serde(skip)]
-    cleanup: Vec<Value>,
-    dependencies: Vec<(String, bool)>,
-}
-
-pub(crate) fn github_repository(url: &tauri::Url) -> Option<String> {
-    if !matches!(
-        url.host_str(),
-        Some("github.com" | "www.github.com" | "codeload.github.com" | "api.github.com")
-    ) {
-        return None;
-    }
-    let mut parts = url.path_segments()?;
-    if url.host_str() == Some("api.github.com") && parts.next()? != "repos" {
-        return None;
-    }
-    let owner = parts.next()?;
-    let name = parts.next()?.trim_end_matches(".git");
-    let repo = format!("{owner}/{name}");
-    valid(&repo).then_some(repo)
-}
-
-impl Package {
-    fn parse(item: &Value, cask: bool) -> Result<Self, String> {
-        let id = item[if cask { "full_token" } else { "full_name" }]
-            .as_str()
-            .ok_or("format")?;
-        let current = if cask {
-            item["installed"].as_str()
-        } else {
-            item["linked_keg"]
-                .as_str()
-                .or_else(|| item["installed"].as_array()?.last()?["version"].as_str())
-        };
-        let latest = if cask {
-            item["version"].as_str()
-        } else {
-            item["versions"]["stable"].as_str()
-        };
-        let revision = item["revision"].as_u64().unwrap_or_default();
-        let mut latest = latest.unwrap_or_default().to_owned();
-        if revision > 0 && !latest.is_empty() {
-            latest.push_str(&format!("_{revision}"))
-        }
-        let mut dependencies = Vec::new();
-        let mut add = |values: &Value, kind: bool| {
-            if let Some(list) = values.as_array() {
-                for id in list.iter().filter_map(Value::as_str) {
-                    dependencies.push((id.to_owned(), kind));
-                }
-            }
-        };
-        if cask {
-            add(&item["depends_on"]["formula"], false);
-            add(&item["depends_on"]["cask"], true);
-        } else {
-            add(&item["dependencies"], false);
-        }
-        let homepage = item["homepage"].as_str().unwrap_or_default();
-        let url = if cask {
-            &item["url"]
-        } else {
-            &item["urls"]["stable"]["url"]
-        };
-        let download = url.as_str().and_then(|s| tauri::Url::parse(s).ok());
-        let host = download
-            .as_ref()
-            .and_then(tauri::Url::host_str)
-            .map(String::from);
-        let repository = download
-            .as_ref()
-            .and_then(github_repository)
-            .or_else(|| github_repository(&tauri::Url::parse(homepage).ok()?));
-        let location = current.and_then(|version| {
-            if cask {
-                return catalog::app_path(item);
-            }
-            let name = id.rsplit('/').next()?;
-            if !valid(name)
-                || version.is_empty()
-                || version.starts_with('.')
-                || version.contains('/')
-            {
-                return None;
-            }
-            let path = Path::new("/opt/homebrew/Cellar").join(name).join(version);
-            path.is_dir().then(|| path.to_string_lossy().into_owned())
-        });
-        Ok(Self {
-            cleanup: item["artifacts"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|a| a.get("zap"))
-                .filter(|a| !a.is_null())
-                .cloned()
-                .collect(),
-            host,
-            repository,
-            location,
-            dependencies,
-            id: id.into(),
-            name: if cask {
-                item["name"][0].as_str()
-            } else {
-                item["name"].as_str()
-            }
-            .unwrap_or(id)
-            .into(),
-            cask,
-            homepage: homepage.into(),
-            description: item["desc"].as_str().unwrap_or_default().into(),
-            current: current.unwrap_or_default().into(),
-            latest,
-            outdated: item["outdated"] == true,
-            pinned: item["pinned"] == true,
-            linked: !cask && item["linked_keg"].is_string(),
-            dependency: !cask
-                && item["installed"]
-                    .as_array()
-                    .and_then(|list| list.last())
-                    .is_some_and(|v| v["installed_on_request"] == false),
-            tap: item["tap"].as_str().unwrap_or_default().into(),
-            path: catalog::app_path(item),
-        })
-    }
-    fn flag(&self) -> &'static str {
-        if self.cask { "--cask" } else { "--formula" }
-    }
-    fn action(&self) -> Option<&'static str> {
-        if self.current.is_empty() {
-            Some("install")
-        } else if self.outdated && !self.pinned {
-            Some("upgrade")
-        } else {
-            None
-        }
-    }
-}
+pub(crate) const BREW: &str = "/opt/homebrew/bin/brew";
 
 #[derive(Default, Clone)]
 pub(crate) struct Store(Arc<Mutex<Vec<Package>>>);
@@ -220,172 +69,6 @@ fn valid(id: &str) -> bool {
                 && s.bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"@+._-".contains(&b))
         })
-}
-
-fn tap_packages(taps: &[Value], cask: bool) -> Vec<String> {
-    let mut ids = Vec::new();
-    let field = if cask { "caskNames" } else { "formulaNames" };
-    for tap in taps {
-        let Some(name) = tap["name"].as_str() else {
-            continue;
-        };
-        if tap["trusted"] != true
-            || matches!(name, "homebrew/core" | "homebrew/cask")
-            || !valid(name)
-            || name.split('/').count() != 2
-        {
-            continue;
-        }
-        let prefix = format!("{name}/");
-        for token in tap[field]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-        {
-            let short = token.strip_prefix(&prefix).unwrap_or(token);
-            if valid(short) && !short.contains('/') {
-                ids.push(format!("{prefix}{short}"));
-            }
-        }
-    }
-    ids
-}
-
-fn catalog_package(id: &str, cask: bool) -> Package {
-    Package {
-        tap: id
-            .rsplit_once('/')
-            .map(|(t, _)| t)
-            .unwrap_or(if cask {
-                "homebrew/cask"
-            } else {
-                "homebrew/core"
-            })
-            .into(),
-        dependency: false,
-        path: None,
-        id: id.into(),
-        name: id.into(),
-        cask,
-        homepage: String::new(),
-        host: None,
-        repository: None,
-        location: None,
-        description: String::new(),
-        current: String::new(),
-        latest: String::new(),
-        outdated: false,
-        pinned: false,
-        linked: false,
-        cleanup: Vec::new(),
-        dependencies: Vec::new(),
-    }
-}
-
-fn replace_tap(cache: &mut Vec<Package>, repo: &Value) -> Vec<Package> {
-    let Some(name) = repo["name"].as_str() else {
-        return vec![];
-    };
-    cache.retain(|p| p.tap != name || !p.current.is_empty());
-    let mut added = Vec::new();
-    for cask in [false, true] {
-        let mut seen: std::collections::HashSet<_> = cache
-            .iter()
-            .filter(|p| p.cask == cask)
-            .map(|p| p.id.clone())
-            .collect();
-        for id in tap_packages(std::slice::from_ref(repo), cask) {
-            if seen.insert(id.clone()) {
-                added.push(catalog_package(&id, cask));
-            }
-        }
-    }
-    cache.extend_from_slice(&added);
-    added
-}
-
-type Inventory = (Vec<Package>, String, Option<Vec<Value>>);
-
-#[tauri::command]
-pub(crate) async fn load(
-    store: tauri::State<'_, Store>,
-    catalog: bool,
-    reuse: Option<bool>,
-) -> Result<Inventory, String> {
-    let store = store.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut cache = store.0.try_lock().map_err(|_| "busy")?;
-        let mut warnings = String::new();
-        let reuse = catalog && reuse == Some(true) && !cache.is_empty();
-        let (mut packages, metadata) = std::thread::scope(|scope| {
-            let catalog_task = catalog.then(|| {
-                scope.spawn(|| {
-                    let taps = tools::tap_list().ok();
-                    let index = catalog::index().unwrap_or(Value::Null);
-                    let mut notices = String::new();
-                    let formulae = run(&["formulae"], &mut notices)?;
-                    let casks = run(&["casks"], &mut notices)?;
-                    Ok::<_, String>((taps, index, formulae, casks, notices))
-                })
-            });
-            let packages = if reuse {
-                cache
-                    .iter()
-                    .filter(|p| !p.current.is_empty())
-                    .cloned()
-                    .collect()
-            } else {
-                parse(&run(&["info", "--installed", "--json=v2"], &mut warnings)?)?
-            };
-            let metadata = catalog_task
-                .map(|job| job.join().map_err(|_| "catalog")?)
-                .transpose()?;
-            Ok::<_, String>((packages, metadata))
-        })?;
-        let mut repositories = None;
-        if let Some((taps, index, formulae, casks, notices)) = metadata {
-            warnings.push_str(&notices);
-            repositories = taps;
-            for (names, cask) in [(formulae, false), (casks, true)] {
-                let mut seen: std::collections::HashSet<_> = packages
-                    .iter()
-                    .filter(|p| p.cask == cask)
-                    .map(|p| p.id.clone())
-                    .collect();
-                let extra = tap_packages(repositories.as_deref().unwrap_or_default(), cask);
-                for id in names
-                    .split_whitespace()
-                    .chain(extra.iter().map(String::as_str))
-                    .filter(|s| valid(s))
-                {
-                    if seen.insert(id.to_string()) {
-                        let mut package = catalog_package(id, cask);
-                        catalog::enrich(&mut package, &index);
-                        packages.push(package);
-                    }
-                }
-            }
-        }
-        packages.sort_by_cached_key(|x| x.name.to_lowercase());
-        if !reuse && let Ok(dir) = crate::storage::root() {
-            let rows: Vec<_> = packages.iter().filter(|p| !p.current.is_empty()).collect();
-            let time = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis();
-            if let Err(e) = crate::storage::write(
-                &dir.join("cache/inventory.json"),
-                &serde_json::json!({"time":time,"rows":rows}),
-            ) {
-                eprintln!("snapshot: {e}");
-            }
-        }
-        cache.clone_from(&packages);
-        Ok((packages, warnings, repositories))
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 
 fn lookup(packages: &[Package], id: &str, cask: bool) -> Result<Package, String> {
@@ -484,11 +167,21 @@ pub(crate) async fn change(
     id: String,
     cask: bool,
     install: bool,
+    expected: String,
+    latest: String,
 ) -> Result<(), String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut cache = store.0.try_lock().map_err(|_| "busy")?;
-        let p = lookup(&cache, &id, cask)?;
+        let mut p = lookup(&cache, &id, cask)?;
+        if p.current != expected
+            || (!p.latest.is_empty() && !latest.is_empty() && p.latest != latest)
+        {
+            return Err("stale".into());
+        }
+        if p.latest.is_empty() {
+            p.latest = latest;
+        }
         let result = apply(&p, install);
         cache.clear();
         result
@@ -584,12 +277,16 @@ pub(crate) async fn manage(
     id: String,
     cask: bool,
     action: Action,
+    expected: String,
     confirmed: Option<String>,
 ) -> Result<Option<String>, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut cache = store.0.try_lock().map_err(|_| "busy")?;
         let p = lookup(&cache, &id, cask)?;
+        if p.current != expected {
+            return Err("stale".into());
+        }
         let actual = inspect(&p)?;
         manage_checked(
             &p,
@@ -608,7 +305,8 @@ pub(crate) async fn manage(
 }
 
 #[tauri::command]
-pub(crate) fn bootstrap() -> Result<(), String> {
+pub(crate) async fn bootstrap() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
     if Path::new(BREW).exists() {
         return Err("stale".into());
     }
@@ -627,6 +325,7 @@ pub(crate) fn bootstrap() -> Result<(), String> {
     } else {
         Err("terminal".into())
     }
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]

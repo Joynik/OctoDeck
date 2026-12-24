@@ -3,9 +3,9 @@ import { Dialog } from "radix-ui";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import type { Package } from "@/brew-package";
 import { labels, message } from "@/i18n";
 import { useIssue } from "@/issues";
-import type { Package } from "@/main";
 import { otherName, sourceOptions } from "@/source-options";
 
 import { Button } from "./ui/button";
@@ -154,6 +154,9 @@ export function Versions({
         if (working) {
             return;
         }
+        if (plan) {
+            close();
+        }
         work(true);
         fail("");
         setBusy("updating");
@@ -178,7 +181,6 @@ export function Versions({
             failure = String(e) || "error";
         }
         if (plan) {
-            close();
             await finish(failure);
         } else {
             fail(failure);

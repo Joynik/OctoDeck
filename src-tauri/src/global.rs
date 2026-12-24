@@ -1,9 +1,19 @@
 pub(crate) mod access;
+mod android;
+pub(crate) mod availability;
+mod bunx;
+mod dart;
+mod go;
+mod mise;
 mod npx;
+mod ollama;
 mod parse;
+mod pnpm;
+mod python;
 pub(crate) mod registry;
 pub(crate) mod skill_info;
 mod uvx;
+pub(crate) mod versions;
 use crate::{brew::journal, storage};
 use parse::Item;
 use serde::{Deserialize, Serialize};
@@ -13,11 +23,20 @@ use std::{path::PathBuf, process::Command};
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Manager {
     Cargo,
+    Android,
+    Ollama,
+    Mise,
+    Pnpm,
+    Go,
+    Dart,
+    Pip,
+    Pipx,
     Uv,
     Uvx,
     Npm,
     Npx,
     Bun,
+    Bunx,
     Mas,
     Skills,
 }
@@ -26,6 +45,7 @@ use Manager::*;
 pub(crate) struct Inventory {
     items: Vec<Item>,
     notice: String,
+    python: Option<python::Context>,
 }
 
 fn program(name: &str) -> Result<Command, String> {
@@ -34,6 +54,8 @@ fn program(name: &str) -> Result<Command, String> {
         home.join(".cargo/bin"),
         home.join(".bun/bin"),
         home.join(".local/bin"),
+        home.join("Library/pnpm"),
+        home.join("Library/pnpm/bin"),
         PathBuf::from("/opt/homebrew/bin"),
         PathBuf::from("/usr/local/bin"),
     ];
@@ -43,7 +65,7 @@ fn program(name: &str) -> Result<Command, String> {
     let exe = dirs
         .iter()
         .map(|d| d.join(name))
-        .find(|p| p.is_file())
+        .find(|p| availability::executable(p))
         .ok_or_else(|| format!("CLI: {name}"))?;
     let mut cmd = Command::new(exe);
     cmd.current_dir("/")
@@ -61,7 +83,7 @@ fn read(name: &str, args: &[&str]) -> Result<String, String> {
     let status = result.status;
     let out = String::from_utf8_lossy(&result.stdout).into_owned();
     let err = String::from_utf8_lossy(&result.stderr);
-    let outdated = name == "npm"
+    let outdated = matches!(name, "npm" | "pnpm")
         && status.code() == Some(1)
         && args.first() == Some(&"outdated")
         && npm_updates(&out);
@@ -80,6 +102,14 @@ fn list(manager: Manager) -> Result<Vec<Item>, String> {
         access::directory(manager)?;
     }
     match manager {
+        Android => android::list(false),
+        Ollama => ollama::list(),
+        Mise => mise::list(),
+        Pnpm => pnpm::list(),
+        Pip => Err("invalid".into()),
+        Pipx => python::tools(&read("pipx", &["list", "--json"])?),
+        Go => go::list(),
+        Dart => dart::list(),
         Uvx => uvx::list(),
         Cargo => parse::cargo(&storage::home().map_err(|e| e.to_string())?),
         Uv => Ok(parse::tools(&read(
@@ -94,6 +124,7 @@ fn list(manager: Manager) -> Result<Vec<Item>, String> {
             ],
         )?)),
         Npx => npx::list(),
+        Bunx => bunx::list(),
         Npm => parse::npm(&read("npm", &["list", "--global", "--depth=0", "--json"])?),
         Bun => Ok(parse::bun(&read("bun", &["pm", "ls", "-g"])?)),
         Mas => parse::apps(&read("mas", &["list", "--json"])?),
@@ -102,6 +133,31 @@ fn list(manager: Manager) -> Result<Vec<Item>, String> {
 }
 fn check(manager: Manager, items: &mut [Item]) -> Result<(), String> {
     let output = match manager {
+        Android | Ollama => return Ok(()),
+        Mise => return mise::check(items),
+        Pnpm => return pnpm::check(items),
+        Pip => return Err("invalid".into()),
+        Go | Dart | Pipx => {
+            let mut missed = Vec::new();
+            for item in items.iter_mut().filter(|item| item.upgradable) {
+                let result = if manager == Go {
+                    go::check(item)
+                } else if manager == Pipx {
+                    python::check_tool(item)
+                } else {
+                    dart::check(item)
+                };
+                match result {
+                    Ok(latest) => item.latest = latest,
+                    Err(_) => missed.push(item.name.as_str()),
+                }
+            }
+            return if missed.is_empty() {
+                Ok(())
+            } else {
+                Err(format!("unchecked: {}", missed.join(", ")))
+            };
+        }
         Cargo => read("cargo", &["install-update", "--list"])?,
         Uv => read(
             "uv",
@@ -114,7 +170,7 @@ fn check(manager: Manager, items: &mut [Item]) -> Result<(), String> {
                 "never",
             ],
         )?,
-        Npx => return npx::check(items),
+        Npx | Bunx => return npx::check(items, manager),
         Uvx => return uvx::check(items),
         Npm => read("npm", &["outdated", "-g", "--json"])?,
         Bun => read("bun", &["outdated", "-g"])?,
@@ -124,16 +180,31 @@ fn check(manager: Manager, items: &mut [Item]) -> Result<(), String> {
     parse::updates(manager, items, &output)
 }
 #[tauri::command]
-pub(crate) async fn inventory_global(manager: Manager, updates: bool) -> Result<Inventory, String> {
+pub(crate) async fn inventory_global(
+    manager: Manager,
+    updates: bool,
+    python: Option<String>,
+) -> Result<Inventory, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let mut items = list(manager)?;
+        if manager == Pip {
+            return python::inventory(python.as_deref(), updates);
+        }
+        let mut items = if manager == Android && updates {
+            android::list(true)?
+        } else {
+            list(manager)?
+        };
         items.sort_by_cached_key(|p| p.name.to_lowercase());
         let notice = if updates && !items.is_empty() {
             check(manager, &mut items).err().unwrap_or_default()
         } else {
             String::new()
         };
-        Ok(Inventory { items, notice })
+        Ok(Inventory {
+            items,
+            notice,
+            python: None,
+        })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -163,7 +234,7 @@ fn part(s: &str) -> bool {
 }
 fn valid(m: Manager, s: &str) -> bool {
     part(s)
-        || matches!(m, Npm | Bun)
+        || matches!(m, Npm | Bun | Pnpm)
             && s.strip_prefix('@')
                 .and_then(|v| v.split_once('/'))
                 .is_some_and(|(a, b)| part(a) && part(b))
@@ -188,6 +259,9 @@ fn skill_url(s: &str) -> Result<String, String> {
     Ok(format!("https://github.com/{owner}/{repo} --skill {skill}"))
 }
 fn plan(m: Manager, op: &str, id: &str) -> Result<String, String> {
+    if m == Dart {
+        return dart::plan(op, id);
+    }
     if m == Skills && op == "check" && id.is_empty() {
         return Ok("npx --yes skills@1.11.0 check -g".into());
     }
@@ -198,19 +272,26 @@ fn plan(m: Manager, op: &str, id: &str) -> Result<String, String> {
         ));
     }
     if !valid(m, id)
-        || matches!(m, Npm | Bun)
+        || matches!(m, Npm | Bun | Pnpm)
             && matches!(id, "npm" | "node" | "bun" | "bunx" | "corepack" | "npx")
+        || m == Pnpm && id == "pnpm"
         || m == Skills && matches!(id, "all" | "*")
     {
         return Err("invalid".into());
     }
     let prefix = match (m, op) {
+        (Pipx, "install") => "pipx install",
+        (Pipx, "upgrade") => "pipx upgrade",
+        (Pipx, "remove") => "pipx uninstall",
         (Cargo, "install") => "cargo install --locked",
         (Cargo, "upgrade") => "cargo install-update",
         (Cargo, "remove") => "cargo uninstall",
         (Uv, "install") => "uv tool install",
         (Uv, "upgrade") => "uv tool upgrade",
         (Uv, "remove") => "uv tool uninstall",
+        (Pnpm, "install") => "pnpm add -g",
+        (Pnpm, "upgrade") => "pnpm update -g --latest",
+        (Pnpm, "remove") => "pnpm remove -g",
         (Npm, "install") => "npm install -g",
         (Npm, "upgrade") => "npm update -g",
         (Npm, "remove") => "npm uninstall -g",
@@ -230,15 +311,48 @@ pub(crate) async fn global_action(
     op: String,
     id: String,
     confirmed: Option<String>,
+    python: Option<String>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        if manager == Ollama {
+            return ollama::action(&op, &id, confirmed.as_deref());
+        }
+        if manager == Android {
+            return android::action(&op, &id, confirmed.as_deref());
+        }
+        if manager == Mise {
+            let display = mise::plan(&op, &id)?;
+            let mut cmd = program("mise")?;
+            cmd.args(display.split_ascii_whitespace().skip(1));
+            return execute(cmd, display, confirmed);
+        }
         if manager == Uvx {
             return uvx::action(&op, &id, confirmed.as_deref());
         }
         if manager == Npx {
             return npx::action(&op, &id, confirmed.as_deref());
         }
+        if manager == Pip {
+            let (display, cmd) = python::action(python.as_deref().ok_or("invalid")?, &op, &id)?;
+            return execute(cmd, display, confirmed);
+        }
+        if manager == Go {
+            let (display, cmd) = go::action(&op, &id)?;
+            return execute(cmd, display, confirmed);
+        }
         let display = plan(manager, &op, &id)?;
+        if matches!(manager, Pipx | Pnpm)
+            && op == "install"
+            && list(manager)?.iter().any(|p| p.id == id)
+        {
+            return Err("stale".into());
+        }
+        if manager == Dart
+            && op == "install"
+            && (!dart::catalog(&id)?.managed || list(Dart)?.iter().any(|p| p.id == id))
+        {
+            return Err("stale".into());
+        }
         if manager == Skills && op == "install" {
             let url = tauri::Url::parse(&id).map_err(|_| "skillLink")?;
             let name = url
@@ -267,26 +381,30 @@ pub(crate) async fn global_action(
         {
             return Err("stale".into());
         }
-        let Some(expected) = confirmed else {
-            return Ok(display);
-        };
-        if expected != display || journal::active() {
-            return Err("stale".into());
-        }
-        let out = journal::tracked(&mut cmd, display).map_err(|e| e.to_string())?;
-        let text = format!(
-            "{}{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        );
-        if out.status.success() {
-            Ok(text)
-        } else {
-            Err(format!("{}: {text}", out.status))
-        }
+        execute(cmd, display, confirmed)
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+fn execute(mut cmd: Command, display: String, confirmed: Option<String>) -> Result<String, String> {
+    let Some(expected) = confirmed else {
+        return Ok(display);
+    };
+    if expected != display || journal::active() {
+        return Err("stale".into());
+    }
+    let out = journal::tracked(&mut cmd, display).map_err(|e| e.to_string())?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    if out.status.success() {
+        Ok(text)
+    } else {
+        Err(format!("{}: {text}", out.status))
+    }
 }
 
 #[tauri::command]
@@ -306,11 +424,16 @@ pub(crate) async fn search_global(manager: Manager, query: String) -> Result<Vec
         }]);
     }
     if q.is_empty()
-        || q.len() > 96
+        || q.len()
+            > if matches!(manager, Go | Android) {
+                256
+            } else {
+                96
+            }
         || q.starts_with('-')
         || !q
             .chars()
-            .all(|c| c.is_alphanumeric() || " _-@./".contains(c))
+            .all(|c| c.is_alphanumeric() || " _-@./".contains(c) || manager == Android && c == ';')
     {
         return Err("invalid".into());
     }
@@ -355,6 +478,16 @@ mod tests {
             "npx --yes skills@1.11.0 remove -g -y reddit-automation"
         );
     }
+    #[test]
+    fn pipx_commands_target_one_environment() {
+        assert_eq!(plan(Pipx, "install", "ruff").unwrap(), "pipx install ruff");
+        assert_eq!(plan(Pipx, "upgrade", "ruff").unwrap(), "pipx upgrade ruff");
+        assert_eq!(plan(Pipx, "remove", "ruff").unwrap(), "pipx uninstall ruff");
+        for id in ["--all", "tool;cmd", "../local", "a b"] {
+            assert!(plan(Pipx, "install", id).is_err());
+        }
+    }
+
     #[test]
     fn actions_never_accept_paths_or_flags() {
         for m in [Npm, Bun, Uv, Cargo, Skills, Mas] {

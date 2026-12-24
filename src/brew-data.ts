@@ -1,5 +1,4 @@
-import type { Tap } from "./components/operations";
-import type { Package } from "./main";
+import type { Package, Tap } from "./brew-package";
 
 function record(v: unknown): v is Record<string, unknown> {
     return typeof v === "object" && v !== null && !Array.isArray(v);

@@ -3,183 +3,97 @@ import {
     ArrowLeft,
     ArrowRight,
     ArrowUpDown,
-    Box,
-    Boxes,
-    BrainCircuit,
-    BrushCleaning,
-    CalendarDays,
-    ChartNoAxesColumn,
     Check,
     ChevronDown,
-    ChevronRight,
-    CircleArrowUp,
-    Clapperboard,
-    Clock3,
-    Cloud,
-    CodeXml,
     Download,
     ExternalLink,
-    Files,
-    FileText,
     FolderOpen,
-    Gamepad2,
-    GitBranch,
-    Globe,
-    GraduationCap,
-    Headphones,
     History,
     Laptop,
     LayoutGrid,
     List,
-    ListChecks,
-    MessagesSquare,
-    Newspaper,
-    PackagePlus,
-    Palette,
     PanelLeft,
     PanelRight,
-    PanelTop,
     Pin,
     RefreshCw,
     Search,
-    Server,
     Settings,
-    Shapes,
-    ShieldCheck,
     SlidersHorizontal,
     Star,
-    Stethoscope,
-    Wallet,
-    Wallpaper,
-    Wrench,
 } from "lucide-react";
 import * as React from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { CatalogContext, categories, membership, useCatalogMetadata } from "@/catalog";
-import { About } from "@/components/about";
-import { Console, hasConsole, tools } from "@/components/console";
-import { DiskAccess } from "@/components/disk-access";
-import { type Manager, Managers, type View } from "@/components/managers";
+import { CatalogContext, categories, useCatalogMetadata } from "@/catalog";
+import { InventoryBody, InventoryScroll } from "@/components/inventory-list";
+import {
+    enabledGroups,
+    type Group,
+    groupFor,
+    type Manager,
+    type ManagerOffer,
+    ManagerRail,
+    Managers,
+    type ManagerStatus,
+    membersFor,
+    providerKey,
+    type View,
+} from "@/components/managers";
 import { Artwork, RowIcon } from "@/components/media";
 import { Notifications } from "@/components/notifications";
-import type { Tap } from "@/components/operations";
-import { Overview, Source } from "@/components/overview";
+import { QueueBar, useOperationQueue } from "@/components/operation-queue";
+import { Source } from "@/components/overview";
 import { PackageActions, UpdateEye } from "@/components/package-actions";
-import { Protection } from "@/components/protection";
 import { Side } from "@/components/side";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import type { Selection } from "@/components/versions";
+import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useIssue } from "@/issues";
-import { trustTarget } from "@/notifications";
-import { initialize, inventory, type OptionName, save, saved } from "@/preferences";
+import { tools } from "@/operation-types";
+import { initialize, inventory, save, saved } from "@/preferences";
 import { otherName } from "@/source-options";
 
-import { parseTrust } from "./brew-data";
-import { labels, languages, message } from "./i18n";
+import { useAppearance, usePreference } from "./appearance";
+import { type Outcome, useBatch } from "./brew-batch";
+import { usePackageDetails } from "./brew-details";
+import { useDiscovery } from "./brew-discovery";
+import { useBrewFilter } from "./brew-filter";
+import { useBrewInventory } from "./brew-inventory";
+import { useBrewNavigation } from "./brew-navigation";
+import { key, type Package } from "./brew-package";
+import { useBrewSources } from "./brew-sources";
+import type { FilterChange } from "./components/brew-filters";
+import { BrewSidebar, pages } from "./components/brew-sidebar";
+import { PackagePanels } from "./components/package-panels";
+import { labels, message } from "./i18n";
+import { useManagerAccess } from "./manager-access";
+import { usePanelLayout, usePanelWidths } from "./panel-layout";
 
-export type Package = {
-    host?: string | null;
-    repository?: string | null;
-    location?: string | null;
-    homepage?: string;
-    tap: string;
-    dependency: boolean;
-    path: string | null;
-    name: string;
-    id: string;
-    cask: boolean;
-    current: string;
-    latest: string;
-    pinned: boolean;
-    linked?: boolean;
-    outdated: boolean;
-    description: string;
-    dependencies: [string, boolean][];
-};
 type Key = keyof typeof labels;
 const badge = (p: { cask: boolean }) => (
     <span className={p.cask ? "tag cask" : "tag"}>{p.cask ? "Cask" : "Formula"}</span>
 );
 
-const pages = [
-    "installed",
-    "updates",
-    "all",
-    ...tools,
-    "favorites",
-    "categories",
-    "charts",
-    "recent",
-    "news",
-    "changes",
-] as const;
-const navIcons = {
-    installed: Box,
-    updates: CircleArrowUp,
-    all: Boxes,
-    taps: GitBranch,
-    services: Server,
-    adopt: PackagePlus,
-    bundle: FileText,
-    clean: BrushCleaning,
-    diagnostics: Stethoscope,
-    history: History,
-    favorites: Star,
-    categories: LayoutGrid,
-    charts: ChartNoAxesColumn,
-    recent: Clock3,
-    news: Newspaper,
-    changes: CalendarDays,
-} satisfies Record<(typeof pages)[number], typeof Box>;
-const categoryIcons = {
-    category: LayoutGrid,
-    ai: BrainCircuit,
-    browsers: Globe,
-    communication: MessagesSquare,
-    productivity: ListChecks,
-    officeTools: Files,
-    developerTools: CodeXml,
-    designGraphics: Palette,
-    audioMusic: Headphones,
-    videoMedia: Clapperboard,
-    games: Gamepad2,
-    securityPrivacy: ShieldCheck,
-    financeCrypto: Wallet,
-    cloudStorage: Cloud,
-    scienceEducation: GraduationCap,
-    menuBar: PanelTop,
-    utilities: Wrench,
-    screensaverWallpaper: Wallpaper,
-    other: Shapes,
-} satisfies Record<(typeof categories)[number], typeof Box>;
-const colors = ["graphite", "yellow", "blue", "violet", "green", "rose"] as const;
+const Console = React.lazy(async () => ({
+    default: (await import("./components/console")).Console,
+}));
+
+const CategoryGrid = React.lazy(() => import("./components/category-grid"));
+const SettingsPage = React.lazy(() => import("./components/settings"));
+const FilterPanel = React.lazy(() => import("./components/brew-filters"));
+const UpdateCheck = React.lazy(async () => ({
+    default: (await import("./components/update-selection")).UpdateCheck,
+}));
+const BatchSummary = React.lazy(async () => ({
+    default: (await import("./components/update-selection")).BatchSummary,
+}));
+const Choice = React.lazy(() => import("./components/choice"));
 const ChangeLog = React.lazy(async () => ({
     default: (await import("./components/changes")).ChangeLog,
 }));
 const News = React.lazy(async () => ({ default: (await import("./components/news")).News }));
-const ReleaseNotes = React.lazy(async () => ({
-    default: (await import("./components/news")).ReleaseNotes,
-}));
+
 const GlobalPackages = React.lazy(async () => ({
     default: (await import("./components/global")).GlobalPackages,
 }));
@@ -190,190 +104,79 @@ const Versions = React.lazy(async () => ({
     default: (await import("@/components/versions")).Versions,
 }));
 const pageSize = 60;
-const key = (p: Package) => String(p.cask) + ":" + p.id;
-function preference(name: OptionName, limit: number) {
-    const n = saved(name);
-    return Number.isInteger(n) && n >= 0 && n < limit ? n : 0;
-}
-function usePreference(name: OptionName, limit: number) {
-    const [value, setValue] = useState(() => preference(name, limit));
-    return [
-        value,
-        (n: number) => {
-            save(name, n);
-            setValue(n);
-        },
-    ] as const;
-}
-function Choice({
-    label,
-    options,
-    value,
-    change,
-}: {
-    label: string;
-    options: readonly string[];
-    value: number;
-    change: (v: number) => void;
-}) {
-    const choose = useCallback((v: string) => change(Number(v)), [change]);
-    return (
-        <Select value={String(value)} onValueChange={choose}>
-            <SelectTrigger title={label} aria-label={label}>
-                <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-                <SelectGroup>
-                    {options.map((name, i) => (
-                        <SelectItem key={name} value={String(i)}>
-                            {name}
-                        </SelectItem>
-                    ))}
-                </SelectGroup>
-            </SelectContent>
-        </Select>
-    );
-}
-function UpdateCheck({
-    item,
-    checked,
-    disabled,
-    toggle,
-}: {
-    item: Package;
-    checked: boolean;
-    disabled: boolean;
-    toggle: (id: string) => void;
-}) {
-    const id = key(item);
-    const onChange = useCallback(() => toggle(id), [id, toggle]);
-    return (
-        <Checkbox
-            aria-label={item.id}
-            checked={checked}
-            disabled={disabled || item.pinned}
-            onCheckedChange={onChange}
-        />
-    );
-}
-type Outcome = [string, boolean, string | null];
-function useBatch(
-    eligible: Package[],
-    chosen: Package[],
-    pick: React.Dispatch<React.SetStateAction<string[]>>,
-    busy: boolean,
-    setBusy: (state: "updating") => void,
-    report: (outcomes: Outcome[]) => void,
-    load: (catalog: boolean, failure: string) => Promise<void>,
-) {
-    const chooseAll = useCallback(() => {
-        pick((prev) => [...new Set([...prev, ...eligible.map(key)])]);
-    }, [eligible, pick]);
-    const upgradeSelected = useCallback(async () => {
-        if (busy || !chosen.length) {
-            return;
-        }
-        setBusy("updating");
-        report([]);
-        let failure = "";
-        try {
-            report(
-                await invoke<Outcome[]>("upgrade_selected", {
-                    ids: chosen.map((p) => [p.id, p.cask]),
-                }),
-            );
-        } catch (e) {
-            failure = String(e) || "error";
-        }
-        await load(false, failure);
-    }, [busy, chosen, setBusy, report, load]);
-    return { chooseAll, upgradeSelected };
-}
 function App({
+    initial,
     snapshot,
     problem,
 }: {
+    initial: ManagerStatus | null;
     snapshot: { time: number; rows: Package[] };
     problem: string;
 }) {
-    const [settings, showSettings] = useState(false);
-    const toggleSettings = useCallback(() => showSettings((open) => !open), []);
-    useEffect(() => {
-        function onKey(e: KeyboardEvent) {
-            if (e.key === "Escape" && !e.defaultPrevented) {
-                showSettings(false);
-            }
-            if (e.metaKey && e.key === ",") {
-                e.preventDefault();
-                showSettings(true);
-            }
-        }
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, []);
-    const [lang, setLang] = usePreference("language", 3);
-    const [mode, setMode] = usePreference("theme", 3);
-    const [accent, setAccent] = usePreference("accent", 6);
+    const {
+        kind,
+        setKind,
+        page,
+        setPage,
+        selected,
+        select,
+        query,
+        setQuery,
+        source,
+        setSource,
+        groupFavorites,
+        setGroupFavorites,
+        group,
+        setGroup,
+        status,
+        setStatus,
+        panel,
+        openPanel,
+        period,
+        setPeriod,
+        sort,
+        setSort,
+        recentPeriod,
+        setRecentPeriod,
+        filterOpen,
+        setFilterOpen,
+        hideInstalled,
+        setHideInstalled,
+        tab,
+        restore,
+    } = useBrewNavigation();
+    const appearance = useAppearance();
+    const { lang, managerLabels, managerIcons } = appearance;
+    const {
+        settings,
+        showSettings,
+        toggleSettings,
+        availability,
+        scanning,
+        scan,
+        enabled,
+        chosenGroups,
+        setEnabled,
+        brewEnabled,
+        manager,
+        chooseManager,
+    } = useManagerAccess(initial, lang);
+
     const [layout, setLayout] = usePreference("view", 2);
     const toggleLayout = useCallback(() => setLayout(1 - layout), [layout, setLayout]);
-    const [kind, setKind] = useState(0);
-    const [page, setPage] = useState(0);
-    const [selected, select] = useState("");
-    const [query, setQuery] = useState("");
-    const [manager, chooseManager] = useState<Manager>("brew");
+
     const [view, setView] = useState<View>("installed");
     const globalPage = manager !== "brew";
-    const switchManager = useCallback((m: Manager) => {
-        chooseManager(m);
-        setView("installed");
+    const [python, setPython] = useState<string>();
+    const [globalCounts, setGlobalCounts] = useState<Partial<Record<Manager, number>>>({});
+    const reportUpdates = useCallback((provider: Manager, count: number) => {
+        setGlobalCounts((prev) =>
+            prev[provider] === count ? prev : { ...prev, [provider]: count },
+        );
     }, []);
-    const [tab, setTab] = useState(0);
-    const [lastCheck, checkTime] = useState(snapshot.time);
-    const [stale, markStale] = useState(true);
-    const [packages, setPackages] = useState<Package[]>(snapshot.rows);
-    const metadata = useCatalogMetadata();
-    const memberships = useMemo(
-        () => new Map(packages.map((p) => [key(p), membership(metadata, p)])),
-        [metadata, packages],
-    );
-    const [selection, setSelection] = useState<Selection>();
-    const chooseVersion = useCallback(
-        (target: Package, fromTap: boolean) => setSelection({ item: target, source: fromTap }),
-        [],
-    );
-    const closeVersion = useCallback(() => setSelection(undefined), []);
-    const [preferred, setPreferred] = useState(() => saved("preferredSources"));
-    const preferenceFor = useCallback(
-        (p: Package) =>
-            p.current
-                ? (preferred.find((s) => s.startsWith(key(p) + "="))?.split("=")[1] ?? "")
-                : "",
-        [preferred],
-    );
-    const rememberSource = useCallback(
-        (p: Package, target: string, activated = false) => {
-            const origin = p.tap + "/" + p.id.split("/").at(-1);
-            const reverse = target.startsWith("homebrew/core/")
-                ? target.slice("homebrew/core/".length)
-                : target;
-            const next = preferred.filter(
-                (s) =>
-                    !s.startsWith(key(p) + "=") &&
-                    !(activated && s === "false:" + reverse + "=" + origin),
-            );
-            if (target) {
-                next.push(key(p) + "=" + target);
-            }
-            save("preferredSources", next);
-            setPreferred(next);
-        },
-        [preferred],
-    );
+    const { selection, chooseVersion, closeVersion, preferenceFor, rememberSource } =
+        useBrewSources();
     const [excluded, setExcluded] = useState(() => saved("excluded"));
-    const [source, setSource] = useState("");
-    const [groupFavorites, setGroupFavorites] = useState(false);
-    const [group, setGroup] = useState(0);
-    const [status, setStatus] = useState(0);
     const news = pages[tab] === "news";
     const [following, follow] = useState(() => saved("following"));
     const toggleFollow = useCallback(
@@ -391,61 +194,11 @@ function App({
     const operational = globalPage || changes || news || (tab >= 3 && tab < 10);
     const browsing = taps || (!changes && !news && (tab === 2 || tab >= 10));
     const [favorites, saveFavorites] = useState(() => saved("favorites"));
-    const [left, setLeft] = usePreference("collapse", 2);
-    const [hideRight, setRight] = usePreference("hideRight", 2);
-    const [density, setDensity] = usePreference("density", 3);
-    const [font, setFont] = usePreference("font", 3);
-    const [fontSize, setSize] = usePreference("fontSize", 5);
-    const [motion, setMotion] = usePreference("motion", 4);
-    const [panel, openPanel] = useState(0);
-    const [period, setPeriod] = useState(0);
-    const [sort, setSort] = useState(0);
+    const { left, hideRight, setRight, drag, collapse, toggleDetails, widths } = usePanelLayout();
 
-    const [recentPeriod, setRecentPeriod] = useState(0);
     const windowDays = [30, 90, 365][tab === 13 ? recentPeriod : period];
-    const days = tab === 13 ? 0 : windowDays;
 
-    const [widths, resize] = useState(() => saved("widths"));
-    const drag = useCallback(
-        (e: React.PointerEvent<HTMLDivElement>) => {
-            const i = Number(e.currentTarget.dataset.side);
-            const start = e.clientX;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            const el = e.currentTarget;
-            let finalWidths = widths;
-            const move = (event: PointerEvent) => {
-                if (event.buttons !== 1) {
-                    return;
-                }
-                const w = [...widths];
-                w[i] = Math.max(
-                    i ? 308 : 190,
-                    Math.min(i ? 475 : 275, widths[i] + (event.clientX - start) * (i ? -1 : 1)),
-                );
-                resize(w);
-                finalWidths = w;
-            };
-            el.addEventListener("pointermove", move);
-            el.addEventListener(
-                "lostpointercapture",
-                () => {
-                    el.removeEventListener("pointermove", move);
-                    if (finalWidths !== widths) {
-                        save("widths", finalWidths);
-                    }
-                },
-                { once: true },
-            );
-        },
-        [widths],
-    );
-    const collapse = useCallback(() => setLeft(1 - left), [setLeft, left]);
-    const toggleDetails = useCallback(() => setRight(1 - hideRight), [hideRight, setRight]);
-    const switchPanel = useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => openPanel(+e.currentTarget.value),
-        [],
-    );
-    const toggleSort = useCallback(() => setSort((v) => (v + 1) % 3), []);
+    const toggleSort = useCallback(() => setSort((v) => (v + 1) % 3), [setSort]);
     const flipFavorite = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
             const id = e.currentTarget.value;
@@ -457,43 +210,31 @@ function App({
         },
         [favorites],
     );
-    useEffect(() => {
-        document.documentElement.style.fontSize = [13, 12, 14, 15, 16][fontSize] + "px";
-        document.documentElement.style.fontFamily = [
-            "-apple-system, BlinkMacSystemFont, sans-serif",
-            "Helvetica Neue, sans-serif",
-            "Menlo, monospace",
-        ][font];
-        document.documentElement.dataset.motion = String(motion);
-        document.documentElement.style.setProperty("--row", [54, 45, 64][density] + "px");
-    }, [fontSize, font, motion, density]);
+    const toggleFilters = useCallback(() => setFilterOpen((open) => !open), [setFilterOpen]);
 
-    const [filterOpen, setFilterOpen] = useState(false);
-    const toggleFilters = useCallback(() => setFilterOpen((open) => !open), []);
-
-    const [tapRows, setTapRows] = useState<Tap[] | null>(null);
-    const [catalog, setCatalog] = useState(false);
-    const [busy, setBusy] = useState<"loading" | "updating" | null>("loading");
-    const blocked = !!busy || stale;
-    const [error, setError] = useState("");
-    const [warning, warn] = useState("");
+    const [baseBusy, setBusy] = useState<"loading" | "updating" | null>(
+        brewEnabled ? "loading" : null,
+    );
+    const queue = useOperationQueue(!!baseBusy);
+    const { submit } = queue;
+    const owner = baseBusy === "updating" ? "brew" : (queue.current?.manager ?? null);
+    const busy = baseBusy ?? (owner ? "updating" : null);
+    const writing = !!owner;
+    const reserved = useMemo(
+        () => new Set(queue.state.jobs.flatMap((job) => job.keys)),
+        [queue.state.jobs],
+    );
+    const [revisions, revise] = useState<Partial<Record<Manager, number>>>({});
+    const invalidateManager = useCallback(
+        (m: Manager) => {
+            revise((prev) => ({ ...prev, [m]: (prev[m] ?? 0) + 1 }));
+            reportUpdates(m, 0);
+        },
+        [reportUpdates],
+    );
+    const queuedBrew = queue.current?.manager === "brew";
+    const brewOccupied = !!baseBusy || queuedBrew;
     const t = (k: Key) => labels[k][lang];
-    useEffect(() => {
-        document.documentElement.lang = ["en", "ru", "uk"][lang];
-        const media = matchMedia("(prefers-color-scheme: dark)");
-        const update = () => {
-            document.documentElement.classList.toggle(
-                "dark",
-                mode === 2 || (mode === 0 && media.matches),
-            );
-        };
-        update();
-        media.addEventListener("change", update);
-        return () => media.removeEventListener("change", update);
-    }, [lang, mode]);
-    useEffect(() => {
-        document.documentElement.dataset.accent = colors[accent];
-    }, [accent]);
     const [picked, pick] = useState<string[]>([]);
     const [outcomes, report] = useState<Outcome[]>([]);
     const togglePackage = useCallback(
@@ -502,75 +243,88 @@ function App({
         [],
     );
     const clearPicked = useCallback(() => pick([]), []);
-    const request = useCallback(
-        (includeCatalog: boolean, reuse = false) =>
-            invoke<[Package[], string, Tap[] | null]>("load", { catalog: includeCatalog, reuse })
-                .then(([rows, notice, repositories]) => {
-                    setTapRows(repositories ?? null);
-                    const time = Date.now();
+    const {
+        lastCheck,
+        stale,
+        packages,
+        applyTrust,
+        tapRows,
+        setTapRows,
+        catalog,
+        awaitingCatalog,
+        error,
+        setError,
+        warning,
 
-                    if (!reuse) {
-                        checkTime(time);
+        load,
+    } = useBrewInventory({
+        snapshot,
+        brewEnabled,
+        needsCatalog: !globalPage && !settings && (browsing || pages[tab] === "adopt"),
+        queuedBrew,
+        baseBusy,
+        setBusy,
+        clearPicked,
+    });
+    const blockRead = brewOccupied || stale;
+    const blocked = !!busy || stale;
+    const metadata = useCatalogMetadata(brewEnabled);
+    const [installing, setInstalling] = useState("");
+    const installManager = useCallback(
+        (offer: ManagerOffer) => {
+            submit({
+                manager: "brew",
+                keys: [providerKey(offer)],
+                title: labels.install[lang] + " · " + offer.package,
+                run: async () => {
+                    setInstalling(offer.package);
+                    let failure = "";
+                    try {
+                        await invoke("install_manager", {
+                            manager: offer.manager,
+                            confirmed: offer.command,
+                            version: offer.version,
+                        });
+                        if (chosenGroups.length !== enabled.length) {
+                            setEnabled(enabled);
+                            save("enabledManagers", enabled);
+                        }
+                    } catch (e) {
+                        failure = message(String(e) || "error", lang);
                     }
-                    markStale(false);
-                    setPackages(rows);
-                    warn((previous) =>
-                        reuse ? [previous, notice].filter(Boolean).join("\n") : notice,
-                    );
-                    return setCatalog(includeCatalog);
-                })
-                .catch((e: unknown) => {
-                    setError(String(e) || "error");
-                    setCatalog(false);
-                    markStale(true);
-                })
-                .finally(() => setBusy(null)),
-        [],
-    );
-    useEffect(() => {
-        void request(false);
-    }, [request]);
-    const load = useCallback(
-        (withCatalog: boolean, failure = "") => {
-            clearPicked();
-            setBusy("loading");
-            setError(failure);
-            warn("");
-            return request(withCatalog);
+                    const detected = await scan();
+                    if (!failure && detected && !detected.installed.includes(offer.manager)) {
+                        failure = labels.managerNotLinked[lang];
+                    }
+                    setInstalling("");
+                    if (brewEnabled) {
+                        await load(catalog);
+                    }
+                    if (failure) {
+                        throw new Error(failure);
+                    }
+                },
+            });
         },
-        [request, clearPicked],
+        [setEnabled, submit, lang, scan, brewEnabled, load, catalog, chosenGroups, enabled],
     );
-    const [hideInstalled, setHideInstalled] = useState(false);
     const installed = useMemo(() => packages.filter((p) => p.current), [packages]);
-    const updates = installed.filter((p) => p.outdated && !excluded.includes(key(p)));
-    const sources = useMemo(
-        () => [
-            "",
-            ...new Set(
-                packages
-                    .map((p) => p.tap)
-                    .filter(Boolean)
-                    .toSorted(),
-            ),
-        ],
-        [packages],
+    const exclusions = useMemo(() => new Set(excluded), [excluded]);
+    const updates = useMemo(
+        () => installed.filter((p) => p.outdated && !exclusions.has(key(p))),
+        [installed, exclusions],
     );
-    const currentSource = sources.includes(source) ? source : "";
-    const changeSource = useCallback(
+    const currentSource = useMemo(
+        () => (source && packages.some((p) => p.tap === source) ? source : ""),
+        [packages, source],
+    );
+    const changeGroup = useCallback(
         (i: number) => {
-            setSource(sources[i] ?? "");
+            setGroup(i);
             setPage(0);
         },
-        [sources],
+        [setGroup, setPage],
     );
-    const changeGroup = useCallback((i: number) => {
-        setGroup(i);
-        setPage(0);
-    }, []);
-    const changeStatus = useCallback((i: number) => {
-        setStatus(i);
-        setPage(0);
-    }, []);
     const toggleExclude = useCallback(
         (p: Package) => {
             const id = key(p);
@@ -596,140 +350,60 @@ function App({
                 .map(key),
         );
     }, [packages, outcomes, excluded]);
-    const filterChoices = useMemo(
-        () => ({
-            status: [
-                labels.all[lang],
-                labels.outdated[lang],
-                labels.pinned[lang],
-                labels.dependency[lang],
-                labels.excluded[lang],
-            ],
-            categories: categories.map((k) => labels[k][lang]),
-            sources: sources.map((name) => name || labels.source[lang]),
-        }),
-        [lang, sources],
+    const { feed, feedState, reloadFeed, installs } = useDiscovery(
+        globalPage ? -1 : tab,
+        windowDays,
     );
-    const [feedRevision, reloadFeed] = useState(0);
-    const [recentStats, setRecentStats] = useState<{
-        revision: number;
-        windowDays: number;
-        counts: Record<string, string>;
-    }>();
-    useEffect(() => {
-        if (globalPage || tab !== 13) {
-            return undefined;
-        }
-        let active = true;
-        void invoke<Record<string, string>>("discovery", { days: windowDays, cask: true })
-            .then(
-                (counts) =>
-                    active && setRecentStats({ revision: feedRevision, windowDays, counts }),
-            )
-            .catch(() => false);
-        return () => {
-            active = false;
-        };
-    }, [globalPage, tab, feedRevision, windowDays]);
-    const feedId =
-        !globalPage && !changes && !news && tab >= 12
-            ? [tab, windowDays, feedRevision].join(":")
-            : "";
-    const [response, receive] = useState<{ id: string; data?: Record<string, string> }>();
-    const feed = feedId === response?.id && response.data ? response.data : {};
-    const feedState = !feedId
-        ? ""
-        : response?.id !== feedId
-          ? "loading"
-          : response.data
-            ? ""
-            : "error";
-    useEffect(() => {
-        if (!feedId) {
-            return undefined;
-        }
-        let active = true;
-        const fetchFeed = async (cask: boolean) => {
-            const since =
-                days === 0 ? new Date(Date.now() - windowDays * 86400000).toISOString() : null;
-            const values = await invoke<Record<string, string>>("discovery", { days, cask, since });
-            return Object.entries(values).map(
-                ([id, value]) => [String(cask) + ":" + id, value] as const,
-            );
-        };
-        void Promise.all(days ? [fetchFeed(false), fetchFeed(true)] : [fetchFeed(true)])
-            .then((parts) => Object.fromEntries(parts.flat()))
-            .then((data) => active && receive({ id: feedId, data }))
-            .catch(() => active && receive({ id: feedId }));
-        return () => {
-            active = false;
-        };
-    }, [feedId, days, windowDays]);
-    const scope =
-        globalPage || changes || news
-            ? []
-            : tab === 0
-              ? installed
-              : tab === 1
-                ? updates
-                : tab === 10
-                  ? packages.filter((p) => favorites.includes(key(p)))
-                  : tab >= 12
-                    ? packages.filter(
-                          (p) =>
-                              Object.hasOwn(feed, key(p)) &&
-                              p.tap === (p.cask ? "homebrew/cask" : "homebrew/core"),
-                      )
-                    : browsing
-                      ? packages
-                      : [];
-    const term = query.trim().toLowerCase();
-    const filtered = scope.filter(
-        (p) =>
-            (!currentSource || p.tap === currentSource) &&
-            (!group || memberships.get(key(p))?.includes(group)) &&
-            (!status ||
-                [false, p.outdated, p.pinned, p.dependency, excluded.includes(key(p))][status]) &&
-            (!browsing || !hideInstalled || !p.current) &&
-            (!kind || kind === (p.cask ? 2 : 1)) &&
-            [p.name, p.id, p.description].some((v) => v.toLowerCase().includes(term)),
-    );
-    if (sort === 1) {
-        filtered.sort((a, b) => a.name.localeCompare(b.name));
-    } else if (sort === 2) {
-        filtered.sort((a, b) => b.name.localeCompare(a.name));
-    } else if (tab === 12) {
-        filtered.sort((a, b) => Number(feed[key(b)]) - Number(feed[key(a)]));
-    } else if (tab === 13) {
-        filtered.sort((a, b) => feed[key(b)].localeCompare(feed[key(a)]));
-    }
-    const grouped = tab === 11 || (tab === 10 && groupFavorites);
-    const overview = grouped && !group && (!term || tab === 10);
+    const { filtered, grouped, overview, totals } = useBrewFilter({
+        globalPage,
+        changes,
+        news,
+        tab,
+        installed,
+        updates,
+        packages,
+        favorites,
+        feed,
+        browsing,
+        currentSource,
+        group,
+        status,
+        exclusions,
+        hideInstalled,
+        kind,
+        query,
+        sort,
+        groupFavorites,
+        metadata,
+    });
     const favoriteMode = useCallback(
         (event: React.MouseEvent<HTMLButtonElement>) => {
             setGroupFavorites(event.currentTarget.value === "categories");
             changeGroup(0);
             select("");
         },
-        [changeGroup],
+        [select, setGroupFavorites, changeGroup],
     );
-    const totals = categories.map(() => 0);
-    if (overview) {
-        for (const pkg of filtered) {
-            for (const index of memberships.get(key(pkg)) ?? []) {
-                totals[index] += 1;
-            }
+    const eligible = useMemo(
+        () =>
+            tab === 1 ? filtered.filter((p) => p.outdated && !p.pinned && !preferenceFor(p)) : [],
+        [tab, filtered, preferenceFor],
+    );
+    const ids = useMemo(() => new Set(picked), [picked]);
+    const chosen = useMemo(() => {
+        if (!ids.size) {
+            return [];
         }
-    }
-    const eligible = filtered.filter((p) => p.outdated && !p.pinned && !preferenceFor(p));
-    const chosen = updates.filter((p) => picked.includes(key(p)) && !preferenceFor(p));
-    const hiddenCount = chosen.filter((p) => !filtered.includes(p)).length;
+        return updates.filter((p) => ids.has(key(p)) && !preferenceFor(p));
+    }, [ids, updates, preferenceFor]);
     const { chooseAll, upgradeSelected } = useBatch(
         eligible,
         chosen,
         pick,
-        blocked,
-        setBusy,
+        stale,
+        submit,
+        t("upgradeSelected"),
+        catalog,
         report,
         load,
     );
@@ -739,60 +413,57 @@ function App({
     const row = taps
         ? packages.find((p) => key(p) === selected)
         : (rows.find((p) => key(p) === selected) ?? rows[0]);
-    const [extra, setExtra] = useState<{ row: Package; details?: Package }>();
-    const needsInfo =
-        !globalPage && !overview && !hideRight && !!row && !row.current && !row.latest;
-    useEffect(() => {
-        if (!needsInfo || busy) {
-            return undefined;
-        }
-        let active = true;
-        const timer = setTimeout(() => {
-            void invoke<Package>("details", { id: row.id, cask: row.cask })
-                .then((details) => active && setExtra({ row, details }))
-                .catch(() => active && setExtra({ row }));
-        }, 240);
-        return () => {
-            active = false;
-            clearTimeout(timer);
-        };
-    }, [needsInfo, busy, row]);
-    const item = extra?.row === row ? (extra?.details ?? row) : row;
-    const infoLoading = needsInfo && extra?.row !== row;
-    const infoFailed = needsInfo && extra?.row === row && !extra?.details;
-
+    const { item, infoLoading, infoFailed } = usePackageDetails(
+        row,
+        !globalPage && !overview && !hideRight,
+        brewOccupied,
+    );
     const op = !item?.current
         ? "install"
         : item.outdated && !item.pinned && !excluded.includes(key(item))
           ? "upgrade"
           : null;
     const execute = useCallback(
-        async (target: Package) => {
-            if (blocked) {
+        (target: Package) => {
+            if (stale || reserved.has(key(target))) {
                 return;
             }
             if (preferenceFor(target)) {
-                chooseVersion(target, true);
+                if (!busy) {
+                    chooseVersion(target, true);
+                }
                 return;
             }
-            setBusy("updating");
-            let failure = "";
-            try {
-                await invoke("change", {
-                    id: target.id,
-                    cask: target.cask,
-                    install: !target.current,
-                });
-            } catch (e) {
-                failure = String(e) || "error";
-            }
-            await load(browsing, failure);
+            const install = !target.current;
+            submit({
+                manager: "brew",
+                keys: [key(target)],
+                title: labels[install ? "install" : "upgrade"][lang] + " · " + target.name,
+                run: async () => {
+                    let failure = "";
+                    try {
+                        await invoke("change", {
+                            id: target.id,
+                            cask: target.cask,
+                            install,
+                            expected: target.current,
+                            latest: target.latest,
+                        });
+                    } catch (e) {
+                        failure = String(e) || "error";
+                    }
+                    await load(catalog, failure);
+                    if (failure) {
+                        throw new Error(failure);
+                    }
+                },
+            });
         },
-        [blocked, browsing, load, preferenceFor, chooseVersion],
+        [stale, reserved, preferenceFor, busy, chooseVersion, submit, lang, load, catalog],
     );
     const showApplication = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
-            if (!item?.path || !item.current || blocked) {
+            if (!item?.path || !item.current || blockRead) {
                 return;
             }
             void invoke("show_application", {
@@ -800,7 +471,7 @@ function App({
                 reveal: e.currentTarget.value === "finder",
             }).catch((err) => setError(String(err)));
         },
-        [item, blocked],
+        [item, blockRead, setError],
     );
     const openVersion = useCallback(
         () => item && chooseVersion(item, !!preferenceFor(item)),
@@ -813,46 +484,60 @@ function App({
     const primary = useCallback(() => item && execute(item), [execute, item]);
     const excludeSelected = useCallback(() => item && toggleExclude(item), [toggleExclude, item]);
     const navigate = useCallback(
-        function (i: number) {
-            setSource("");
-            setStatus(0);
-            setGroup(0);
-            setFilterOpen(false);
-            setTab(i);
-            setSort(0);
-            openPanel(0);
-            setHideInstalled(false);
+        (i: number, reset = false) => {
+            restore(i, reset);
             showSettings(false);
-            setPage(0);
-            setQuery("");
-            setKind(i === 13 ? 2 : 0);
-            select("");
-            if (
-                pages[i] !== "news" &&
-                pages[i] !== "changes" &&
-                (i === 2 || i >= 10 || pages[i] === "adopt" || pages[i] === "taps") &&
-                !catalog
-            ) {
-                if (!stale && Date.now() - lastCheck < 60000) {
-                    setBusy("loading");
-                    setError("");
-                    void request(true, true);
-                } else {
-                    void load(true);
-                }
+        },
+        [showSettings, restore],
+    );
+    const switchManager = useCallback(
+        (destination: Manager, next: View) => {
+            showSettings(false);
+            chooseManager(destination);
+            setView(next);
+            if (destination === "brew") {
+                navigate(next === "updates" ? 1 : 0);
             }
         },
-        [catalog, load, stale, lastCheck, request],
+        [chooseManager, showSettings, navigate],
     );
-    const changePage = useCallback((i: number) => {
-        setPage(i);
-        select("");
-    }, []);
-    const chooseAccent = useCallback(
-        function (e: React.MouseEvent<HTMLButtonElement>) {
-            setAccent(Number(e.currentTarget.value));
+    const changeManagers = useCallback(
+        (next: Group[]) => {
+            if (!next.length || writing || (busy && next.includes("brew") !== brewEnabled)) {
+                return;
+            }
+            setEnabled(next);
+            save("enabledManagers", next);
+            if (!next.includes(groupFor(manager))) {
+                chooseManager(membersFor(next[0], availability)[0]);
+                setView("installed");
+                if (next[0] === "brew") {
+                    navigate(0);
+                    showSettings(true);
+                }
+            }
+            if (!brewEnabled && next.includes("brew")) {
+                setBusy("loading");
+            }
         },
-        [setAccent],
+        [
+            chooseManager,
+            setEnabled,
+            showSettings,
+            busy,
+            writing,
+            manager,
+            brewEnabled,
+            navigate,
+            availability,
+        ],
+    );
+    const changePage = useCallback(
+        (i: number) => {
+            setPage(i);
+            select("");
+        },
+        [select, setPage],
     );
     const switchTab = useCallback(
         function (e: React.MouseEvent<HTMLButtonElement>) {
@@ -865,25 +550,28 @@ function App({
             reloadFeed((v) => v + 1);
             void load(browsing);
         },
-        [load, browsing],
+        [load, browsing, reloadFeed],
     );
     const search = useCallback(
         function (e: React.ChangeEvent<HTMLInputElement>) {
             setQuery(e.target.value);
             changePage(0);
         },
-        [changePage],
+        [setQuery, changePage],
     );
     const filter = useCallback(
         function (event: React.MouseEvent<HTMLButtonElement>) {
             setKind(Number(event.currentTarget.value));
             changePage(0);
         },
-        [changePage],
+        [setKind, changePage],
     );
-    const bootstrap = useCallback(function () {
-        void invoke("bootstrap").catch((e) => setError(String(e)));
-    }, []);
+    const bootstrap = useCallback(
+        function () {
+            void invoke("bootstrap").catch((e) => setError(String(e)));
+        },
+        [setError],
+    );
     const chooseRow = useCallback(
         (e: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => {
             if (
@@ -898,7 +586,7 @@ function App({
             openPanel(0);
             setRight(0);
         },
-        [setRight],
+        [openPanel, select, setRight],
     );
     const handleKey = useCallback(
         (e: React.KeyboardEvent<HTMLElement>) => {
@@ -925,16 +613,24 @@ function App({
         },
         [changePage, index],
     );
-    const toggleInstalled = useCallback(
-        (checked: boolean | "indeterminate") => {
-            setHideInstalled(checked === true);
-            changePage(0);
+    const changeFilter = useCallback(
+        (change: FilterChange) => {
+            if ("source" in change) {
+                setSource(change.source);
+            } else if ("status" in change) {
+                setStatus(change.status);
+            } else if ("group" in change) {
+                setGroup(change.group);
+            } else {
+                setHideInstalled(change.hideInstalled);
+                select("");
+            }
+            setPage(0);
         },
-        [changePage],
+        [setSource, setStatus, setGroup, setHideInstalled, setPage, select],
     );
     const choices = useMemo(
         () => ({
-            modes: [labels.system[lang], labels.light[lang], labels.dark[lang]],
             kinds: [labels.allKinds[lang], labels.formula[lang], labels.cask[lang]],
         }),
         [lang],
@@ -958,44 +654,75 @@ function App({
             ))}
         </fieldset>
     );
-    const counts = [
-        installed.length,
-        updates.length,
-        catalog ? packages.length : null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        favorites.length,
-        null,
-        null,
-        null,
-        following.length,
-    ];
+    const counts = useMemo(
+        () => [
+            installed.length,
+            updates.length,
+            catalog ? packages.length : null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            favorites.length,
+            null,
+            null,
+            null,
+            following.length,
+        ],
+        [
+            installed.length,
+            updates.length,
+            catalog,
+            packages.length,
+            favorites.length,
+            following.length,
+        ],
+    );
     const visit = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
             const id = e.currentTarget.dataset.id;
             const position = installed.findIndex((p) => key(p) === id);
-            if (position < 0 || !id || busy) {
+            if (position < 0 || !id) {
                 return;
             }
-            navigate(0);
+            navigate(0, true);
             setPage(Math.floor(position / pageSize));
             select(id);
             requestAnimationFrame(() => {
-                document
-                    .querySelector('.scroll [data-state="selected"]')
-                    ?.scrollIntoView?.({ block: "nearest" });
+                const list = document.querySelector<HTMLElement>(".scroll");
+                const selectedRow = list?.querySelector('[data-state="selected"]');
+                if (selectedRow) {
+                    selectedRow.scrollIntoView?.({ block: "nearest" });
+                } else if (list) {
+                    const height = list
+                        .querySelector("tbody tr[data-id]")
+                        ?.getBoundingClientRect().height;
+                    if (height) {
+                        list.scrollTop = (position % pageSize) * height;
+                    }
+                }
                 document.querySelector("aside")?.scrollTo?.(0, 0);
             });
         },
-        [installed, navigate, busy],
+        [select, setPage, installed, navigate],
     );
     const goUpdates = useCallback(() => navigate(1), [navigate]);
     const title = pages[tab];
+    const historyActive = (globalPage ? view : title) === "history";
+    const previousPage = React.useRef({ tab, view });
+    const toggleHistory = useCallback(() => {
+        if (!historyActive) {
+            previousPage.current = { tab, view };
+        }
+        if (globalPage) {
+            setView(historyActive ? previousPage.current.view : "history");
+        } else {
+            navigate(historyActive ? previousPage.current.tab : pages.indexOf("history"));
+        }
+    }, [historyActive, tab, view, globalPage, navigate]);
     useIssue("ToolAtlas", problem ? t("configError") + " · ~/.config/toolatlas/settings.json" : "");
     useIssue("Homebrew · " + t("catalog"), feedState === "error" ? t("offlineFeed") : "");
     useIssue(
@@ -1005,11 +732,7 @@ function App({
             .map(([id, , reason]) => id + " · " + message(reason ?? "", lang))
             .join("\n"),
     );
-    const repository =
-        item?.repository ??
-        item?.homepage?.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/?$/i)?.[1];
-    const panelIndex =
-        panel === 3 && !repository ? 0 : panel === 2 && (!item?.path || !item.current) ? 0 : panel;
+
     const star = (p: Package) => {
         const active = favorites.includes(key(p)),
             label = t(active ? "unfavorite" : "addFavorite");
@@ -1035,9 +758,11 @@ function App({
             installed={installed}
             lang={lang}
             busy={blocked}
+            canSubmit={!stale && !reserved.has(key(p))}
+            submit={submit}
             setBusy={setBusy}
             load={load}
-            catalog={browsing}
+            catalog={catalog}
             execute={execute}
             choose={chooseVersion}
             toggleExclude={toggleExclude}
@@ -1049,8 +774,8 @@ function App({
             {tab === 1 && (
                 <UpdateCheck
                     item={p}
-                    disabled={!!busy || !!preferenceFor(p)}
-                    checked={!preferenceFor(p) && picked.includes(key(p))}
+                    disabled={reserved.has(key(p)) || !!preferenceFor(p)}
+                    checked={!preferenceFor(p) && ids.has(key(p))}
                     toggle={togglePackage}
                 />
             )}
@@ -1060,9 +785,7 @@ function App({
                     <b title={p.name}>{p.name}</b>
                     {badge(p)}
                     <Source item={p} lang={lang} />
-                    {p.current && (
-                        <UpdateEye excluded={excluded.includes(key(p))} lang={lang} />
-                    )}
+                    {p.current && <UpdateEye excluded={excluded.includes(key(p))} lang={lang} />}
                     {!p.cask && p.linked === false && otherName(p.id, preferenceFor(p)) && (
                         <span className="tag" title={preferenceFor(p)}>
                             {t("unlinked")}
@@ -1089,10 +812,8 @@ function App({
                     <span>{feed[key(p)]?.slice(0, 10)}</span>
                     <small title={t("installs") + " · " + windowDays + " " + t("days")}>
                         <Download />
-                        {recentStats?.revision === feedRevision &&
-                        recentStats.windowDays === windowDays &&
-                        recentStats.counts[p.id] !== undefined
-                            ? Number(recentStats.counts[p.id]).toLocaleString()
+                        {installs?.[p.id] !== undefined
+                            ? Number(installs[p.id]).toLocaleString()
                             : "—"}
                     </small>
                 </div>
@@ -1128,44 +849,10 @@ function App({
             openPanel(0);
             setRight(0);
         },
-        [setRight],
+        [openPanel, select, setRight],
     );
-    const applyTrust = useCallback(
-        (result: string) => {
-            const { tap, added, message: resultText } = parseTrust(result);
-            setTapRows((entries) => entries?.map((r) => (r.name === tap.name ? tap : r)) ?? null);
-            if (catalog) {
-                setPackages((entries) =>
-                    entries
-                        .filter((p) => p.tap !== tap.name || p.current)
-                        .concat(added)
-                        .toSorted((a, b) => a.name.localeCompare(b.name)),
-                );
-            }
-            if (tap.trusted) {
-                warn((text) =>
-                    text
-                        .split("\n")
-                        .filter(
-                            (line) => trustTarget(line.replace(/^Warning:\s*/iu, "")) !== tap.name,
-                        )
-                        .join("\n"),
-                );
-                setError((text) =>
-                    trustTarget(text.replace(/^Error:\s*/iu, "")) === tap.name ? "" : text,
-                );
-            }
-            return resultText;
-        },
-        [catalog],
-    );
-    const variableWidths = useMemo<React.CSSProperties & Record<"--left" | "--right", string>>(
-        () => ({
-            "--left": left ? "54px" : "min(" + widths[0] + "px,21vw)",
-            "--right": side ? "min(" + widths[1] + "px,32vw)" : "0px",
-        }),
-        [side, left, widths],
-    );
+
+    const variableWidths = usePanelWidths(left, side, widths);
     const changePeriod = useCallback(
         (i: number) => {
             if (tab === 13) {
@@ -1175,7 +862,7 @@ function App({
             }
             changePage(0);
         },
-        [tab, changePage],
+        [setPeriod, setRecentPeriod, tab, changePage],
     );
     const periods = useMemo(() => [30, 90, 365].map((n) => n + " " + labels.days[lang]), [lang]);
     return (
@@ -1189,13 +876,40 @@ function App({
                     <Button
                         size="icon"
                         variant="ghost"
+                        hidden={settings}
                         onClick={collapse}
                         aria-label={t("navigation")}
                         title={t("navigation")}
                     >
                         <PanelLeft />
                     </Button>
+
+                    {!settings && (
+                        <Button
+                            size="icon"
+                            variant={historyActive ? "secondary" : "ghost"}
+                            aria-pressed={historyActive}
+                            onClick={toggleHistory}
+                            title={t("history")}
+                            aria-label={t("history")}
+                        >
+                            <History />
+                        </Button>
+                    )}
                     <div className="grow" />
+                    {!settings && (
+                        <Notifications
+                            lang={lang}
+                            warning={warning}
+                            error={error}
+                            busy={!!busy}
+                            updates={globalPage ? undefined : updates.length}
+                            goUpdates={goUpdates}
+                            setBusy={setBusy}
+                            refresh={applyTrust}
+                        />
+                    )}
+                    <QueueBar queue={queue} lang={lang} hidden={settings} />
                     {!settings && !operational && (
                         <Button
                             size="icon"
@@ -1209,33 +923,16 @@ function App({
                         </Button>
                     )}
                     {settings ? (
-                        <Button variant="outline" onClick={toggleSettings}>
+                        <Button
+                            variant="outline"
+                            disabled={!enabled.length}
+                            onClick={toggleSettings}
+                        >
                             <ArrowLeft data-icon="inline-start" />
                             {t("back")}
                         </Button>
                     ) : (
                         <>
-                            {" "}
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                hidden={operational || overview}
-                                onClick={toggleLayout}
-                                title={t(layout ? "showList" : "showCards")}
-                                aria-label={t(layout ? "showList" : "showCards")}
-                            >
-                                {layout ? <List /> : <LayoutGrid />}
-                            </Button>
-                            <Notifications
-                                lang={lang}
-                                warning={warning}
-                                error={error}
-                                busy={!!busy}
-                                updates={globalPage ? undefined : updates.length}
-                                goUpdates={goUpdates}
-                                setBusy={setBusy}
-                                refresh={applyTrust}
-                            />
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -1259,93 +956,39 @@ function App({
                         </>
                     )}
                 </header>
+                <ManagerRail
+                    hidden={settings}
+                    status={availability}
+                    enabled={enabled}
+                    showLabels={!managerLabels}
+                    brewCount={updates.length}
+                    lang={lang}
+                    manager={manager}
+                    choose={switchManager}
+                    active={owner}
+                    original={!managerIcons}
+                    counts={globalCounts}
+                />
                 {settings && (
                     <main className="settings">
-                        <section>
-                            <h1>{t("settings")}</h1>
-                            <h2>{t("appearance")}</h2>
-                            <div className="setting">
-                                <span>{t("theme")}</span>{" "}
-                                <Choice
-                                    label={t("theme")}
-                                    value={mode}
-                                    change={setMode}
-                                    options={choices.modes}
-                                />
-                            </div>
-                            <div className="setting">
-                                <span>
-                                    {t("accent")}
-                                    <small>{t(colors[accent])}</small>
-                                </span>{" "}
-                                <fieldset className="swatches" aria-label={t("accent")}>
-                                    {colors.map((c, i) => (
-                                        <Button
-                                            key={c}
-                                            variant="ghost"
-                                            size="icon"
-                                            aria-label={t(c)}
-                                            title={t(c)}
-                                            aria-pressed={accent === i}
-                                            value={i}
-                                            onClick={chooseAccent}
-                                        >
-                                            <span data-accent={c} />
-                                        </Button>
-                                    ))}
-                                </fieldset>
-                            </div>
-                            <h2>{t("interface")}</h2>
-                            {(
-                                [
-                                    [
-                                        "density",
-                                        density,
-                                        setDensity,
-                                        [t("standard"), t("compact"), t("roomy")],
-                                    ],
-                                    [
-                                        "font",
-                                        font,
-                                        setFont,
-                                        [t("system"), "Helvetica Neue", "Menlo"],
-                                    ],
-                                    [
-                                        "fontSize",
-                                        fontSize,
-                                        setSize,
-                                        ["13 px", "12 px", "14 px", "15 px", "16 px"],
-                                    ],
-                                    [
-                                        "motion",
-                                        motion,
-                                        setMotion,
-                                        [t("both"), t("trace"), t("response"), t("offMotion")],
-                                    ],
-                                ] as const
-                            ).map(([name, value, change, options]) => (
-                                <div key={name} className="setting">
-                                    <span>{t(name)}</span>
-                                    <Choice
-                                        label={t(name)}
-                                        value={value}
-                                        change={change}
-                                        options={options}
-                                    />
-                                </div>
-                            ))}
-                            <div className="setting">
-                                <span>{t("language")}</span>{" "}
-                                <Choice
-                                    label={t("language")}
-                                    value={lang}
-                                    change={setLang}
-                                    options={languages}
-                                />
-                            </div>
-                            <DiskAccess lang={lang} />
-                            <About lang={lang} />
-                        </section>
+                        <React.Suspense fallback={t("loading")}>
+                            <SettingsPage
+                                appearance={appearance}
+                                reserved={reserved}
+                                writing={writing}
+                                python={python}
+                                install={installManager}
+                                installing={installing}
+                                status={availability}
+                                refresh={scan}
+                                scanning={scanning}
+                                enabled={enabled}
+                                change={changeManagers}
+
+                                original={!managerIcons}
+                                busy={!!busy}
+                            />
+                        </React.Suspense>
                     </main>
                 )}
                 {selection && (
@@ -1366,61 +1009,39 @@ function App({
                     <nav>
                         {!left && <div className="grip" data-side="0" onPointerDown={drag} />}
                         <Managers
+                            status={availability}
                             lang={lang}
                             manager={manager}
                             choose={switchManager}
-                            go={setView}
-                            busy={!!busy}
+                            counts={globalCounts}
                             view={view}
                         />
-                        {!globalPage &&
-                            (
-                                [
-                                    ["brewCatalog", [11, 12, 13, 2]],
-                                    ["library", [0, 1, 10, 14]],
-                                    ["manageGroup", [3, 4, 5]],
-                                    ["toolGroup", [6, 7, 8, 15, 9]],
-                                ] as const
-                            ).map(([name, indices]) => (
-                                <div key={name} className="group-nav">
-                                    <small>{t(name)}</small>
-                                    {indices.map((i) => {
-                                        const Icon = navIcons[pages[i]];
-                                        return (
-                                            <Button
-                                                title={t(pages[i])}
-                                                aria-label={t(pages[i])}
-                                                key={i}
-                                                variant={tab === i ? "secondary" : "ghost"}
-                                                disabled={!!busy}
-                                                aria-current={tab === i ? "page" : undefined}
-                                                value={i}
-                                                onClick={switchTab}
-                                            >
-                                                <Icon />
-                                                <span>{t(pages[i])}</span>
-                                                <small
-                                                    className={
-                                                        i === 1 && updates.length ? "counter" : ""
-                                                    }
-                                                >
-                                                    {counts[i]}
-                                                </small>
-                                            </Button>
-                                        );
-                                    })}
-                                </div>
-                            ))}
+                        {!globalPage && (
+                            <BrewSidebar
+                                lang={lang}
+                                tab={tab}
+                                counts={counts}
+                                switchTab={switchTab}
+                            />
+                        )}
                         <footer>
                             <Laptop />
                             <span>{t("thisMac")} · arm64</span>
                         </footer>
                     </nav>
-                    {(globalPage || !hasConsole(title)) && <Console busy={!!busy} lang={lang} />}
                     <React.Suspense fallback={t("loading")}>
                         {globalPage && view !== "history" && view !== "news" ? (
                             <GlobalPackages
-                                key={manager + view}
+                                key={
+                                    manager +
+                                    view +
+                                    (manager === "ollama" ? String(availability.running) : "") +
+                                    (manager === "pip" ? (python ?? "") : "")
+                                }
+                                python={manager === "pip" ? python : undefined}
+                                selectPython={setPython}
+                                original={!managerIcons}
+                                reportUpdates={reportUpdates}
                                 following={following}
                                 toggle={toggleFollow}
                                 manager={manager}
@@ -1429,8 +1050,10 @@ function App({
                                 side={side}
                                 reveal={revealSide}
                                 drag={drag}
-                                busy={!!busy}
-                                setBusy={setBusy}
+                                submit={submit}
+                                reserved={reserved}
+                                invalidateManager={invalidateManager}
+                                revision={revisions[manager] ?? 0}
                             />
                         ) : !globalPage && changes ? (
                             <ChangeLog kind={kind} lang={lang} badge={badge}>
@@ -1457,7 +1080,11 @@ function App({
                                 selected={selected}
                                 page={globalPage ? "history" : tools[tab - 3]}
                                 lang={lang}
-                                busy={!!busy}
+                                busy={
+                                    !globalPage &&
+                                    title !== "history" &&
+                                    (!!busy || (awaitingCatalog && !(stale && error)))
+                                }
                                 setBusy={setBusy}
                                 refresh={load}
                                 taps={tapRows}
@@ -1543,37 +1170,29 @@ function App({
                                         >
                                             <ArrowUpDown />
                                         </Button>
+                                        {!overview && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+
+                                                onClick={toggleLayout}
+                                                title={t(layout ? "showList" : "showCards")}
+                                                aria-label={t(layout ? "showList" : "showCards")}
+                                            >
+                                                {layout ? <List /> : <LayoutGrid />}
+                                            </Button>
+                                        )}
                                     </div>
                                     {filterOpen && (
-                                        <div className="batch filters">
-                                            <Choice
-                                                label={t("source")}
-                                                options={filterChoices.sources}
-                                                value={sources.indexOf(currentSource)}
-                                                change={changeSource}
-                                            />
-                                            <Choice
-                                                label={t("category")}
-                                                options={filterChoices.categories}
-                                                value={group}
-                                                change={changeGroup}
-                                            />
-                                            <Choice
-                                                label={t("filters")}
-                                                options={filterChoices.status}
-                                                value={status}
-                                                change={changeStatus}
-                                            />
-                                        </div>
-                                    )}
-                                    {browsing && filterOpen && (
-                                        <label className="flex items-center gap-2 mb-3">
-                                            <Checkbox
-                                                checked={hideInstalled}
-                                                onCheckedChange={toggleInstalled}
-                                            />
-                                            {t("hideInstalled")}
-                                        </label>
+                                        <FilterPanel
+                                            lang={lang}
+                                            packages={packages}
+                                            currentSource={currentSource}
+                                            group={group}
+                                            status={status}
+                                            hideInstalled={browsing ? hideInstalled : undefined}
+                                            change={changeFilter}
+                                        />
                                     )}
                                     {tab === 1 && (
                                         <>
@@ -1582,7 +1201,7 @@ function App({
                                                     <Button
                                                         size="sm"
                                                         variant="outline"
-                                                        disabled={blocked || !eligible.length}
+                                                        disabled={!eligible.length}
                                                         onClick={chooseAll}
                                                     >
                                                         {t("pickAll")} · {eligible.length}
@@ -1592,14 +1211,18 @@ function App({
                                                             <Button
                                                                 size="sm"
                                                                 variant="ghost"
-                                                                disabled={!!busy}
                                                                 onClick={clearPicked}
                                                             >
                                                                 {t("clear")}
                                                             </Button>
                                                             <Button
                                                                 size="sm"
-                                                                disabled={blocked}
+                                                                disabled={
+                                                                    stale ||
+                                                                    chosen.some((p) =>
+                                                                        reserved.has(key(p)),
+                                                                    )
+                                                                }
                                                                 onClick={upgradeSelected}
                                                             >
                                                                 {t("upgradeSelected")} ·{" "}
@@ -1609,45 +1232,12 @@ function App({
                                                     )}
                                                 </div>
                                             )}
-                                            {!!chosen.length && (
-                                                <details>
-                                                    <summary>
-                                                        {t("selected")} · {chosen.length} ·{" "}
-                                                        {t("hiddenCount")} · {hiddenCount}
-                                                    </summary>
-                                                    {chosen.map((p) => (
-                                                        <div key={key(p)}>
-                                                            <code>
-                                                                brew upgrade --
-                                                                {p.cask ? "cask" : "formula"} {p.id}
-                                                            </code>
-                                                            {p.id} ·{" "}
-                                                            {t(p.cask ? "cask" : "formula")} ·{" "}
-                                                            {p.current} → {p.latest}
-                                                        </div>
-                                                    ))}
-                                                </details>
-                                            )}
-                                            {outcomes.some((o) => o[2] === null) && (
-                                                <details>
-                                                    <summary>
-                                                        {t("success")} ·{" "}
-                                                        {
-                                                            outcomes.filter((o) => o[2] === null)
-                                                                .length
-                                                        }
-                                                    </summary>
-                                                    {outcomes
-                                                        .filter((o) => o[2] === null)
-                                                        .map(([id, cask]) => (
-                                                            <div key={String(cask) + id}>
-                                                                {id} ·{" "}
-                                                                {t(cask ? "cask" : "formula")} ·{" "}
-                                                                {t("success")}
-                                                            </div>
-                                                        ))}
-                                                </details>
-                                            )}
+                                            <BatchSummary
+                                                chosen={chosen}
+                                                filtered={filtered}
+                                                outcomes={outcomes}
+                                                lang={lang}
+                                            />
                                         </>
                                     )}
                                     {tab === 1 && outcomes.some((o) => o[2] !== null) && (
@@ -1660,8 +1250,9 @@ function App({
                                         </Button>
                                     )}
                                     {tab !== 13 && kindTabs}
-                                    {(busy || feedState === "loading") && (
-                                        <output className="pending">{t(busy || "loading")}</output>
+                                    {((baseBusy === "loading" && !owner) ||
+                                        feedState === "loading") && (
+                                        <output className="pending">{t("loading")}</output>
                                     )}
                                     {error === "missing" && (
                                         <div>
@@ -1670,37 +1261,34 @@ function App({
                                             <Button onClick={bootstrap}>{t("setup")}</Button>
                                         </div>
                                     )}
-                                    {!busy && !feedState && !error && !rows.length && (
+                                    {!brewOccupied && !feedState && !error && !rows.length && (
                                         <p>{t(tab === 1 && !updates.length ? "fresh" : "empty")}</p>
                                     )}
-                                    <div className="scroll" key={index + ":" + tab + query + kind}>
+                                    <InventoryScroll
+                                        ready={overview || rows.length > 0}
+                                        route={"brew:" + tab}
+                                        filter={JSON.stringify([
+                                            index,
+                                            query,
+                                            kind,
+                                            source,
+                                            status,
+                                            group,
+                                            sort,
+                                            hideInstalled,
+                                            layout,
+                                            overview,
+                                        ])}
+                                        key={tab}
+                                    >
                                         {overview ? (
-                                            <div className="categories">
-                                                {categories.slice(1).map((k, i) => {
-                                                    const Icon = categoryIcons[k];
-                                                    if (
-                                                        !totals[i + 1] &&
-                                                        (kind === 1 || tab === 10)
-                                                    ) {
-                                                        return null;
-                                                    }
-                                                    return (
-                                                        <Button
-                                                            variant="outline"
-                                                            key={k}
-                                                            value={i + 1}
-                                                            onClick={chooseCategory}
-                                                        >
-                                                            <span className="category-symbol">
-                                                                <Icon />
-                                                            </span>
-                                                            <b>{t(k)}</b>
-                                                            <ChevronRight />
-                                                            <small>{totals[i + 1]}</small>
-                                                        </Button>
-                                                    );
-                                                })}
-                                            </div>
+                                            <CategoryGrid
+                                                lang={lang}
+                                                totals={totals}
+                                                kind={kind}
+                                                tab={tab}
+                                                chooseCategory={chooseCategory}
+                                            />
                                         ) : (
                                             rows.length > 0 &&
                                             (layout === 0 ? (
@@ -1729,8 +1317,8 @@ function App({
                                                             <TableHead aria-label={t("actions")} />
                                                         </TableRow>
                                                     </TableHeader>
-                                                    <TableBody>
-                                                        {rows.map((p) => (
+                                                    <InventoryBody items={rows}>
+                                                        {(p) => (
                                                             <TableRow
                                                                 key={key(p)}
                                                                 data-state={
@@ -1747,8 +1335,8 @@ function App({
                                                                 <TableCell>{version(p)}</TableCell>
                                                                 <TableCell>{actions(p)}</TableCell>
                                                             </TableRow>
-                                                        ))}
-                                                    </TableBody>
+                                                        )}
+                                                    </InventoryBody>
                                                 </Table>
                                             ) : (
                                                 <div className="cards">
@@ -1778,7 +1366,7 @@ function App({
                                                 </div>
                                             ))
                                         )}
-                                    </div>
+                                    </InventoryScroll>
                                     {!overview && last === 0 && !!lastCheck && (
                                         <footer>
                                             {t("lastCheck")} ·{" "}
@@ -1822,7 +1410,10 @@ function App({
                                             <h2 title={item.name}>{item.name}</h2>
                                             {badge(item)} <Source item={item} lang={lang} />
                                             {item.current && (
-                                                <UpdateEye excluded={excluded.includes(key(item))} lang={lang} />
+                                                <UpdateEye
+                                                    excluded={excluded.includes(key(item))}
+                                                    lang={lang}
+                                                />
                                             )}
                                         </div>
                                         {star(item)}
@@ -1886,7 +1477,13 @@ function App({
                                             )}
                                             {op && (
                                                 <Button
-                                                    disabled={blocked || infoLoading || infoFailed}
+                                                    disabled={
+                                                        stale ||
+                                                        reserved.has(key(item)) ||
+                                                        (blocked && !!preferenceFor(item)) ||
+                                                        (!queue.current &&
+                                                            (infoLoading || infoFailed))
+                                                    }
                                                     onClick={primary}
                                                 >
                                                     <Download />
@@ -1897,7 +1494,7 @@ function App({
                                                 <>
                                                     {!op && (
                                                         <Button
-                                                            disabled={blocked}
+                                                            disabled={blockRead}
                                                             onClick={showApplication}
                                                         >
                                                             <ExternalLink />
@@ -1905,7 +1502,7 @@ function App({
                                                         </Button>
                                                     )}
                                                     <Button
-                                                        disabled={blocked}
+                                                        disabled={blockRead}
                                                         size="icon"
                                                         variant="outline"
                                                         value="finder"
@@ -1959,7 +1556,9 @@ function App({
                                                     disabled={!!busy}
                                                     onClick={excludeSelected}
                                                 >
-                                                    <UpdateEye excluded={excluded.includes(key(item))} />
+                                                    <UpdateEye
+                                                        excluded={excluded.includes(key(item))}
+                                                    />
                                                 </Button>
                                             )}
                                         </div>
@@ -1969,62 +1568,17 @@ function App({
                                             {item.tap} → {preferenceFor(item)}
                                         </small>
                                     )}
-                                    {((item.current && item.path) || repository) && (
-                                        <div className="tabs">
-                                            {(["overview", "security", "release"] as const).map(
-                                                (k) => {
-                                                    const i =
-                                                        k === "overview"
-                                                            ? 0
-                                                            : k === "release"
-                                                              ? 3
-                                                              : 2;
-                                                    if (
-                                                        (k === "security" &&
-                                                            (!item.current || !item.path)) ||
-                                                        (k === "release" && !repository)
-                                                    ) {
-                                                        return null;
-                                                    }
-                                                    return (
-                                                        <Button
-                                                            key={k}
-                                                            variant="ghost"
-                                                            value={i}
-                                                            onClick={switchPanel}
-                                                            aria-pressed={panelIndex === i}
-                                                        >
-                                                            {t(k)}
-                                                        </Button>
-                                                    );
-                                                },
-                                            )}
-                                        </div>
-                                    )}
-                                    <div className="reveal" key={panelIndex}>
-                                        {panelIndex === 0 ? (
-                                            <Overview
-                                                item={item}
-                                                installed={installed}
-                                                lang={lang}
-                                                lastCheck={lastCheck}
-                                                visit={visit}
-                                            />
-                                        ) : panelIndex === 3 && repository ? (
-                                            <React.Suspense fallback={t("loading")}>
-                                                <ReleaseNotes
-                                                    key={repository}
-                                                    repository={repository}
-                                                    lang={lang}
-                                                    version={item.latest}
-                                                    following={following}
-                                                    toggle={toggleFollow}
-                                                />
-                                            </React.Suspense>
-                                        ) : (
-                                            <Protection key={lastCheck} id={item.id} lang={lang} />
-                                        )}
-                                    </div>
+                                    <PackagePanels
+                                        item={item}
+                                        installed={installed}
+                                        lang={lang}
+                                        lastCheck={lastCheck}
+                                        visit={visit}
+                                        panel={panel}
+                                        openPanel={openPanel}
+                                        following={following}
+                                        toggleFollow={toggleFollow}
+                                    />
                                 </div>
                             ) : (
                                 <p>{t("choosePackage")}</p>
@@ -2032,19 +1586,48 @@ function App({
                         </Side>
                     )}
                 </main>
+                <div className="console">
+                    {owner ? (
+                        <React.Suspense fallback={null}>
+                            <Console
+                                key={owner + queue.current?.title}
+                                lang={lang}
+                                manager={owner}
+                                job={queue.current}
+                            />
+                        </React.Suspense>
+                    ) : (
+                        <output className="command-strip muted">{t("idle")}</output>
+                    )}
+                </div>
             </div>
         </CatalogContext.Provider>
     );
 }
 async function startApp() {
     const root = createRoot(document.getElementById("root")!);
-    const snapshot = await inventory();
-    const render = (problem: string) => root.render(<App snapshot={snapshot} problem={problem} />);
+    const pendingSnapshot = inventory();
+    let snapshot: Awaited<ReturnType<typeof inventory>>;
+    let initial: ManagerStatus | null = null;
+    const render = (problem: string) =>
+        root.render(<App initial={initial} snapshot={snapshot} problem={problem} />);
     try {
         await initialize(render);
-        render("");
     } catch (e) {
+        [snapshot, initial] = await Promise.all([
+            pendingSnapshot,
+            invoke<ManagerStatus>("manager_status").catch(() => null),
+        ]);
         render(String(e));
+        return;
     }
+    const groups = enabledGroups(saved("enabledManagers"));
+    [snapshot, initial] = await Promise.all([
+        pendingSnapshot,
+        invoke<ManagerStatus>("manager_status", {
+            startup: groups[0] === "brew" ? ["brew"] : groups,
+        }).catch(() => null),
+    ]);
+    render("");
 }
 void startApp();
