@@ -153,14 +153,33 @@ main[hidden],
 }
 .settings {
     grid-column: 1 / -1;
-    display: block;
-    overflow: auto;
+    display: grid;
+    grid-template-columns: clamp(210px, 22vw, 258px) minmax(0, 1fr);
+    min-height: 0;
     background: var(--sub);
 }
+.settings-nav {
+    gap: 3px;
+    padding: 20px 12px;
+}
+.settings-nav h1 {
+    margin: 0 8px 12px;
+}
+.settings-nav input {
+    margin-bottom: 14px;
+}
+.settings-nav button {
+    justify-content: flex-start;
+    white-space: normal;
+    height: auto;
+    min-height: 36px;
+}
 .settings section {
+    width: 100%;
+    height: 100%;
     max-width: 740px;
     margin: auto;
-    padding-block: 44px;
+    padding-block: 24px;
 }
 .settings h2 {
     font-size: 15px;
@@ -540,10 +559,10 @@ nav button[aria-current="page"] {
     padding: 1px 5px;
     border-radius: 6px;
 }
-.collapsed main nav :is(span, small) {
+.collapsed main:not(.settings) nav :is(span, small) {
     display: none;
 }
-.collapsed main nav [data-slot="button"] {
+.collapsed main:not(.settings) nav [data-slot="button"] {
     justify-content: center;
     padding: 0;
 }

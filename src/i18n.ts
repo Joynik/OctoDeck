@@ -1,5 +1,6 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    settingsSearch: ["Search settings", "Поиск настроек", "Пошук налаштувань"],
     aboutApp: ["About ToolAtlas", "О приложении", "Про програму"],
     feedback: ["Report an issue", "Сообщить об ошибке", "Повідомити про помилку"],
     missingTool: ["Tool not found", "Инструмент не найден", "Інструмент не знайдено"],

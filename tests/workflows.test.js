@@ -279,6 +279,7 @@ test("settings, exclusions, batch failure, tools and explicit cleanup confirmati
     await click("Settings");
     expect(document.querySelector(".settings").textContent).toContain("Appearance");
     expect(document.querySelector(".settings").textContent).toContain("About ToolAtlas");
+    await click("About ToolAtlas");
     await click("Report an issue");
     expect(calls.findLast(([cmd]) => cmd === "open_website")[1].address).toBe(
         "https://github.com/Joynik/ToolAtlas/issues/new",
@@ -387,6 +388,13 @@ test("history and queue share the main toolbar only", async () => {
     expect(document.querySelector("header [title=Queue]").textContent.trim()).toBe("");
     await click("Settings");
     expect(document.querySelector(".manager-rail").hidden).toBe(true);
+    const search = document.querySelector(".settings-nav input");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(search, "Theme");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitFor(
+        () => document.querySelector(".settings section h2")?.textContent === "Appearance",
+    );
+    expect(document.querySelectorAll(".settings-nav button")).toHaveLength(1);
     expect(document.querySelectorAll("header button:not([hidden])")).toHaveLength(1);
     await click("Back");
     expect(document.querySelector(".manager-rail").hidden).toBe(false);

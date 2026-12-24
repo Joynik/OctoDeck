@@ -1,3 +1,4 @@
+import { Boxes, HardDrive, Info, Palette, PanelsTopLeft } from "lucide-react";
 import * as React from "react";
 
 import { colors, type useAppearance } from "@/appearance";
@@ -7,7 +8,22 @@ import { About } from "./about";
 import Choice from "./choice";
 import { DiskAccess } from "./disk-access";
 import { ManagerSettings } from "./manager-settings";
+import { managers as providers } from "./managers";
 import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+
+const sections = [
+    ["managerSections", Boxes, ["checkManagers"]],
+    ["appearance", Palette, ["theme", "accent"]],
+    [
+        "interface",
+        PanelsTopLeft,
+        ["managerIcons", "managerLabels", "density", "font", "fontSize", "motion", "language"],
+    ],
+    ["diskAccess", HardDrive, ["diskAuto"]],
+    ["aboutApp", Info, ["feedback", "version"]],
+] as const;
+type Page = (typeof sections)[number][0];
 type Props = Omit<React.ComponentProps<typeof ManagerSettings>, "lang"> & {
     appearance: ReturnType<typeof useAppearance>;
 };
@@ -37,75 +53,152 @@ export default function Settings({ appearance, ...managers }: Props) {
         () => [labels.system[lang], labels.light[lang], labels.dark[lang]],
         [lang],
     );
+    const [selected, select] = React.useState<Page>("managerSections");
+    const [query, search] = React.useState("");
+    const term = query.trim().toLowerCase();
+    const matches = sections.filter(([page, , fields]) => {
+        if (!term || [page, ...fields].some((k) => t(k).toLowerCase().includes(term))) {
+            return true;
+        }
+        return (
+            page === "managerSections" &&
+            Object.values(providers).some((names) => names[0].toLowerCase().includes(term))
+        );
+    });
+    const page = matches.find(([key]) => key === selected)?.[0] ?? matches[0]?.[0];
+    const find = React.useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => search(e.currentTarget.value),
+        [],
+    );
+    const choose = React.useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => select(e.currentTarget.value as Page),
+        [],
+    );
     return (
-        <section>
-            <h1>{t("settings")}</h1>
-            <h2>{t("appearance")}</h2>
-            <div className="setting">
-                <span>{t("theme")}</span>{" "}
-                <Choice label={t("theme")} value={mode} change={setMode} options={modes} />
-            </div>
-            <div className="setting">
-                <span>
-                    {t("accent")}
-                    <small>{t(colors[accent])}</small>
-                </span>{" "}
-                <fieldset className="swatches" aria-label={t("accent")}>
-                    {colors.map((c, i) => (
-                        <Button
-                            key={c}
-                            variant="ghost"
-                            size="icon"
-                            aria-label={t(c)}
-                            title={t(c)}
-                            aria-pressed={accent === i}
-                            value={i}
-                            onClick={chooseAccent}
-                        >
-                            <span data-accent={c} />
-                        </Button>
-                    ))}
-                </fieldset>
-            </div>
-            <h2>{t("interface")}</h2>
-            {(
-                [
-                    [
-                        "managerIcons",
-                        managerIcons,
-                        setManagerIcons,
-                        [t("originalLogos"), "ToolAtlas"],
-                    ],
-                    [
-                        "managerLabels",
-                        managerLabels,
-                        setManagerLabels,
-                        [t("showLabels"), t("hide")],
-                    ],
-                    ["density", density, setDensity, [t("standard"), t("compact"), t("roomy")]],
-                    ["font", font, setFont, [t("system"), "Helvetica Neue", "Menlo"]],
-                    ["fontSize", fontSize, setSize, ["13 px", "12 px", "14 px", "15 px", "16 px"]],
-                    [
-                        "motion",
-                        motion,
-                        setMotion,
-                        [t("both"), t("trace"), t("response"), t("offMotion")],
-                    ],
-                ] as const
-            ).map(([name, value, change, options]) => (
-                <div key={name} className="setting">
-                    <span>{t(name)}</span>
-                    <Choice label={t(name)} value={value} change={change} options={options} />
-                </div>
-            ))}
-            <div className="setting">
-                <span>{t("language")}</span>{" "}
-                <Choice label={t("language")} value={lang} change={setLang} options={languages} />
-            </div>
-
-            <ManagerSettings {...managers} lang={lang} />
-            <DiskAccess lang={lang} enabled={managers.enabled} />
-            <About lang={lang} />
-        </section>
+        <>
+            <nav className="settings-nav" aria-label={t("settings")}>
+                <h1>{t("settings")}</h1>
+                <Input
+                    type="search"
+                    value={query}
+                    onChange={find}
+                    aria-label={t("settingsSearch")}
+                    placeholder={t("settingsSearch")}
+                />
+                {matches.map(([key, Icon]) => (
+                    <Button
+                        key={key}
+                        variant="ghost"
+                        onClick={choose}
+                        value={key}
+                        aria-current={page === key ? "page" : undefined}
+                    >
+                        <Icon />
+                        {t(key)}
+                    </Button>
+                ))}
+            </nav>
+            <section key={page}>
+                {!page && <p>{t("empty")}</p>}
+                {page === "appearance" && (
+                    <>
+                        <h2>{t("appearance")}</h2>
+                        <div className="setting">
+                            <span>{t("theme")}</span>{" "}
+                            <Choice
+                                label={t("theme")}
+                                value={mode}
+                                change={setMode}
+                                options={modes}
+                            />
+                        </div>
+                        <div className="setting">
+                            <span>
+                                {t("accent")}
+                                <small>{t(colors[accent])}</small>
+                            </span>{" "}
+                            <fieldset className="swatches" aria-label={t("accent")}>
+                                {colors.map((c, i) => (
+                                    <Button
+                                        key={c}
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={t(c)}
+                                        title={t(c)}
+                                        aria-pressed={accent === i}
+                                        value={i}
+                                        onClick={chooseAccent}
+                                    >
+                                        <span data-accent={c} />
+                                    </Button>
+                                ))}
+                            </fieldset>
+                        </div>
+                    </>
+                )}
+                {page === "interface" && (
+                    <>
+                        <h2>{t("interface")}</h2>
+                        {(
+                            [
+                                [
+                                    "managerIcons",
+                                    managerIcons,
+                                    setManagerIcons,
+                                    [t("originalLogos"), "ToolAtlas"],
+                                ],
+                                [
+                                    "managerLabels",
+                                    managerLabels,
+                                    setManagerLabels,
+                                    [t("showLabels"), t("hide")],
+                                ],
+                                [
+                                    "density",
+                                    density,
+                                    setDensity,
+                                    [t("standard"), t("compact"), t("roomy")],
+                                ],
+                                ["font", font, setFont, [t("system"), "Helvetica Neue", "Menlo"]],
+                                [
+                                    "fontSize",
+                                    fontSize,
+                                    setSize,
+                                    ["13 px", "12 px", "14 px", "15 px", "16 px"],
+                                ],
+                                [
+                                    "motion",
+                                    motion,
+                                    setMotion,
+                                    [t("both"), t("trace"), t("response"), t("offMotion")],
+                                ],
+                            ] as const
+                        ).map(([name, value, change, options]) => (
+                            <div key={name} className="setting">
+                                <span>{t(name)}</span>
+                                <Choice
+                                    label={t(name)}
+                                    value={value}
+                                    change={change}
+                                    options={options}
+                                />
+                            </div>
+                        ))}
+                        <div className="setting">
+                            <span>{t("language")}</span>{" "}
+                            <Choice
+                                label={t("language")}
+                                value={lang}
+                                change={setLang}
+                                options={languages}
+                            />
+                        </div>
+                    </>
+                )}
+                {page === "managerSections" && <ManagerSettings {...managers} lang={lang} />}
+                {page === "diskAccess" && <DiskAccess lang={lang} enabled={managers.enabled} />}
+                {page === "aboutApp" && <About lang={lang} />}
+            </section>
+        </>
     );
 }
