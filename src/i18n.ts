@@ -1,5 +1,22 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    appCheck: ["ToolAtlas releases", "Релизы ToolAtlas", "Релізи ToolAtlas"],
+    catalogCheck: ["Homebrew catalog", "Каталог Homebrew", "Каталог Homebrew"],
+    packageCheck: ["Installed packages", "Установленные пакеты", "Встановлені пакунки"],
+    offCheck: ["Off", "Выключено", "Вимкнено"],
+    onFocus: ["On focus · 5 min", "При активации · 5 мин", "При активації · 5 хв"],
+    hourly: ["Hourly", "Каждый час", "Щогодини"],
+    daily: ["Daily", "Ежедневно", "Щодня"],
+    checkHint: [
+        "Checks run only while ToolAtlas is open. No automatic installs.",
+        "Проверки идут только пока ToolAtlas открыт. Установка всегда вручную.",
+        "Перевірки тривають лише поки ToolAtlas відкрито. Встановлення завжди вручну.",
+    ],
+    caskReinstall: [
+        "Use reinstall for Cask upgrades",
+        "Переустанавливать Cask при обновлении",
+        "Перевстановлювати Cask під час оновлення",
+    ],
     redacted: ["Support log", "Для поддержки", "Для підтримки"],
     redactedHint: [
         "Up to 50 filtered operations without arguments, paths or output",

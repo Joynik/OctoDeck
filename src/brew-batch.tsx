@@ -4,6 +4,7 @@ import { useCallback } from "react";
 
 import { key, type Package } from "./brew-package";
 import type { Submit } from "./components/operation-queue";
+import { saved } from "./preferences";
 
 export type Outcome = [string, boolean, string | null];
 export function useBatch(
@@ -24,6 +25,7 @@ export function useBatch(
         if (busy || !chosen.length) {
             return;
         }
+        const reinstall = saved("caskReinstall") === 1;
         submit({
             manager: "brew",
             guard: "batch",
@@ -35,6 +37,7 @@ export function useBatch(
                 let failed = false;
                 try {
                     const results = await invoke<Outcome[]>("upgrade_selected", {
+                        reinstall,
                         ids: chosen.map((p) => [p.id, p.cask]),
                     });
                     report(results);

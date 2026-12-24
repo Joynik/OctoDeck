@@ -20,6 +20,7 @@ import { labels, languages } from "@/i18n";
 
 import { About } from "./about";
 import { TagSettings } from "./annotations";
+import { CheckSettings } from "./check-settings";
 import Choice from "./choice";
 import { DiskAccess } from "./disk-access";
 import { GitHubSettings } from "./github";
@@ -55,6 +56,7 @@ const sections = [
     ["tags", Tags, ["newTag"]],
     ["security", Shield, ["authHint", "quarantine"]],
     ["github", GitBranch, ["githubCli"]],
+    ["updates", History, ["appCheck", "catalogCheck", "packageCheck", "caskReinstall"]],
     ["history", History, ["historyLimit", "historyDays", "autoSnapshot"]],
     ["localPaths", FolderOpen, ["appFolder"]],
     ["diskAccess", HardDrive, ["diskAuto"]],
@@ -311,6 +313,7 @@ export default function Settings({ appearance, changeSection, reorder, ...manage
                     <LocalPaths lang={lang} refresh={managers.refresh} busy={managers.busy} />
                 )}
                 {page === "managerSections" && <ManagerSettings {...managers} lang={lang} />}
+                {page === "updates" && <CheckSettings lang={lang} />}
                 {page === "history" && <HistorySettings lang={lang} />}
                 {page === "diskAccess" && <DiskAccess lang={lang} enabled={managers.enabled} />}
                 {page === "aboutApp" && <About lang={lang} />}

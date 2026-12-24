@@ -172,7 +172,7 @@ pub(crate) async fn details(
     .map_err(|e| e.to_string())?
 }
 
-fn apply(p: &Package, install: bool) -> Result<(), String> {
+fn apply(p: &Package, install: bool, reinstall: bool) -> Result<(), String> {
     let verb = p.action().ok_or("stale")?;
     let actual = inspect(p)?;
     if (verb == "install") != install
@@ -182,6 +182,11 @@ fn apply(p: &Package, install: bool) -> Result<(), String> {
     {
         return Err("stale".into());
     }
+    let verb = if reinstall && p.cask && verb == "upgrade" {
+        "reinstall"
+    } else {
+        verb
+    };
     let mut args = vec![verb, p.flag()];
     if verb == "upgrade" && actual.auto_updates {
         args.push("--greedy-auto-updates");
@@ -220,12 +225,13 @@ fn upgrades(
 pub(crate) async fn upgrade_selected(
     store: tauri::State<'_, Store>,
     ids: Vec<(String, bool)>,
+    reinstall: Option<bool>,
 ) -> Result<Outcomes, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         crate::auth::check("batch")?;
         let mut cache = store.0.try_lock().map_err(|_| "busy")?;
-        let results = upgrades(&cache, &ids, |p| apply(p, false))?;
+        let results = upgrades(&cache, &ids, |p| apply(p, false, reinstall == Some(true)))?;
         cache.clear();
         Ok(results)
     })
@@ -240,6 +246,7 @@ pub(crate) async fn change(
     cask: bool,
     install: bool,
     expected: String,
+    reinstall: Option<bool>,
     latest: String,
 ) -> Result<(), String> {
     let store = store.inner().clone();
@@ -254,7 +261,7 @@ pub(crate) async fn change(
         if p.latest.is_empty() {
             p.latest = latest;
         }
-        let result = apply(&p, install);
+        let result = apply(&p, install, reinstall == Some(true));
         cache.clear();
         result
     })

@@ -8,6 +8,10 @@ import { type PackageSet, parseSet } from "./package-set";
 const defaults = {
     packageSets: [] as PackageSet[],
     autoSnapshot: 0,
+    appCheck: 0,
+    catalogCheck: 0,
+    packageCheck: 0,
+    caskReinstall: 0,
     annotations: emptyAnnotations,
     githubCli: 0,
     historyLimit: 100,

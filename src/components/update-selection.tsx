@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 import type { Outcome } from "@/brew-batch";
 import { key, type Package } from "@/brew-package";
 import { labels } from "@/i18n";
+import { saved } from "@/preferences";
 
 import { Checkbox } from "./ui/checkbox";
 export function UpdateCheck({
@@ -58,7 +59,9 @@ export function BatchSummary({
                     {chosen.map((p) => (
                         <div key={key(p)}>
                             <code>
-                                brew upgrade --
+                                brew{" "}
+                                {p.cask && saved("caskReinstall") === 1 ? "reinstall" : "upgrade"}{" "}
+                                --
                                 {p.cask ? "cask" : "formula"} {p.id}
                             </code>
                             {p.id} · {t(p.cask ? "cask" : "formula")} · {p.current} → {p.latest}

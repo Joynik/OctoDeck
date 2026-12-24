@@ -73,6 +73,7 @@ import { labels, message } from "./i18n";
 import { useManagerAccess } from "./manager-access";
 import { usePanelLayout, usePanelWidths } from "./panel-layout";
 import { canUpgrade } from "./update-policy";
+import { useChecks } from "./use-checks";
 import { useUpdatePolicy } from "./use-update-policy";
 
 type Key = keyof typeof labels;
@@ -327,6 +328,19 @@ function App({
         setBusy,
         clearPicked,
     });
+    const providers = useMemo(
+        () => enabled.flatMap((g) => membersFor(g, availability)),
+        [enabled, availability],
+    );
+    useChecks(
+        !!busy || settings || !!picked.length || queuedBrew,
+        providers,
+        load,
+        catalog,
+        reportUpdates,
+        lang,
+        python,
+    );
     const blockRead = brewOccupied || stale;
     const blocked = !!busy || stale;
     const metadata = useCatalogMetadata(brewEnabled);
@@ -490,14 +504,19 @@ function App({
                 return;
             }
             const install = !target.current;
+            const reinstall = !install && target.cask && saved("caskReinstall") === 1;
             submit({
                 manager: "brew",
                 keys: [key(target)],
-                title: labels[install ? "install" : "upgrade"][lang] + " · " + target.name,
+                title:
+                    labels[install ? "install" : reinstall ? "reinstall" : "upgrade"][lang] +
+                    " · " +
+                    target.name,
                 run: async () => {
                     let failure = "";
                     try {
                         await invoke("change", {
+                            reinstall,
                             id: target.id,
                             cask: target.cask,
                             install,
