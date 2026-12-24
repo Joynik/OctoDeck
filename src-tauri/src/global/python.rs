@@ -14,6 +14,9 @@ pub(super) struct Context {
 
 // Only accept interpreters discovered in installation directories. Never execute a path supplied by the WebView.
 pub(super) fn interpreters() -> Vec<String> {
+    let Ok(preferred) = crate::local_paths::resolve("python3") else {
+        return vec![];
+    };
     let mut dirs = vec![
         PathBuf::from("/opt/homebrew/bin"),
         PathBuf::from("/usr/local/bin"),
@@ -56,7 +59,7 @@ pub(super) fn interpreters() -> Vec<String> {
         }
     }
     let mut list: Vec<_> = found.into_iter().rev().collect();
-    if let Some(path) = crate::local_paths::get("python3")
+    if let Some(path) = preferred
         && !path
             .parent()
             .is_some_and(|p| p.join("../pyvenv.cfg").exists())

@@ -64,7 +64,7 @@ pub(crate) fn program(name: &str) -> Result<Command, String> {
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path).filter(|p| p.is_absolute()));
     }
-    let exe = crate::local_paths::get(name)
+    let exe = crate::local_paths::resolve(name)?
         .or_else(|| {
             dirs.iter()
                 .map(|d| d.join(name))

@@ -65,11 +65,22 @@ fn valid(key: &str, path: &Path) -> bool {
 }
 
 pub(crate) fn get(key: &str) -> Option<PathBuf> {
-    let path = PATHS.read().ok()?.get(key)?.clone();
-    valid(key, &path).then_some(path)
+    resolve(key).ok().flatten()
 }
-pub(crate) fn brew() -> PathBuf {
-    get("brew").unwrap_or_else(|| crate::brew::BREW.into())
+pub(crate) fn resolve(key: &str) -> Result<Option<PathBuf>, String> {
+    let paths = PATHS.read().map_err(|_| "stale")?;
+    chosen(&paths, key)
+}
+fn chosen(paths: &Paths, key: &str) -> Result<Option<PathBuf>, String> {
+    let Some(path) = paths.get(key).cloned() else {
+        return Ok(None);
+    };
+    valid(key, &path)
+        .then_some(Some(path))
+        .ok_or_else(|| format!("CLI: {key}"))
+}
+pub(crate) fn brew() -> Result<PathBuf, String> {
+    Ok(resolve("brew")?.unwrap_or_else(|| crate::brew::BREW.into()))
 }
 fn prefix(binary: &Path) -> &Path {
     match binary.parent().and_then(Path::parent) {
@@ -79,7 +90,11 @@ fn prefix(binary: &Path) -> &Path {
     }
 }
 pub(crate) fn brew_prefix() -> PathBuf {
-    prefix(&brew()).to_owned()
+    let paths = PATHS.read().unwrap_or_else(|e| e.into_inner());
+    let binary = paths
+        .get("brew")
+        .map_or(Path::new(crate::brew::BREW), PathBuf::as_path);
+    prefix(binary).to_owned()
 }
 fn choose(key: &str) -> Result<Option<PathBuf>, String> {
     let script = if key == "appdir" {
@@ -146,6 +161,15 @@ pub(crate) async fn local_paths(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn missing_explicit_path_never_selects_another_installation() {
+        let mut paths = Paths::new();
+        for key in ["brew", "cargo", "python3", "sdkmanager", "appdir"] {
+            assert_eq!(chosen(&paths, key), Ok(None));
+            paths.insert(key.to_owned(), Path::new("/dev/null").join(key));
+            assert!(chosen(&paths, key).is_err());
+        }
+    }
     #[test]
     fn both_standard_brew_layouts_resolve_to_their_own_prefix() {
         for (bin, root) in [

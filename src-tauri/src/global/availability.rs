@@ -57,7 +57,10 @@ fn scan(startup: Option<&[String]>) -> Status {
         }
     }
     for (name, found) in [
-        ("brew", executable(&crate::local_paths::brew())),
+        (
+            "brew",
+            crate::local_paths::brew().is_ok_and(|path| executable(&path)),
+        ),
         ("pip", needed("pip") && python::installed()),
         ("uvx", installed.contains(&"uv") && program("uvx").is_ok()),
         ("bunx", installed.contains(&"bun")),

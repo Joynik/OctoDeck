@@ -92,7 +92,7 @@ fn scan(prefix: &Path) -> Report {
 
 #[tauri::command]
 pub(crate) async fn receipt_changes() -> Result<Report, String> {
-    tauri::async_runtime::spawn_blocking(|| scan(Path::new("/opt/homebrew")))
+    tauri::async_runtime::spawn_blocking(|| scan(&crate::local_paths::brew_prefix()))
         .await
         .map_err(|e| e.to_string())
 }

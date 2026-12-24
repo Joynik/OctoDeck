@@ -9,7 +9,7 @@ pub(super) fn program() -> Result<Command, String> {
         .filter(|p| p.is_absolute())
         .unwrap_or_else(|| home.join("Library/Android/sdk"));
     let default = root.join("cmdline-tools/latest/bin/sdkmanager");
-    let mut cmd = if let Some(path) = crate::local_paths::get("sdkmanager") {
+    let mut cmd = if let Some(path) = crate::local_paths::resolve("sdkmanager")? {
         Command::new(path)
     } else if super::availability::executable(&default) {
         Command::new(default)

@@ -115,7 +115,7 @@ pub(super) fn prepare(
     if !allowed(p, target) || !targets(p, true)?.iter().any(|id| id == target) {
         return Err("stale".into());
     }
-    let prefix = Path::new("/opt/homebrew");
+    let prefix = &crate::local_paths::brew_prefix();
     let old = root(p)?;
     let from = qualified(p);
     let old_link = linked(prefix, &from);

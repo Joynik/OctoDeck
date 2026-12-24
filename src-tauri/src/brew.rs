@@ -44,7 +44,7 @@ impl Store {
     }
 }
 fn run(args: &[&str], warnings: &mut String) -> Result<String, String> {
-    let brew = crate::local_paths::brew();
+    let brew = crate::local_paths::brew()?;
     if !brew.is_file() {
         return Err("missing".into());
     }
@@ -54,7 +54,7 @@ fn run(args: &[&str], warnings: &mut String) -> Result<String, String> {
     let args = if matches!(args.first(), Some(&("install" | "reinstall")))
         && args.contains(&"--cask")
         && !args.iter().any(|v| v.starts_with("--appdir="))
-        && let Some(dir) = crate::local_paths::get("appdir")
+        && let Some(dir) = crate::local_paths::resolve("appdir")?
     {
         appdir = format!("--appdir={}", dir.display());
         expanded = args.to_vec();
@@ -406,7 +406,7 @@ pub(crate) async fn manage(
 #[tauri::command]
 pub(crate) async fn bootstrap() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| {
-    if crate::local_paths::brew().exists() {
+    if crate::local_paths::brew()?.exists() {
         return Err("stale".into());
     }
     const INSTALL: &str = r#"tell application "Terminal" to do script "/bin/bash -c \"$(/usr/bin/curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"""#;
