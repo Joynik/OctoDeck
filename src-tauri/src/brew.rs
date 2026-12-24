@@ -116,6 +116,23 @@ fn lookup(packages: &[Package], id: &str, cask: bool) -> Result<Package, String>
 }
 
 // Let Homebrew check the actual app bundle. Its installed receipt may predate a self-update.
+// Compare only numeric release components. Cask suffixes after a comma can be marketing names.
+fn newer_release(current: &str, latest: &str) -> bool {
+    fn numbers(version: &str) -> Option<Vec<u64>> {
+        let mut parts = version
+            .split(',')
+            .next()?
+            .split('.')
+            .map(|part| part.parse().ok())
+            .collect::<Option<Vec<u64>>>()?;
+        while parts.last() == Some(&0) {
+            parts.pop();
+        }
+        Some(parts)
+    }
+    matches!((numbers(current), numbers(latest)), (Some(a), Some(b)) if b > a)
+}
+
 fn check_auto_updates(
     rows: &mut [Package],
     warnings: &mut String,
@@ -145,6 +162,10 @@ fn check_auto_updates(
                 && item["current_version"] == p.latest
                 && item["installed_versions"][0] == p.current
         });
+        p.possible_update = !p.outdated
+            && !p.pinned
+            && !matches!(p.lifecycle, Some("disabled" | "unlisted"))
+            && newer_release(&p.current, &p.latest);
     }
     Ok(())
 }
@@ -338,6 +359,12 @@ fn manage_checked(
     execute: impl FnOnce(&[&str]) -> Result<String, String>,
 ) -> Result<Option<String>, String> {
     let verb = action.verb(p)?;
+    if action == Action::Reinstall
+        && (p.possible_update || confirmed.is_some())
+        && (!actual.possible_update || confirmed != Some(actual.latest.as_str()))
+    {
+        return Err("stale".into());
+    }
     if actual.id != p.id
         || actual.cask != p.cask
         || actual.current != p.current
@@ -504,6 +531,50 @@ mod tests {
         );
         assert!(lookup(&list, "widget", true).is_err());
         assert!(lookup(&list, "owner/tap/widget", false).is_err());
+    }
+
+    #[test]
+    fn possible_update_is_manual_only_and_rechecks_target() {
+        let mut rows = parse(r#"{"formulae":[],"casks":[
+            {"full_token":"android-studio","auto_updates":true,"installed":"2026.2.3.6,rabbit3","version":"2026.2.3.7,rabbit3-patch1"}
+        ]}"#).unwrap();
+        check_auto_updates(&mut rows, &mut String::new(), |_, _| {
+            Ok(r#"{"casks":[]}"#.into())
+        })
+        .unwrap();
+        let p = &rows[0];
+        assert!(p.possible_update && !p.outdated);
+        let target = (p.id.clone(), true, p.current.clone(), p.latest.clone());
+        assert!(upgrades(&rows, &[target], |_| panic!("batch")).is_err());
+        for version in [None, Some("changed")] {
+            assert!(
+                manage_checked(
+                    p,
+                    p,
+                    Action::Reinstall,
+                    version,
+                    |_| unreachable!(),
+                    |_| panic!("unconfirmed")
+                )
+                .is_err()
+            );
+        }
+        manage_checked(
+            p,
+            p,
+            Action::Reinstall,
+            Some(&p.latest),
+            |_| unreachable!(),
+            |args| {
+                assert_eq!(args, ["reinstall", "--cask", "android-studio"]);
+                Ok(String::new())
+            },
+        )
+        .unwrap();
+        assert!(!newer_release("3.10", "3.9"));
+        assert!(!newer_release("2.0-beta", "2.1"));
+        assert!(!newer_release("2.0", "2.0.0"));
+        assert!(newer_release("3.9", "3.10"));
     }
 
     #[test]

@@ -83,6 +83,7 @@ pub(super) fn catalog_package(id: &str, cask: bool) -> Package {
         current: String::new(),
         latest: String::new(),
         outdated: false,
+        possible_update: false,
         auto_updates: false,
         pinned: false,
         linked: false,
