@@ -250,6 +250,9 @@ function App({
     const snapshotRows = React.useRef<Package[]>([]);
     const before = useCallback(
         async (guard: import("./queue").Guard) => {
+            if (guard === "restore") {
+                await invoke("authorize_restore");
+            }
             if (!saved("autoSnapshot") || guard === "quarantine") {
                 return;
             }
@@ -1821,8 +1824,25 @@ function App({
         </CatalogContext.Provider>
     );
 }
+const root = createRoot(document.getElementById("root")!);
 async function startApp() {
-    const root = createRoot(document.getElementById("root")!);
+    try {
+        await invoke("security_rules", { unlock: true, next: null });
+    } catch {
+        const lang = navigator.language?.startsWith("ru")
+            ? 1
+            : navigator.language?.startsWith("uk")
+              ? 2
+              : 0;
+        root.render(
+            <div className="grid h-screen place-items-center">
+                <Button variant="outline" onClick={startApp}>
+                    ToolAtlas · {labels.retry[lang]}
+                </Button>
+            </div>,
+        );
+        return;
+    }
     const pendingSnapshot = inventory();
     let snapshot: Awaited<ReturnType<typeof inventory>>;
     let initial: ManagerStatus | null = null;

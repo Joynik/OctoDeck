@@ -316,6 +316,9 @@ pub(crate) async fn global_action(
     python: Option<String>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        if op == "remove" && confirmed.is_some() {
+            crate::auth::check("removal")?;
+        }
         if manager == Ollama {
             return ollama::action(&op, &id, confirmed.as_deref());
         }

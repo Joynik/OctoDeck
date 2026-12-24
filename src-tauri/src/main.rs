@@ -1,6 +1,7 @@
 #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
 compile_error!("ToolAtlas requires Apple Silicon.");
 
+mod auth;
 mod brew;
 mod disk;
 mod github;
@@ -22,6 +23,9 @@ fn main() -> tauri::Result<()> {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            auth::security_rules,
+            auth::authorize_restore,
+            brew::catalog::release_quarantine,
             storage::preferences,
             storage::export_data,
             github::github_status,

@@ -87,7 +87,12 @@ export const PackagePanels = React.memo(function Panels({
                     </React.Suspense>
                 ) : (
                     <React.Suspense fallback={t("loading")}>
-                        <Protection key={lastCheck} id={item.id} lang={lang} />
+                        <Protection
+                            key={item.id + lastCheck}
+                            path={item.path}
+                            id={item.id}
+                            lang={lang}
+                        />
                     </React.Suspense>
                 )}
             </div>

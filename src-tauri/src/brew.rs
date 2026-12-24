@@ -223,6 +223,7 @@ pub(crate) async fn upgrade_selected(
 ) -> Result<Outcomes, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        crate::auth::check("batch")?;
         let mut cache = store.0.try_lock().map_err(|_| "busy")?;
         let results = upgrades(&cache, &ids, |p| apply(p, false))?;
         cache.clear();
@@ -353,6 +354,9 @@ pub(crate) async fn manage(
 ) -> Result<Option<String>, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        if confirmed.is_some() && matches!(action, Action::Uninstall | Action::Purge) {
+            crate::auth::check("removal")?;
+        }
         let mut cache = store.0.try_lock().map_err(|_| "busy")?;
         let p = lookup(&cache, &id, cask)?;
         if p.current != expected {

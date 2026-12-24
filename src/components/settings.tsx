@@ -10,6 +10,7 @@ import {
     ListOrdered,
     Palette,
     PanelsTopLeft,
+    Shield,
     Tags,
 } from "lucide-react";
 import * as React from "react";
@@ -26,6 +27,7 @@ import { HistorySettings } from "./history-settings";
 import { LocalPaths } from "./local-paths";
 import { ManagerSettings } from "./manager-settings";
 import { ecosystemName, ecosystems, type Group, managers as providers } from "./managers";
+import { SecuritySettings } from "./security-settings";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
@@ -51,6 +53,7 @@ const sections = [
     ["details", Tags, optionalFields],
     ["sidebarSections", PanelsTopLeft, optionalSections],
     ["tags", Tags, ["newTag"]],
+    ["security", Shield, ["authHint", "quarantine"]],
     ["github", GitBranch, ["githubCli"]],
     ["history", History, ["historyLimit", "historyDays", "autoSnapshot"]],
     ["localPaths", FolderOpen, ["appFolder"]],
@@ -302,6 +305,7 @@ export default function Settings({ appearance, changeSection, reorder, ...manage
                         ))}
                     </>
                 )}
+                {page === "security" && <SecuritySettings lang={lang} />}
                 {page === "github" && <GitHubSettings lang={lang} />}
                 {page === "localPaths" && (
                     <LocalPaths lang={lang} refresh={managers.refresh} busy={managers.busy} />

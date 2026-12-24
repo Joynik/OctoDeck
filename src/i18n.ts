@@ -66,6 +66,35 @@ export const labels = {
         "Снимок перед удалением, очисткой и групповыми операциями",
         "Знімок перед видаленням, очищенням і груповими операціями",
     ],
+    launch: ["Unlock at startup", "Вход при запуске", "Вхід під час запуску"],
+    removal: ["Package removal", "Удаление пакетов", "Видалення пакунків"],
+    batch: ["Batch operations", "Массовые операции", "Групові операції"],
+    restore: [
+        "Restore snapshots and collections",
+        "Восстановление снимков и коллекций",
+        "Відновлення знімків і колекцій",
+    ],
+    authHint: [
+        "Use Touch ID or the Mac password. Unlocking ToolAtlas does not grant administrator privileges.",
+        "Используйте Touch ID или пароль Mac. Вход в ToolAtlas не даёт прав администратора.",
+        "Скористайтеся Touch ID або паролем Mac. Вхід до ToolAtlas не надає прав адміністратора.",
+    ],
+    authDenied: [
+        "Authorization cancelled or denied",
+        "Подтверждение отменено или отклонено",
+        "Підтвердження скасовано або відхилено",
+    ],
+    authUnavailable: [
+        "Authentication unavailable",
+        "Подтверждение недоступно",
+        "Підтвердження недоступне",
+    ],
+    releaseQuarantine: ["Remove quarantine", "Снять карантин", "Зняти карантин"],
+    trustedOnly: [
+        "Only proceed if you trust this app and its source.",
+        "Продолжайте, только если доверяете приложению и его источнику.",
+        "Продовжуйте, лише якщо довіряєте програмі та її джерелу.",
+    ],
     fullHistory: ["View history", "Вся история", "Вся історія"],
     managerOrder: ["Manager order", "Порядок менеджеров", "Порядок менеджерів"],
     moveUp: ["Move up", "Переместить выше", "Перемістити вище"],
@@ -892,6 +921,8 @@ export const labels = {
 
 export function message(text: string, lang: number) {
     if (
+        text === "authDenied" ||
+        text === "authUnavailable" ||
         text === "noCommands" ||
         text === "missingCommands" ||
         text === "linkFailed" ||

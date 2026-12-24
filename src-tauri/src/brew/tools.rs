@@ -329,6 +329,14 @@ pub(crate) async fn tool(
 ) -> Result<String, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
+        if confirmed.is_some() {
+            match tool {
+                Tool::Import => crate::auth::check("batch")?,
+                Tool::Cleanup | Tool::Prune | Tool::Autoremove => crate::auth::check("cleanup")?,
+                Tool::Untap => crate::auth::check("removal")?,
+                _ => {}
+            }
+        }
         if tool == Tool::Adopt && confirmed.is_none() {
             return super::catalog::adopt(&input, None);
         }

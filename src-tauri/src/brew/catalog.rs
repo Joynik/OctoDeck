@@ -311,6 +311,40 @@ fn installed_application(store: &Store, id: &str) -> Result<PathBuf, String> {
         .ok_or_else(|| "stale".into())
 }
 
+fn safe_to_release(data: &Assessment) -> bool {
+    data.signature == Some(true) && data.gatekeeper == Some(true) && data.quarantine == Some(true)
+}
+#[tauri::command]
+pub(crate) async fn release_quarantine(
+    store: tauri::State<'_, Store>,
+    id: String,
+    confirmed: String,
+) -> Result<(), String> {
+    let store = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let app = installed_application(&store, &id)?;
+        if confirmed != app.to_string_lossy() || !safe_to_release(&assess(&app)) {
+            return Err("stale".into());
+        }
+        crate::auth::check("quarantine")?;
+        if installed_application(&store, &id)? != app || !safe_to_release(&assess(&app)) {
+            return Err("stale".into());
+        }
+        let output = journal::query(
+            Command::new("/usr/bin/xattr")
+                .args(["-s", "-d", "com.apple.quarantine"])
+                .arg(app),
+            10,
+        )
+        .map_err(|e| e.to_string())?;
+        if !output.status.success() {
+            return Err("authDenied".into());
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 #[tauri::command]
 pub(crate) async fn show_application(
     store: tauri::State<'_, Store>,
@@ -544,6 +578,18 @@ mod tests {
         let list = published(&data).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].tag, "v1");
+    }
+    #[test]
+    fn quarantine_requires_positive_checks() {
+        let mut data = Assessment::default();
+        assert!(!safe_to_release(&data));
+        data.signature = Some(true);
+        data.quarantine = Some(true);
+        assert!(!safe_to_release(&data));
+        data.gatekeeper = Some(true);
+        assert!(safe_to_release(&data));
+        data.signature = Some(false);
+        assert!(!safe_to_release(&data));
     }
     #[test]
     fn app_paths_use_explicit_target_and_skip_other_artifacts() {
