@@ -1,5 +1,18 @@
 export const languages = ["English", "Русский", "Українська"];
 export const labels = {
+    binaryFolder: ["Executables", "Исполняемые файлы", "Виконувані файли"],
+    sizeEstimate: [
+        "Estimate · download / installed",
+        "Оценка · загрузка / на диске",
+        "Оцінка · завантаження / на диску",
+    ],
+    impactHint: [
+        "Declared dependencies and services only. Other background tasks and sizes may be unknown.",
+        "Указаны заявленные зависимости и службы. Другие фоновые процессы и размеры могут быть неизвестны.",
+        "Вказано заявлені залежності та служби. Інші фонові процеси та розміри можуть бути невідомі.",
+    ],
+    declared: ["Declared", "Заявлена", "Заявлена"],
+    notDeclared: ["Not declared", "Не заявлена", "Не заявлена"],
     appCheck: ["ToolAtlas releases", "Релизы ToolAtlas", "Релізи ToolAtlas"],
     catalogCheck: ["Homebrew catalog", "Каталог Homebrew", "Каталог Homebrew"],
     packageCheck: ["Installed packages", "Установленные пакеты", "Встановлені пакунки"],

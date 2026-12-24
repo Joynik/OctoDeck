@@ -8,6 +8,10 @@ pub(crate) struct Package {
     pub(super) homepage: String,
     pub(super) host: Option<String>,
     pub(super) repository: Option<String>,
+    pub(super) binary: Option<String>,
+    pub(super) service: Option<bool>,
+    pub(super) download_size: Option<u64>,
+    pub(super) installed_size: Option<u64>,
     pub(super) location: Option<String>,
     pub(super) current: String,
     pub(super) latest: String,
@@ -149,6 +153,13 @@ impl Package {
                 .collect(),
             host,
             repository,
+            binary: location.as_ref().filter(|_| !cask).and_then(|root| {
+                let bin = Path::new(root).join("bin");
+                bin.is_dir().then(|| bin.to_string_lossy().into_owned())
+            }),
+            service: item.get("service").map(Value::is_object),
+            download_size: item["download_size"].as_u64(),
+            installed_size: item["installed_size"].as_u64(),
             location,
             dependencies,
             id: id.into(),
@@ -193,6 +204,18 @@ impl Package {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn preview_keeps_unknown_sizes_and_exposes_declared_services() {
+        let p = Package::parse(
+            &serde_json::json!({"full_name":"a","service":{"run":["bin/a"]},"installed_size":42}),
+            false,
+        )
+        .unwrap();
+        assert_eq!(p.service, Some(true));
+        assert_eq!(p.installed_size, Some(42));
+        assert_eq!(p.download_size, None);
+        assert!(p.binary.is_none());
+    }
     use super::*;
     #[test]
     fn linked_receipt_drives_origin_and_disabled_takes_priority() {

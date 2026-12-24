@@ -11,7 +11,8 @@ import { relations } from "@/package-status";
 
 import { AnnotationEditor } from "./annotations";
 import { GitHubStats } from "./github";
-import { PackageReference } from "./package-reference";
+import { Impact } from "./impact";
+import { PackageReference, Reference } from "./package-reference";
 
 export function Overview({
     item,
@@ -103,6 +104,10 @@ export function Overview({
                 cask={item.cask}
                 path={location}
             />
+            {location && item.binary && (
+                <Reference lang={lang} text={item.binary} title={t("binaryFolder")} />
+            )}
+            {(!item.current || item.outdated) && <Impact item={item} lang={lang} />}
             {item.auto_updates && <p>{t("pinScope")}</p>}
             {item.pinned && <p>{t("pinnedHelp")}</p>}
             {item.dependency && <small>{t("dependency")}</small>}

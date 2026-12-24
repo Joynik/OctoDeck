@@ -6,6 +6,7 @@ import { key, type Package } from "@/brew-package";
 import { labels } from "@/i18n";
 import { saved } from "@/preferences";
 
+import { Impact } from "./impact";
 import { Checkbox } from "./ui/checkbox";
 export function UpdateCheck({
     item,
@@ -64,7 +65,8 @@ export function BatchSummary({
                                 --
                                 {p.cask ? "cask" : "formula"} {p.id}
                             </code>
-                            {p.id} · {t(p.cask ? "cask" : "formula")} · {p.current} → {p.latest}
+                            {p.id} · {p.tap} · {p.current} → {p.latest}
+                            <Impact item={p} lang={lang} />
                         </div>
                     ))}
                 </details>

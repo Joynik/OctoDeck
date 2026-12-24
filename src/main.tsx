@@ -484,7 +484,7 @@ function App({
         : (rows.find((p) => key(p) === selected) ?? rows[0]);
     const { item, infoLoading, infoFailed } = usePackageDetails(
         row,
-        !globalPage && !overview && !hideRight,
+        !dashboard && !settings && !globalPage && !overview && !hideRight,
         brewOccupied,
     );
     const op = !item?.current ? "install" : canUpgrade(item, exclusions) ? "upgrade" : null;
@@ -1765,7 +1765,11 @@ function App({
                                                         {t(
                                                             preferenceFor(item)
                                                                 ? "switchSource"
-                                                                : op,
+                                                                : op === "upgrade" &&
+                                                                    item.cask &&
+                                                                    saved("caskReinstall") === 1
+                                                                  ? "reinstall"
+                                                                  : op,
                                                         )}
                                                     </Button>
                                                 )}

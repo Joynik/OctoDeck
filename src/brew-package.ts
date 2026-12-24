@@ -1,6 +1,10 @@
 export type Package = {
     host?: string | null;
     repository?: string | null;
+    binary?: string | null;
+    service?: boolean | null;
+    download_size?: number | null;
+    installed_size?: number | null;
     location?: string | null;
     homepage?: string;
     tap: string;
