@@ -10,8 +10,8 @@ use std::{
 
 fn location(key: &str) -> Option<PathBuf> {
     let relative = match key {
-        "formula" => return Some("/opt/homebrew/Cellar".into()),
-        "cask" => return Some("/opt/homebrew/Caskroom".into()),
+        "formula" => return Some(crate::local_paths::brew_prefix().join("Cellar")),
+        "cask" => return Some(crate::local_paths::brew_prefix().join("Caskroom")),
         "screenshots" => return Some(storage::root().ok()?.join("screenshots")),
         "brewDownloads" => "Library/Caches/Homebrew/downloads",
         "brewCache" => "Library/Caches/Homebrew",
@@ -107,6 +107,8 @@ pub(crate) struct Usage {
     available: bool,
     #[serde(default)]
     older: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    root: Option<PathBuf>,
 }
 #[tauri::command]
 pub(crate) async fn disk_usage(
@@ -124,6 +126,12 @@ pub(crate) async fn disk_usage(
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
+        if matches!(key.as_str(), "formula" | "cask") && usage.root.as_ref() != Some(&path) {
+            usage = Usage {
+                root: Some(path.clone()),
+                ..Usage::default()
+            };
+        }
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()

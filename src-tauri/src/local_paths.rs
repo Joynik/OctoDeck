@@ -71,6 +71,16 @@ pub(crate) fn get(key: &str) -> Option<PathBuf> {
 pub(crate) fn brew() -> PathBuf {
     get("brew").unwrap_or_else(|| crate::brew::BREW.into())
 }
+fn prefix(binary: &Path) -> &Path {
+    match binary.parent().and_then(Path::parent) {
+        Some(root) if root == Path::new("/usr/local/Homebrew") => Path::new("/usr/local"),
+        Some(root) => root,
+        None => Path::new("/opt/homebrew"),
+    }
+}
+pub(crate) fn brew_prefix() -> PathBuf {
+    prefix(&brew()).to_owned()
+}
 fn choose(key: &str) -> Result<Option<PathBuf>, String> {
     let script = if key == "appdir" {
         r#"POSIX path of (choose folder with prompt "ToolAtlas · Homebrew Cask")"#.to_string()
@@ -95,7 +105,12 @@ fn choose(key: &str) -> Result<Option<PathBuf>, String> {
     Ok(Some(path))
 }
 #[tauri::command]
-pub(crate) async fn local_paths(key: Option<String>, reset: bool) -> Result<Paths, String> {
+pub(crate) async fn local_paths(
+    store: tauri::State<'_, crate::brew::Store>,
+    key: Option<String>,
+    reset: bool,
+) -> Result<Paths, String> {
+    let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let change = match key {
             Some(k) if KEYS.contains(&k.as_str()) => {
@@ -110,6 +125,9 @@ pub(crate) async fn local_paths(key: Option<String>, reset: bool) -> Result<Path
         };
         let mut guard = PATHS.write().map_err(|e| e.to_string())?;
         if let Some((k, value)) = change {
+            if matches!(k.as_str(), "brew" | "appdir") && guard.get(&k) != value.as_ref() {
+                store.invalidate()?;
+            }
             let mut next = guard.clone();
             if let Some(path) = value {
                 next.insert(k, path);
@@ -128,6 +146,16 @@ pub(crate) async fn local_paths(key: Option<String>, reset: bool) -> Result<Path
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn both_standard_brew_layouts_resolve_to_their_own_prefix() {
+        for (bin, root) in [
+            ("/opt/homebrew/bin/brew", "/opt/homebrew"),
+            ("/usr/local/bin/brew", "/usr/local"),
+            ("/usr/local/Homebrew/bin/brew", "/usr/local"),
+        ] {
+            assert_eq!(prefix(Path::new(bin)), Path::new(root));
+        }
+    }
     #[test]
     fn refuses_unrelated_executables_and_unsafe_directories() {
         assert!(!valid("brew", Path::new("/bin/sh")));

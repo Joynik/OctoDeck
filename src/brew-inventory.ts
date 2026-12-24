@@ -83,6 +83,14 @@ export function useBrewInventory({
         },
         [request, clearPicked, setBusy],
     );
+    const changeRoot = useCallback(() => {
+        markStale(true);
+        setPackages([]);
+        setTapRows(null);
+        if (brewEnabled) {
+            void load(catalog);
+        }
+    }, [brewEnabled, catalog, load]);
     // Let the user browse and queue another package while a write holds the Homebrew store.
     useEffect(() => {
         if (!queuedBrew || baseBusy || !awaitingCatalog || stale) {
@@ -133,6 +141,7 @@ export function useBrewInventory({
         brewOccupied,
         error,
         stale,
+        changeRoot,
         lastCheck,
         request,
         load,
@@ -168,6 +177,7 @@ export function useBrewInventory({
         [catalog, setError, setPackages, setTapRows, warn],
     );
     return {
+        changeRoot,
         lastCheck,
         stale,
         packages,

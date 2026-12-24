@@ -129,7 +129,10 @@ impl Package {
             {
                 return None;
             }
-            let path = Path::new("/opt/homebrew/Cellar").join(name).join(version);
+            let path = crate::local_paths::brew_prefix()
+                .join("Cellar")
+                .join(name)
+                .join(version);
             path.is_dir().then(|| path.to_string_lossy().into_owned())
         });
         let receipt = if cask {

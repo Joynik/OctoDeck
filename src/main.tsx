@@ -315,6 +315,7 @@ function App({
         stale,
         packages,
         applyTrust,
+        changeRoot,
         tapRows,
         setTapRows,
         catalog,
@@ -333,6 +334,15 @@ function App({
         setBusy,
         clearPicked,
     });
+    const pathChanged = useCallback(
+        (key: string) => {
+            if (key === "brew" || key === "appdir") {
+                changeRoot();
+            }
+            void scan();
+        },
+        [changeRoot, scan],
+    );
     const providers = useMemo(
         () => enabled.flatMap((g) => membersFor(g, availability)),
         [enabled, availability],
@@ -1184,6 +1194,7 @@ function App({
                                 install={installManager}
                                 installing={installing}
                                 status={availability}
+                                pathChanged={pathChanged}
                                 refresh={scan}
                                 scanning={scanning}
                                 enabled={enabled}

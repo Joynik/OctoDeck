@@ -34,7 +34,7 @@ export function LocalPaths({
     busy,
 }: {
     lang: number;
-    refresh: () => void;
+    refresh: (key: string) => void;
     busy: boolean;
 }) {
     const [paths, set] = React.useState<Paths>();
@@ -55,16 +55,22 @@ export function LocalPaths({
             const { value, dataset } = e.currentTarget;
             wait(true);
             try {
-                set(await invoke<Paths>("local_paths", { key: value, reset: !!dataset.reset }));
+                const next = await invoke<Paths>("local_paths", {
+                    key: value,
+                    reset: !!dataset.reset,
+                });
+                set(next);
                 fail("");
-                refresh();
+                if (next[value] !== paths?.[value]) {
+                    refresh(value);
+                }
             } catch {
                 fail(labels.invalidLocation[lang] + " · " + value);
             } finally {
                 wait(false);
             }
         },
-        [refresh, lang],
+        [refresh, lang, paths],
     );
     return (
         <>

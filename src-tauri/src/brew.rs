@@ -25,6 +25,10 @@ pub(crate) const BREW: &str = "/opt/homebrew/bin/brew";
 pub(crate) struct Store(Arc<Mutex<Vec<Package>>>);
 
 impl Store {
+    pub(crate) fn invalidate(&self) -> Result<(), String> {
+        self.0.try_lock().map_err(|_| "busy")?.clear();
+        Ok(())
+    }
     pub(crate) fn installed_locations(&self, cask: bool) -> Option<Vec<std::path::PathBuf>> {
         let items = self.0.try_lock().ok()?;
         if items.is_empty() {

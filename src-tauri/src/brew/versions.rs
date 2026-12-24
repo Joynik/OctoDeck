@@ -198,8 +198,14 @@ impl Archive {
             return Err("noHistory".into());
         }
         let tap = format!("toolatlas/archive-{}", &sha[..16]);
-        let file = PathBuf::from(format!(
-            "/opt/homebrew/Library/Taps/toolatlas/homebrew-archive-{}/Casks/{name}.rb",
+        let prefix = crate::local_paths::brew_prefix();
+        let repo = if prefix == Path::new("/usr/local") {
+            prefix.join("Homebrew")
+        } else {
+            prefix
+        };
+        let file = repo.join(format!(
+            "Library/Taps/toolatlas/homebrew-archive-{}/Casks/{name}.rb",
             &sha[..16]
         ));
         Ok(Self {
@@ -409,7 +415,8 @@ fn prepare(
         }
         _ => return Err("stale".into()),
     }
-    let linked = Path::new("/opt/homebrew/var/homebrew/linked")
+    let linked = crate::local_paths::brew_prefix()
+        .join("var/homebrew/linked")
         .join(token(&p.id))
         .is_symlink();
     let mut restore = None;
@@ -434,7 +441,8 @@ fn prepare(
     execute_steps(&steps, restore, |args| {
         let output = tools::call(args)?;
         if let ["link", "--formula", name] = args
-            && !Path::new("/opt/homebrew/var/homebrew/linked")
+            && !crate::local_paths::brew_prefix()
+                .join("var/homebrew/linked")
                 .join(token(name))
                 .is_symlink()
         {

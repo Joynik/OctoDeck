@@ -64,11 +64,18 @@ const sections = [
 ] as const;
 type Page = (typeof sections)[number][0];
 type Props = Omit<React.ComponentProps<typeof ManagerSettings>, "lang"> & {
+    pathChanged: (key: string) => void;
     changeSection: React.MouseEventHandler<HTMLButtonElement>;
     reorder: (groups: Group[]) => void;
     appearance: ReturnType<typeof useAppearance>;
 };
-export default function Settings({ appearance, changeSection, reorder, ...managers }: Props) {
+export default function Settings({
+    pathChanged,
+    appearance,
+    changeSection,
+    reorder,
+    ...managers
+}: Props) {
     const {
         lang,
         setLang,
@@ -315,7 +322,11 @@ export default function Settings({ appearance, changeSection, reorder, ...manage
                     />
                 )}
                 {page === "localPaths" && (
-                    <LocalPaths lang={lang} refresh={managers.refresh} busy={managers.busy} />
+                    <LocalPaths
+                        lang={lang}
+                        refresh={pathChanged}
+                        busy={managers.busy || managers.reserved.size > 0}
+                    />
                 )}
                 {page === "managerSections" && <ManagerSettings {...managers} lang={lang} />}
                 {page === "updates" && <CheckSettings lang={lang} />}

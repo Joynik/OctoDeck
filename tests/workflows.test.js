@@ -184,6 +184,7 @@ mock.module("@tauri-apps/api/core", () => ({
                 receipt: false,
             })),
             preferences: corruptSettings ? { githubCli: 1, annotations: null } : args.initial,
+            local_paths: args.key === "brew" ? { brew: "/usr/local/bin/brew" } : {},
             previous_settings: { githubCli: 0, historyLimit: 250 },
             configure_preferences: null,
             global_action: args.confirmed ? "done" : "ollama pull " + args.id,
@@ -306,6 +307,14 @@ test("settings, exclusions, batch failure, tools and explicit cleanup confirmati
     await click("Settings");
     expect(document.querySelector(".settings").textContent).toContain("Appearance");
     expect(document.querySelector(".settings").textContent).toContain("About ToolAtlas");
+    await click("Local paths");
+    const pathReads = calls.filter(([cmd]) => cmd === "load").length;
+    await waitFor(() =>
+        document.querySelector('.settings button[title="Local paths · brew"]:not([disabled])'),
+    );
+    document.querySelector('.settings button[title="Local paths · brew"]:not([disabled])').click();
+    await waitFor(() => calls.filter(([cmd]) => cmd === "load").length > pathReads);
+    expect(calls.findLast(([cmd]) => cmd === "load")[1].reuse).toBe(false);
     await click("About ToolAtlas");
     await click("Report an issue");
     expect(calls.findLast(([cmd]) => cmd === "open_website")[1].address).toBe(
