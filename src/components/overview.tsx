@@ -10,6 +10,7 @@ import { useIssue } from "@/issues";
 import { relations } from "@/package-status";
 
 import { AnnotationEditor } from "./annotations";
+import { GitHubStats } from "./github";
 import { PackageReference } from "./package-reference";
 
 export function Overview({
@@ -91,6 +92,9 @@ export function Overview({
                     </>
                 )}
             </dl>
+            {item.repository && (
+                <GitHubStats key={item.repository} name={item.repository} lang={lang} />
+            )}
             <AnnotationEditor id={"brew:" + key(item)} lang={lang} />
             <PackageReference
                 manager="brew"

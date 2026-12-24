@@ -3,6 +3,7 @@ compile_error!("ToolAtlas requires Apple Silicon.");
 
 mod brew;
 mod disk;
+mod github;
 mod global;
 mod local_paths;
 mod locations;
@@ -22,6 +23,7 @@ fn main() -> tauri::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             storage::preferences,
+            github::github_status,
             storage::previous_settings,
             locations::package_location,
             local_paths::local_paths,

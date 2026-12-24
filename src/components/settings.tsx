@@ -3,6 +3,7 @@ import {
     ArrowUp,
     Boxes,
     FolderOpen,
+    GitBranch,
     HardDrive,
     History,
     Info,
@@ -20,6 +21,7 @@ import { About } from "./about";
 import { TagSettings } from "./annotations";
 import Choice from "./choice";
 import { DiskAccess } from "./disk-access";
+import { GitHubSettings } from "./github";
 import { HistorySettings } from "./history-settings";
 import { LocalPaths } from "./local-paths";
 import { ManagerSettings } from "./manager-settings";
@@ -49,6 +51,7 @@ const sections = [
     ["details", Tags, optionalFields],
     ["sidebarSections", PanelsTopLeft, optionalSections],
     ["tags", Tags, ["newTag"]],
+    ["github", GitBranch, ["githubCli"]],
     ["history", History, ["historyLimit", "historyDays"]],
     ["localPaths", FolderOpen, ["appFolder"]],
     ["diskAccess", HardDrive, ["diskAuto"]],
@@ -299,6 +302,7 @@ export default function Settings({ appearance, changeSection, reorder, ...manage
                         ))}
                     </>
                 )}
+                {page === "github" && <GitHubSettings lang={lang} />}
                 {page === "localPaths" && (
                     <LocalPaths lang={lang} refresh={managers.refresh} busy={managers.busy} />
                 )}

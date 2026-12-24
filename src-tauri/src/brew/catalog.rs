@@ -487,9 +487,7 @@ pub(crate) async fn release_notes(repository: String) -> Result<Vec<Release>, St
         return Err("format".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let result = fetch(&format!(
-            "https://api.github.com/repos/{repository}/releases?per_page=20"
-        ))?;
+        let result = crate::github::repo(&repository, true)?;
         published(&result)
     })
     .await

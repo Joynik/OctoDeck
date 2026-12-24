@@ -103,6 +103,7 @@ async fn on_disk<T: Send + 'static>(
 pub(crate) async fn preferences(initial: Value) -> Result<Value, String> {
     let settings = on_disk(move || initialize(&root()?, &legacy()?, initial)).await?;
     crate::brew::journal::configure(&settings);
+    crate::github::configure(&settings);
     Ok(settings)
 }
 
@@ -141,6 +142,7 @@ pub(crate) async fn persist(settings: Value) -> Result<(), String> {
     on_disk(move || {
         save_settings(&root()?, &settings)?;
         crate::brew::journal::configure(&settings);
+        crate::github::configure(&settings);
         Ok(())
     })
     .await

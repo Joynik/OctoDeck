@@ -48,7 +48,7 @@ pub(crate) struct Inventory {
     python: Option<python::Context>,
 }
 
-fn program(name: &str) -> Result<Command, String> {
+pub(crate) fn program(name: &str) -> Result<Command, String> {
     let home = storage::home().map_err(|e| e.to_string())?;
     let mut dirs = vec![
         home.join(".cargo/bin"),
@@ -228,7 +228,7 @@ pub(crate) async fn store_info(id: String) -> Result<serde_json::Value, String> 
     .map_err(|e| e.to_string())?
 }
 
-fn part(s: &str) -> bool {
+pub(crate) fn part(s: &str) -> bool {
     s.len() <= 180
         && s.starts_with(|c: char| c.is_ascii_alphanumeric())
         && s.bytes()

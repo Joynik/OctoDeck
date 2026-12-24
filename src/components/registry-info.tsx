@@ -3,10 +3,12 @@ import { ExternalLink } from "lucide-react";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
+import { cached } from "@/cached-request";
 import { downloads } from "@/downloads";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
+import { GitHubStats } from "./github";
 import { ReleaseNotes } from "./news";
 import { Button } from "./ui/button";
 import { WeeklyBars } from "./weekly-bars";
@@ -26,7 +28,7 @@ type Info = {
     dependencies?: string[];
     versions: string[];
 };
-type Stats = { stars?: number; issues?: number; days?: Record<string, number> };
+type Stats = { days?: Record<string, number> };
 type Source = "npm" | "cargo" | "uv";
 type Props = {
     manager: Source;
@@ -38,31 +40,11 @@ type Props = {
 };
 const registries = { npm: "npm", cargo: "crates.io", uv: "PyPI" };
 const runtimes = { npm: "Node.js", cargo: "Rust", uv: "Python" };
-function cached<T>() {
-    const entries = new Map<string, { until: number; task: Promise<T> }>();
-    return (command: string, args: Record<string, string>) => {
-        const key = JSON.stringify([command, args]);
-        const now = Date.now();
-        const existing = entries.get(key);
-        if (existing && existing.until > now) {
-            return existing.task;
-        }
-        if (entries.size >= 100) {
-            entries.delete(entries.keys().next().value ?? "");
-        }
-        const task = invoke<T>(command, args).catch((err: unknown) => {
-            entries.delete(key);
-            throw err;
-        });
-        entries.set(key, { task, until: now + 900000 });
-        return task;
-    };
-}
 const metadata = cached<Info>();
 const stats = cached<Stats>();
 export function RegistryInfo({ manager, name, version, lang, following, toggle }: Props) {
     const [info, set] = useState<Info>();
-    const [github, show] = useState<Stats>();
+
     const [counts, report] = useState<ReturnType<typeof downloads>>();
     const [error, fail] = useState("");
     const [opened, open] = useState(false);
@@ -83,11 +65,6 @@ export function RegistryInfo({ manager, name, version, lang, following, toggle }
                         return undefined;
                     }
                     set(data);
-                    if (data.repo) {
-                        void stats("registry_stats", { source: "github", name: data.repo })
-                            .then((value) => active && show(value))
-                            .catch(failed);
-                    }
                     if (manager !== "uv") {
                         void stats("registry_stats", { source: manager, name })
                             .then((value) => {
@@ -151,11 +128,11 @@ export function RegistryInfo({ manager, name, version, lang, following, toggle }
                 {pair(t("registryLatest"), info.latest)}
                 {Number.isFinite(date) &&
                     pair(t("registryDate"), new Date(date).toLocaleDateString(locale))}
-                {pair("GitHub ★", github?.stars)}
-                {pair(t("openIssues"), github?.issues)}
+
                 {pair(t("downloadWeek"), counts?.week)}
                 {pair(t("downloadMonth"), counts?.month)}
             </dl>
+            {info.repo && <GitHubStats key={info.repo} name={info.repo} lang={lang} />}
             {counts && counts.weeks.length > 0 && (
                 <>
                     <small>{t("weeklyDownloads")}</small>

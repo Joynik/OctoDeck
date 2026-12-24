@@ -6,6 +6,7 @@ import type { Package } from "./brew-package";
 
 const defaults = {
     annotations: emptyAnnotations,
+    githubCli: 0,
     historyLimit: 100,
     historyDays: 0,
     language: 0,

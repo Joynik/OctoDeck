@@ -228,9 +228,9 @@ fn stats(source: &str, name: &str) -> Result<Value, String> {
                 .split_once('/')
                 .is_some_and(|(a, b)| part(a) && part(b)) =>
         {
-            let d = fetch(&format!("https://api.github.com/repos/{name}"))?;
+            let d = crate::github::repo(name, false)?;
             return Ok(json!({"stars":d["stargazers_count"].as_u64(),
-        "issues": d["open_issues_count"].as_u64()}));
+        "issues": d["open_issues_count"].as_u64(),"forks":d["forks_count"].as_u64(),"pushed":d["pushed_at"].as_str()}));
         }
         "npm" if valid(Npm, name) => {
             let d = fetch(&format!(
