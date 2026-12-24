@@ -260,6 +260,9 @@ function App({
     const snapshotRows = React.useRef<Package[]>([]);
     const before = useCallback(
         async (guard: import("./queue").Guard) => {
+            if (guard === "globalBatch") {
+                await invoke("authorize_batch");
+            }
             if (guard === "restore") {
                 await invoke("authorize_restore");
             }

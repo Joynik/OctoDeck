@@ -18,6 +18,7 @@ import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
 import { TagFilter } from "./annotations";
+import { GlobalBatch } from "./global-batch";
 import { CachedVersions, type Operation, PackageControls, type RunAction } from "./global-controls";
 import { GlobalMetadata } from "./global-metadata";
 import { type Locale, type Manager, ManagerIcon, managers, type View, viewLabel } from "./managers";
@@ -555,6 +556,21 @@ export function GlobalPackages({
                 {npx && <p>{t("cacheHint")}</p>}
                 {uvx && <p>{t("uvxHint")}</p>}
                 {skills && browse && <p>{t("skillHint")}</p>}
+                {updates && !bunx && (
+                    <GlobalBatch
+                        key={query + ":" + tagFilter.index}
+                        manager={manager}
+                        lang={lang}
+                        rows={rows}
+                        resolve={resolve}
+                        python={data?.python?.selected}
+                        submit={submit}
+                        invalidate={invalidateManager}
+                        jobKey={jobKey}
+                        reserved={reserved}
+                        disabled={actionsDisabled}
+                    />
+                )}
                 {skills && updates && !checked && <p>{t("skillCheck")}</p>}
                 {store && <p>{t("storeHint")}</p>}
                 {(pending || checking) && <output>{t("checking")}</output>}

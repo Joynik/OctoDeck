@@ -84,6 +84,12 @@ pub(crate) async fn security_rules(next: Option<Rules>, unlock: bool) -> Result<
 }
 
 #[tauri::command]
+pub(crate) async fn authorize_batch() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| check("batch"))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 pub(crate) async fn authorize_restore() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| check("restore"))
         .await

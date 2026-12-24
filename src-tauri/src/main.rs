@@ -29,6 +29,7 @@ fn main() -> tauri::Result<()> {
             brew::remote::remote_action,
             backup::github_backup,
             auth::authorize_restore,
+            auth::authorize_batch,
             brew::catalog::release_quarantine,
             storage::preferences,
             storage::export_data,
