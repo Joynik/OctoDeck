@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { Package } from "@/brew-package";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
@@ -112,9 +113,7 @@ export function News({
     return (
         <>
             <section className="news">
-                <div className="bar">
-                    <h1>{labels.news[lang]}</h1>
-                    <small>{following.length}</small>
+                <PageHeader title={labels.news[lang]} count={following.length}>
                     <Button
                         size="icon"
                         variant="ghost"
@@ -125,7 +124,7 @@ export function News({
                     >
                         <RefreshCw />
                     </Button>
-                </div>
+                </PageHeader>
                 {!current && (
                     <p>
                         <Newspaper />

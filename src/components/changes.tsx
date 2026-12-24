@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import {
     Table,
     TableBody,
@@ -98,9 +99,7 @@ export function ChangeLog({
     });
     return (
         <section className="changes">
-            <div className="bar">
-                <h1>{t("changes")}</h1>
-                <small>{count}</small>
+            <PageHeader title={t("changes")} count={count}>
                 <Button
                     variant="ghost"
                     size="icon"
@@ -111,7 +110,7 @@ export function ChangeLog({
                 >
                     <RefreshCw className={!report ? "animate-spin" : ""} />
                 </Button>
-            </div>
+            </PageHeader>
             <div className="bar flex-wrap">
                 <fieldset className="tabs package-kinds" aria-label={t("period")}>
                     {[1, 3, 7, 0].map((n, i) => (

@@ -4,6 +4,7 @@ import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
 import { InventoryBody, InventoryScroll } from "@/components/inventory-list";
+import { PageHeader } from "@/components/ui/page-header";
 import {
     cachedInventory,
     type Entry,
@@ -382,9 +383,7 @@ export function GlobalPackages({
     return (
         <>
             <section className="global-packages">
-                <div className="bar">
-                    <h1>{t(viewLabel(manager, view))}</h1>
-                    <small>{rows.length}</small>
+                <PageHeader title={t(viewLabel(manager, view))} count={rows.length}>
                     {ollama && error === "ollamaOffline" && (
                         <StartOllama lang={lang} ready={refresh} />
                     )}
@@ -400,7 +399,7 @@ export function GlobalPackages({
                             <RefreshCw className={pending || checking ? "animate-spin" : ""} />
                         </Button>
                     )}
-                </div>
+                </PageHeader>
                 {data?.python && (
                     <>
                         <Select

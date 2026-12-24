@@ -49,6 +49,7 @@ import { PackageActions, UpdateEye } from "@/components/package-actions";
 import { Side } from "@/components/side";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useIssue } from "@/issues";
 import { tools } from "@/operation-types";
@@ -1157,12 +1158,13 @@ function App({
                         ) : (
                             <>
                                 <section>
-                                    <div className="bar">
-                                        <h1>
-                                            {t(title)}{" "}
-                                            {grouped && !!group && " / " + t(categories[group])}
-                                        </h1>
-                                        <small>{filtered.length}</small>
+                                    <PageHeader
+                                        title={
+                                            t(title) +
+                                            (grouped && group ? " / " + t(categories[group]) : "")
+                                        }
+                                        count={filtered.length}
+                                    >
                                         {tab === 10 && (
                                             <fieldset
                                                 className="tabs package-kinds"
@@ -1200,7 +1202,7 @@ function App({
                                                 options={periods}
                                             />
                                         )}
-                                    </div>
+                                    </PageHeader>
                                     <div className="bar">
                                         <div className="search">
                                             <Search />

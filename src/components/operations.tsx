@@ -22,6 +22,7 @@ import { usePreference } from "@/appearance";
 import type { Package, Tap } from "@/brew-package";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { labels, message } from "@/i18n";
 import { publishIssue, useIssue } from "@/issues";
 import { hasConsole } from "@/operation-types";
@@ -391,8 +392,7 @@ export function Operations({
     return (
         <>
             <section className="operations">
-                <div className="bar">
-                    <h1>{t(page)}</h1>
+                <PageHeader title={t(page)}>
                     {page === "services" && (
                         <label className="flex items-center gap-2">
                             <Checkbox checked={!!interval} onCheckedChange={toggleInterval} />
@@ -466,7 +466,7 @@ export function Operations({
                             <RefreshCw />
                         </Button>
                     )}
-                </div>
+                </PageHeader>
                 {(busy || loading) && <output>{t(loading ? "loading" : "updating")}</output>}
                 {!side && feedback}
                 {page === "taps" && (

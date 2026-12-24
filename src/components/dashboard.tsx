@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import * as React from "react";
 
 import type { Package } from "@/brew-package";
+import { PageHeader } from "@/components/ui/page-header";
 import { readInventory } from "@/global-inventory";
 import { labels } from "@/i18n";
 import type { Activity, RecordEntry } from "@/operation-types";
@@ -155,7 +156,7 @@ export default function Dashboard({
     return (
         <section className="dashboard">
             <div className="dashboard-inner">
-                <h1>{t("dashboard")}</h1>
+                <PageHeader title={t("dashboard")} />
                 <div className="summary-totals">
                     {(["installed", "updates", "pinned"] as const).map((k) => (
                         <div key={k}>
