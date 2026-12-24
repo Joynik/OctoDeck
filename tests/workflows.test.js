@@ -463,7 +463,7 @@ test("tap contents, version-specific notes and local subscriptions", async () =>
     expect(document.querySelector(".tap-details").textContent).toContain("foo");
     expect(document.querySelector(".tap-details").textContent).toContain("baz");
     await click("Installed");
-    expect(document.querySelector(".location").textContent).toContain(
+    expect(document.querySelector('[data-reference="path"]').textContent).toContain(
         "/opt/homebrew/Cellar/alpha/1",
     );
     expect(document.querySelector(".primary-actions button").textContent).not.toContain("2");

@@ -1,13 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import {
-    ChevronRight,
-    ExternalLink,
-    Folder,
-    GitBranch,
-    Globe,
-    Network,
-    PackageOpen,
-} from "lucide-react";
+import { ChevronRight, ExternalLink, GitBranch, Globe, Network, PackageOpen } from "lucide-react";
 import * as React from "react";
 
 import { key, type Package } from "@/brew-package";
@@ -18,6 +10,7 @@ import { useIssue } from "@/issues";
 import { relations } from "@/package-status";
 
 import { AnnotationEditor } from "./annotations";
+import { PackageReference } from "./package-reference";
 
 export function Source({ item, lang }: { item: Package; lang: number }) {
     if (!item.cask || !item.host) {
@@ -112,15 +105,13 @@ export function Overview({
                 )}
             </dl>
             <AnnotationEditor id={"brew:" + key(item)} lang={lang} />
-            {location && (
-                <div className="location">
-                    <h3>
-                        <Folder />
-                        {t("location")}
-                    </h3>
-                    <code>{location}</code>
-                </div>
-            )}
+            <PackageReference
+                manager="brew"
+                lang={lang}
+                id={item.id}
+                cask={item.cask}
+                path={location}
+            />
             {item.auto_updates && <p>{t("pinScope")}</p>}
             {item.pinned && <p>{t("pinnedHelp")}</p>}
             {item.dependency && <small>{t("dependency")}</small>}

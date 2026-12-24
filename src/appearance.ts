@@ -32,9 +32,19 @@ export const optionalSections = [
     "clean",
     "diagnostics",
 ] as const;
+export const optionalFields = [
+    "installCommand",
+    "location",
+    "packageIcons",
+    "packageBadges",
+    "packageVersions",
+    "dependencyDetails",
+] as const;
 export function useAppearance() {
     const [hidden, setHidden] = useState(() =>
-        saved("hiddenSections").filter((k) => optionalSections.some((item) => item === k)),
+        saved("hiddenSections").filter((k) =>
+            [...optionalSections, ...optionalFields].some((item) => item === k),
+        ),
     );
     const toggleSection = useCallback(
         (key: string) => {
@@ -44,6 +54,9 @@ export function useAppearance() {
         },
         [hidden],
     );
+    useEffect(() => {
+        document.documentElement.dataset.hidden = hidden.join(" ");
+    }, [hidden]);
     const [lang, setLang] = usePreference("language", 3);
     const [mode, setMode] = usePreference("theme", 3);
     const [accent, setAccent] = usePreference("accent", 6);

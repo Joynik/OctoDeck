@@ -9,6 +9,7 @@ import { useIssue } from "@/issues";
 
 import { AnnotationEditor } from "./annotations";
 import { type Locale, type Manager } from "./managers";
+import { PackageReference } from "./package-reference";
 import { RegistryInfo } from "./registry-info";
 import { SkillInfo } from "./skill-info";
 
@@ -145,7 +146,12 @@ export const GlobalMetadata = React.memo(function Metadata({
                 <SkillInfo key={skillId} id={skillId} lang={lang} />
             )}
             <AnnotationEditor id={keyFor(manager, item)} lang={lang} />{" "}
-            {item.path && <pre>{item.path}</pre>}
+            <PackageReference
+                lang={lang}
+                manager={manager}
+                id={identity(manager, item)}
+                path={item.path}
+            />
             {store && <StoreInfo key={item.id} id={item.id} lang={lang} />}
         </>
     );

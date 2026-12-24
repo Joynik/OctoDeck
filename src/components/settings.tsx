@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
-import { colors, optionalSections, type useAppearance } from "@/appearance";
+import { colors, optionalFields, optionalSections, type useAppearance } from "@/appearance";
 import { labels, languages } from "@/i18n";
 
 import { About } from "./about";
@@ -44,6 +44,7 @@ const sections = [
             "language",
         ],
     ],
+    ["details", Tags, optionalFields],
     ["sidebarSections", PanelsTopLeft, optionalSections],
     ["tags", Tags, ["newTag"]],
     ["history", History, ["historyLimit", "historyDays"]],
@@ -249,10 +250,10 @@ export default function Settings({ appearance, changeSection, reorder, ...manage
                     </>
                 )}
                 {page === "tags" && <TagSettings lang={lang} />}
-                {page === "sidebarSections" && (
+                {(page === "sidebarSections" || page === "details") && (
                     <>
-                        <h2>{t("sidebarSections")}</h2>
-                        {optionalSections.map((key) => (
+                        <h2>{t(page)}</h2>
+                        {(page === "details" ? optionalFields : optionalSections).map((key) => (
                             <label className="setting" key={key}>
                                 <span>{t(key)}</span>
                                 <Checkbox

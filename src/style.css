@@ -2104,3 +2104,15 @@ main nav [data-slot="button"] {
 .package-notes[open] > * + * {
     margin-top: 8px;
 }
+.location code {
+    overflow-wrap: anywhere;
+}
+[data-hidden~="installCommand"] [data-reference="command"],
+[data-hidden~="location"] [data-reference="path"],
+[data-hidden~="dependencyDetails"] .relation,
+[data-hidden~="packageVersions"] .inventory :is(th, td):nth-child(2),
+[data-hidden~="packageVersions"] .card-entry .version,
+[data-hidden~="packageIcons"] :is(.inventory, .card-entry) .pkg > :is(.symbol, img, svg),
+[data-hidden~="packageBadges"] :is(.inventory, .card-entry) :is(.tag, .source-tag) {
+    display: none;
+}
