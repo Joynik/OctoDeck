@@ -75,17 +75,17 @@ fn entries(kind: &str, chain: &str, text: &str, search: Option<&str>) -> Vec<Ite
         })
         .collect()
 }
-fn inventory(search: Option<&str>) -> Result<Vec<Item>, String> {
-    let mut rows = toolchains(&read(&["toolchain", "list"])?);
-    let names: Vec<_> = rows
-        .iter()
-        .filter(|p| p.managed)
-        .map(|p| p.name.clone())
-        .collect();
+fn filter_chains(rows: &mut Vec<Item>, names: &[String], search: Option<&str>) {
     if let Some(term) = search {
         rows.retain(|p| p.name.contains(term));
-        if matches!(term, "stable" | "beta" | "nightly")
-            && !names.iter().any(|n| n.split('-').next() == Some(term))
+        let short = term
+            .strip_suffix("-aarch64-apple-darwin")
+            .or_else(|| term.strip_suffix("-x86_64-apple-darwin"))
+            .unwrap_or(term);
+        if matches!(short, "stable" | "beta" | "nightly")
+            && !names
+                .iter()
+                .any(|n| n == term || n.split('-').next() == Some(term))
         {
             rows.push(Item {
                 id: format!("toolchain/{term}"),
@@ -95,6 +95,15 @@ fn inventory(search: Option<&str>) -> Result<Vec<Item>, String> {
             });
         }
     }
+}
+fn inventory(search: Option<&str>) -> Result<Vec<Item>, String> {
+    let mut rows = toolchains(&read(&["toolchain", "list"])?);
+    let names: Vec<_> = rows
+        .iter()
+        .filter(|p| p.managed)
+        .map(|p| p.name.clone())
+        .collect();
+    filter_chains(&mut rows, &names, search);
     for name in names {
         for kind in ["component", "target"] {
             let output = read(&[kind, "list", "--toolchain", &name])?;
@@ -166,6 +175,22 @@ pub(super) fn action(op: &str, id: &str, confirmed: Option<String>) -> Result<St
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restore_missing_toolchain_by_full_name() {
+        let name = "stable-aarch64-apple-darwin";
+        let id = format!("toolchain/{name}");
+        let mut rows = toolchains("no installed toolchains");
+        filter_chains(&mut rows, &[], Some(name));
+        assert_eq!(
+            args("install", &id, &rows).unwrap(),
+            ["toolchain", "install", name, "--no-self-update"]
+        );
+        for term in [name, "stable", "stable-foo", "stable-../bad"] {
+            let mut installed = toolchains(name);
+            filter_chains(&mut installed, &[name.into()], Some(term));
+            assert!(installed.iter().all(|row| !row.current.is_empty()));
+        }
+    }
     #[test]
     fn pins_active_toolchain_and_targets_are_scoped() {
         let chains = toolchains(
