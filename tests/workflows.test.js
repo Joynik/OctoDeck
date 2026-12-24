@@ -571,16 +571,20 @@ appTest(
             document.querySelector('.bar [title="Show cards"], .bar [title="Show list"]'),
         ).toBeTruthy();
         await click("History");
-        expect(document.querySelector("header [title=History]").getAttribute("aria-pressed")).toBe(
-            "true",
-        );
+        expect(
+            document.querySelector(".manager-rail [title=History]").getAttribute("aria-pressed"),
+        ).toBe("true");
         await click("History");
         await waitFor(() => document.querySelector("h1")?.textContent.includes("Favorites"));
         expect(document.querySelector(".console .command-strip").textContent).toBe(
             "No active operations",
         );
-        expect(document.querySelector("nav [title=History]")).toBeNull();
-        expect(document.querySelector("header [title=History] .lucide-history")).toBeTruthy();
+        expect(
+            document.querySelector("header [title=History], header [title=Dashboard]"),
+        ).toBeNull();
+        expect(
+            document.querySelector(".manager-rail [title=History] .lucide-history"),
+        ).toBeTruthy();
         expect(document.querySelector("header [title=Queue]").textContent.trim()).toBe("");
         await click("Settings");
         expect(document.querySelector(".manager-rail").hidden).toBe(true);
@@ -824,14 +828,16 @@ appTest("ecosystem order survives missing members, toggles and duplicates", asyn
     go.click();
     await waitFor(() => !button("Move up · Go"));
     await click("Move up · Mac App Store");
-    await waitFor(() => document.querySelector(".manager-rail button").value === "mas");
+    await waitFor(() => document.querySelector(".manager-rail button[data-view]").value === "mas");
     await click("Move up · Homebrew");
     await click("Back");
 });
 
 appTest("manager groups keep separate caches and show combined update counts", async () => {
     const rail = document.querySelector(".manager-rail");
-    expect([...rail.querySelectorAll("button[aria-pressed]")].map((b) => b.value)).toEqual([
+    expect(rail.firstElementChild.querySelector("button").title).toBe("Dashboard");
+    expect(rail.lastElementChild.querySelector("button").title).toBe("History");
+    expect([...rail.querySelectorAll("button[data-view=installed]")].map((b) => b.value)).toEqual([
         "brew",
         "mas",
     ]);
@@ -849,7 +855,7 @@ appTest("manager groups keep separate caches and show combined update counts", a
     await toggleManager("bun");
     await toggleManager("cargo");
     await toggleManager("skills");
-    expect(rail.querySelectorAll("button[aria-pressed]")).toHaveLength(6);
+    expect(rail.querySelectorAll("button[data-view=installed]")).toHaveLength(6);
     expect(rail.querySelectorAll("img")).toHaveLength(6);
     await toggleManager("go");
     await toggleManager("dart");

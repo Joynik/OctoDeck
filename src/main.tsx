@@ -10,7 +10,6 @@ import {
     FolderOpen,
     History,
     Laptop,
-    LayoutDashboard,
     LayoutGrid,
     List,
     PanelLeft,
@@ -1090,29 +1089,6 @@ function App({
                         <PanelLeft />
                     </Button>
 
-                    {!settings && (
-                        <Button
-                            size="icon"
-                            variant={dashboard ? "secondary" : "ghost"}
-                            aria-pressed={dashboard}
-                            title={t("dashboard")}
-                            onClick={openDashboard}
-                        >
-                            <LayoutDashboard />
-                        </Button>
-                    )}
-                    {!settings && (
-                        <Button
-                            size="icon"
-                            variant={historyActive ? "secondary" : "ghost"}
-                            aria-pressed={historyActive}
-                            onClick={toggleHistory}
-                            title={t("history")}
-                            aria-label={t("history")}
-                        >
-                            <History />
-                        </Button>
-                    )}
                     <div className="grow" />
                     <React.Suspense fallback={settings ? null : notificationSpace}>
                         <Notifications
@@ -1175,6 +1151,9 @@ function App({
                     )}
                 </header>
                 <ManagerRail
+                    historyActive={historyActive}
+                    openDashboard={openDashboard}
+                    toggleHistory={toggleHistory}
                     dashboard={dashboard}
                     hidden={settings}
                     status={availability}

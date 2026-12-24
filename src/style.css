@@ -414,11 +414,17 @@ main nav {
     border-right: 1px solid var(--line);
 }
 .manager-rail {
+    display: flex;
+    flex-direction: column;
     background: var(--sub);
     border-right: 1px solid var(--line);
     padding: 9px 2px;
     overflow-y: auto;
     scrollbar-width: thin;
+}
+.manager-rail > .manager-item:last-child {
+    margin-top: auto;
+    margin-bottom: 0;
 }
 .manager-item {
     position: relative;

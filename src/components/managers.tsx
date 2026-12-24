@@ -9,6 +9,8 @@ import {
     CircleArrowUp,
     CodeXml,
     Diamond,
+    History,
+    LayoutDashboard,
     LoaderCircle,
     Newspaper,
     Package,
@@ -230,17 +232,45 @@ export function ManagerRail({
     active,
     original,
     dashboard,
+    historyActive,
+    openDashboard,
+    toggleHistory,
     hidden,
 }: Nav & {
     active: Manager | null;
     enabled: Group[];
     dashboard: boolean;
+    historyActive: boolean;
+    openDashboard: () => void;
+    toggleHistory: () => void;
     hidden: boolean;
     original: boolean;
     showLabels: boolean;
     brewCount: number;
 }) {
     const visit = useManagerClick(choose);
+    const shortcut = (
+        name: "dashboard" | "history",
+        Icon: typeof History,
+        selected: boolean,
+        onClick: () => void,
+    ) => {
+        const title = labels[name][lang];
+        return (
+            <div className="manager-item">
+                <Button
+                    variant="ghost"
+                    title={title}
+                    aria-label={title}
+                    aria-pressed={selected}
+                    onClick={onClick}
+                >
+                    <Icon />
+                    {showLabels && title}
+                </Button>
+            </div>
+        );
+    };
     const totals = { ...counts, brew: brewCount };
     return (
         <nav
@@ -249,9 +279,10 @@ export function ManagerRail({
             data-labels={showLabels}
             aria-label={labels.manager[lang]}
         >
+            {shortcut("dashboard", LayoutDashboard, dashboard, openDashboard)}
             {ecosystems(enabled).map((source) => {
                 const members = ecosystemMembers(source, enabled, status);
-                const selected = !dashboard && members.includes(manager);
+                const selected = !dashboard && !historyActive && members.includes(manager);
                 const running =
                     active && members.includes(active)
                         ? managers[active][0] + " · " + labels.running[lang]
@@ -309,6 +340,7 @@ export function ManagerRail({
                     </div>
                 );
             })}
+            {shortcut("history", History, historyActive, toggleHistory)}
         </nav>
     );
 }
