@@ -110,13 +110,19 @@ export default function PackageLibrary({
     busy,
 }: Props) {
     const t = (k: keyof typeof labels) => labels[k][lang];
-    const [state, set] = React.useState<Capture>();
+    const request = React.useMemo(
+        () => ({ ids, installed, python, busy }),
+        [ids, installed, python, busy],
+    );
+    const [response, set] = React.useState<{ request: typeof request; data: Capture }>();
+    const state = response?.request === request ? response.data : undefined;
     const [error, fail] = React.useState("");
     const [sets, update] = React.useState(() => saved("packageSets"));
     const [active, select] = React.useState("");
     const [name, rename] = React.useState("");
     const [selected, pick] = React.useState<string[]>([]);
-    const [plans, show] = React.useState<Preview[]>();
+    const [prepared, show] = React.useState<{ state: Capture; plans: Preview[] }>();
+    const plans = prepared && prepared.state === state ? prepared.plans : undefined;
     const [loading, wait] = React.useState(false);
     const [confirm, ask] = React.useState(false);
     const [path, report] = React.useState("");
@@ -125,21 +131,21 @@ export default function PackageLibrary({
     const current = sets.find((s) => s.name === active) ?? presets;
     useIssue(t("snapshots"), error);
     React.useEffect(() => {
-        if (busy) {
+        if (request.busy) {
             return undefined;
         }
         const controller = new AbortController();
-        void capture(ids, installed, python, controller.signal)
+        void capture(request.ids, request.installed, request.python, controller.signal)
             .then((data) => {
                 if (!controller.signal.aborted) {
                     update(saved("packageSets"));
-                    set(data);
+                    set({ request, data });
                 }
                 return undefined;
             })
             .catch((e: unknown) => fail(String(e)));
         return () => controller.abort();
-    }, [ids, installed, python, busy]);
+    }, [request]);
     const rows = React.useMemo(
         () => (state ? compare(current.items, state.items, state.available) : []),
         [current, state],
@@ -259,7 +265,7 @@ export default function PackageLibrary({
         }
         wait(true);
         const result = await preview(chosen, state);
-        show(result);
+        show({ state, plans: result });
         wait(false);
     }, [chosen, state]);
     const cancel = React.useCallback(() => show(undefined), []);

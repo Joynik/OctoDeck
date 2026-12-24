@@ -1097,3 +1097,37 @@ test("restore previews construct one data-only Brewfile directive without runnin
     );
     expect(calls.slice(index).some(([cmd]) => cmd === "tool")).toBe(false);
 });
+
+test("library cannot save the previous inventory while a fresh snapshot is pending", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { createElement } = await import("react");
+    const { default: Library } = await import("../src/components/package-library");
+    const box = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(box);
+    const props = { lang: 0, ids: ["mas"], installed: [] };
+    const render = (busy) => root.render(createElement(Library, { ...props, busy }));
+    const snapshot = () => box.querySelector('button[value="snapshot"]');
+    try {
+        render(false);
+        await waitFor(() => snapshot());
+        const field = box.querySelector('input[placeholder="Name"]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+            field,
+            "sample",
+        );
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        await waitFor(() => !snapshot().disabled);
+        render(true);
+        await waitFor(() => snapshot().disabled);
+        delayedMas = Promise.withResolvers();
+        render(false);
+        await Bun.sleep(50);
+        expect(snapshot().disabled).toBe(true);
+        delayedMas.resolve({ items: [], notice: "" });
+        await waitFor(() => !snapshot().disabled);
+    } finally {
+        delayedMas = undefined;
+        root.unmount();
+        box.remove();
+    }
+});
