@@ -3,6 +3,7 @@ import {
     ArrowUp,
     Boxes,
     HardDrive,
+    History,
     Info,
     ListOrdered,
     Palette,
@@ -16,6 +17,7 @@ import { labels, languages } from "@/i18n";
 import { About } from "./about";
 import Choice from "./choice";
 import { DiskAccess } from "./disk-access";
+import { HistorySettings } from "./history-settings";
 import { ManagerSettings } from "./manager-settings";
 import { ecosystemName, ecosystems, type Group, managers as providers } from "./managers";
 import { Button } from "./ui/button";
@@ -39,6 +41,7 @@ const sections = [
             "language",
         ],
     ],
+    ["history", History, ["historyLimit", "historyDays"]],
     ["diskAccess", HardDrive, ["diskAuto"]],
     ["aboutApp", Info, ["feedback", "version"]],
 ] as const;
@@ -270,6 +273,7 @@ export default function Settings({ appearance, reorder, ...managers }: Props) {
                     </>
                 )}
                 {page === "managerSections" && <ManagerSettings {...managers} lang={lang} />}
+                {page === "history" && <HistorySettings lang={lang} />}
                 {page === "diskAccess" && <DiskAccess lang={lang} enabled={managers.enabled} />}
                 {page === "aboutApp" && <About lang={lang} />}
             </section>

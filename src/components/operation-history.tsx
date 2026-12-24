@@ -2,8 +2,73 @@ import { ChevronRight, CircleCheck, CircleX, Clock3, History } from "lucide-reac
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
+import { matchHistory, states } from "@/history";
 import { labels } from "@/i18n";
 import { type RecordEntry } from "@/operation-types";
+
+import Choice from "./choice";
+import { Input } from "./ui/input";
+
+export function useHistoryFilter(history: RecordEntry[], lang: number) {
+    const [text, search] = React.useState("");
+    const [date, setDate] = React.useState("");
+    const [status, filter] = React.useState(0);
+    const [source, setSource] = React.useState("");
+    const sources = React.useMemo(
+        () => [labels.manager[lang], ...new Set(history.map((r) => r.command.split(" ")[0]))],
+        [history, lang],
+    );
+    const options = React.useMemo(
+        () => [labels.stateLabel[lang], ...states.map((k) => labels[k][lang])],
+        [lang],
+    );
+    const input = React.useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => search(e.currentTarget.value),
+        [],
+    );
+    const changeDate = React.useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => setDate(e.currentTarget.value),
+        [],
+    );
+    const changeSource = React.useCallback(
+        (i: number) => setSource(i ? sources[i] : ""),
+        [sources],
+    );
+    const rows = React.useMemo(
+        () => matchHistory(history, text, status, date, source),
+        [history, text, status, date, source],
+    );
+    const controls = history.length > 0 && (
+        <div className="batch flex-wrap">
+            <Input
+                type="search"
+                placeholder={labels.historySearch[lang]}
+                aria-label={labels.historySearch[lang]}
+                value={text}
+                onChange={input}
+            />
+            <Choice
+                label={labels.manager[lang]}
+                options={sources}
+                value={Math.max(0, sources.indexOf(source))}
+                change={changeSource}
+            />
+            <Choice
+                label={labels.stateLabel[lang]}
+                options={options}
+                value={status}
+                change={filter}
+            />
+            <Input
+                type="date"
+                aria-label={labels.operationTime[lang]}
+                value={date}
+                onChange={changeDate}
+            />
+        </div>
+    );
+    return { rows, controls };
+}
 
 export function OperationHistory({
     lang,
@@ -77,6 +142,18 @@ export function HistoryInfo({ lang, entry }: { lang: number; entry: RecordEntry 
             <dl>
                 <dt>{t("stateLabel")}</dt>
                 <dd>{t(entry.state)}</dd>
+                {typeof entry.duration_ms === "number" && (
+                    <>
+                        <dt>{t("duration")}</dt>
+                        <dd>{(entry.duration_ms / 1000).toLocaleString()} s</dd>
+                    </>
+                )}
+                {typeof entry.exit_code === "number" && (
+                    <>
+                        <dt>{t("exitCode")}</dt>
+                        <dd>{entry.exit_code}</dd>
+                    </>
+                )}
                 <dt>{t("operationTime")}</dt>
                 <dd>{new Date(entry.time).toLocaleString(["en", "ru", "uk"][lang])}</dd>
             </dl>

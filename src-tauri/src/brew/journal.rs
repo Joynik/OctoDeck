@@ -17,6 +17,10 @@ pub(crate) struct Entry {
     time: u64,
     command: String,
     state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    duration_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    exit_code: Option<i32>,
 }
 #[derive(Default)]
 struct Journal {
@@ -24,6 +28,31 @@ struct Journal {
     live: VecDeque<String>,
     active: Option<String>,
     progress: Option<(usize, usize)>,
+}
+fn retain_history(records: &mut VecDeque<Entry>, now: u64, limit: usize, days: u64) {
+    let mut kept = 0;
+    records.retain(|r| {
+        if r.state == "running" {
+            return true;
+        }
+        if kept >= limit || (days > 0 && now.saturating_sub(r.time) > days * 86_400_000) {
+            return false;
+        }
+        kept += 1;
+        true
+    });
+}
+static POLICY: Mutex<(usize, u64)> = Mutex::new((100, 0));
+pub(crate) fn configure(settings: &Value) {
+    let limit = settings["historyLimit"]
+        .as_u64()
+        .filter(|v| matches!(v, 50 | 100 | 250 | 500 | 1000))
+        .unwrap_or(100);
+    let days = settings["historyDays"]
+        .as_u64()
+        .filter(|v| matches!(v, 0 | 30 | 90 | 180 | 365))
+        .unwrap_or_default();
+    *POLICY.lock().unwrap_or_else(|e| e.into_inner()) = (limit as usize, days);
 }
 static SERIAL: AtomicU64 = AtomicU64::new(1);
 fn directory() -> Option<std::path::PathBuf> {
@@ -325,10 +354,13 @@ pub(crate) fn tracked_checked(
             time,
             command: display,
             state: "running".into(),
+            duration_ms: None,
+            exit_code: None,
         });
-        log.records.truncate(250);
+
         log.save()
     }
+    let start = std::time::Instant::now();
     let result = stream(command).and_then(|out| {
         if out.status.success() {
             validate(&out)?;
@@ -337,6 +369,8 @@ pub(crate) fn tracked_checked(
     });
     let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(row) = log.records.iter_mut().find(|r| r.id == id) {
+        row.duration_ms = Some(start.elapsed().as_millis() as u64);
+        row.exit_code = result.as_ref().ok().and_then(|out| out.status.code());
         row.state = if result.as_ref().is_ok_and(|o| o.status.success()) {
             "done"
         } else {
@@ -344,6 +378,8 @@ pub(crate) fn tracked_checked(
         }
         .into();
     }
+    let (limit, days) = *POLICY.lock().unwrap_or_else(|e| e.into_inner());
+    retain_history(&mut log.records, time, limit, days);
     log.active = None;
     log.save();
     result
@@ -364,6 +400,16 @@ pub(crate) fn active() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn retention_limits_finished_entries_without_dropping_active_ones() {
+        let mut rows:VecDeque<Entry>=(0..110).map(|id|serde_json::from_value(serde_json::json!({"id":id,"time":100000000-id,"command":"brew list","state":"done"})).unwrap()).collect();
+        rows.back_mut().unwrap().state = "running".into();
+        retain_history(&mut rows, 100000000, 100, 0);
+        assert_eq!(rows.len(), 101);
+        retain_history(&mut rows, 200000000, 100, 1);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].state, "running");
+    }
     #[test]
     fn bounded_output_drains_and_rejects_partial_data() {
         let input = vec![b'x'; 65536];

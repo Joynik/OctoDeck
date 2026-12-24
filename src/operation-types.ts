@@ -11,6 +11,8 @@ export type RecordEntry = {
     id: number;
     time: number;
     command: string;
+    duration_ms?: number | null;
+    exit_code?: number | null;
     state: "done" | "failed" | "running" | "interrupted";
 };
 export type Activity = [RecordEntry[], string | null, string[], [number, number] | null];

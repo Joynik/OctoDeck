@@ -464,10 +464,20 @@ export const labels = {
     ],
     enqueue: ["Add to queue", "Поставить в очередь", "Додати до черги"],
     running: ["In progress", "Выполняется", "Виконується"],
+    historyLimit: ["Commands to keep", "Количество записей", "Кількість записів"],
+    historyDays: ["Retention period", "Срок хранения", "Термін зберігання"],
+    historyPolicy: [
+        "Older entries expire after the next operation.",
+        "Старые записи удалятся после следующей операции.",
+        "Старі записи видаляться після наступної операції.",
+    ],
+    noExpiry: ["No age limit", "Без ограничения по времени", "Без обмеження часу"],
+    historySearch: ["Filter commands", "Фильтр команд", "Фільтр команд"],
+    duration: ["Duration", "Длительность", "Тривалість"],
     historyHint: [
-        "Last 250 commands. Check interrupted operations before retrying.",
-        "Последние 250 команд. Проверьте результат прерванных операций перед повтором.",
-        "Останні 250 команд. Перевірте результат перерваних операцій перед повтором.",
+        "Check interrupted operations before retrying.",
+        "Проверьте результат прерванных операций перед повтором.",
+        "Перевірте результат перерваних операцій перед повтором.",
     ],
     history: ["History", "История", "Історія"],
     update: [

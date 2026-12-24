@@ -27,7 +27,7 @@ import { hasConsole } from "@/operation-types";
 
 import { Brewfile } from "./brewfile";
 import { RowIcon } from "./media";
-import { HistoryInfo, OperationHistory } from "./operation-history";
+import { HistoryInfo, OperationHistory, useHistoryFilter } from "./operation-history";
 import { ServiceInfo, ServiceList } from "./service-list";
 import { Side, type SideProps } from "./side";
 import { TapContents } from "./tap-contents";
@@ -311,7 +311,8 @@ export function Operations({
 
     const service = services.find((s) => s.name === focus) ?? services[0];
 
-    const entry = history.find((h) => String(h.id) === focus) ?? history[0];
+    const { rows: filteredHistory, controls: historyControls } = useHistoryFilter(history, lang);
+    const entry = filteredHistory.find((h) => String(h.id) === focus) ?? filteredHistory[0];
     const tap = taps?.find((x) => x.name === expanded);
     const match = matches.find((x) => JSON.stringify([x.p.id, x.path]) === focus);
     const selectedAdopt = match ?? (!focus ? matches[0] : undefined);
@@ -597,14 +598,17 @@ export function Operations({
                         );
                     })}
                 {page === "history" && (
-                    <OperationHistory
-                        lang={lang}
-                        history={history}
-                        loading={loading}
-                        side={side}
-                        entry={entry}
-                        pick={pick}
-                    />
+                    <>
+                        {historyControls}
+                        <OperationHistory
+                            lang={lang}
+                            history={filteredHistory}
+                            loading={loading}
+                            side={side}
+                            entry={entry}
+                            pick={pick}
+                        />
+                    </>
                 )}
             </section>
             {side && (

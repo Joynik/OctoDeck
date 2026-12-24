@@ -35,3 +35,11 @@ test("missing metadata does not imply removal", () => {
     expect(problem(item("app"))).toBeUndefined();
     expect(problem({ ...item("old"), lifecycle: "disabled" })).toBe("disabled");
 });
+test("history filters combine source, package, action, status and local date", async () => {
+    const { matchHistory } = await import("../src/history");
+    const time = new Date(2026, 0, 2, 23, 59).getTime();
+    const row = { time, command: "brew install alpha", id: 1, state: "failed" as const };
+    const rows = [row, { ...row, time: time + 60000 }, { ...row, command: "npm install alpha" }];
+    expect(matchHistory(rows, "ALPHA install", 2, "2026-01-02", "brew")).toEqual([row]);
+    expect(matchHistory(rows, "", 1, "", "")).toEqual([]);
+});

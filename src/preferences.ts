@@ -4,6 +4,8 @@ import { isPackage } from "./brew-data";
 import type { Package } from "./brew-package";
 
 const defaults = {
+    historyLimit: 100,
+    historyDays: 0,
     language: 0,
     theme: 0,
     accent: 0,

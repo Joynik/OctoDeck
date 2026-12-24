@@ -98,12 +98,19 @@ async fn on_disk<T: Send + 'static>(
 
 #[tauri::command]
 pub(crate) async fn preferences(initial: Value) -> Result<Value, String> {
-    on_disk(move || initialize(&root()?, &legacy()?, initial)).await
+    let settings = on_disk(move || initialize(&root()?, &legacy()?, initial)).await?;
+    crate::brew::journal::configure(&settings);
+    Ok(settings)
 }
 
 #[tauri::command]
 pub(crate) async fn persist(settings: Value) -> Result<(), String> {
-    on_disk(move || write(&root()?.join("settings.json"), &settings)).await
+    on_disk(move || {
+        write(&root()?.join("settings.json"), &settings)?;
+        crate::brew::journal::configure(&settings);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
