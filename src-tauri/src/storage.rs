@@ -64,6 +64,9 @@ fn initialize(dir: &Path, previous: &Path, initial: Value) -> io::Result<Value> 
     let settings = if let Some(data) = read(&path)? {
         serde_json::from_slice(&data)?
     } else {
+        if dir.join("settings.previous.json").try_exists()? {
+            return Err(io::Error::other("Missing settings.json"));
+        }
         if !initial.is_object() {
             return Err(io::Error::other("Cannot migrate previous settings"));
         }
@@ -103,10 +106,40 @@ pub(crate) async fn preferences(initial: Value) -> Result<Value, String> {
     Ok(settings)
 }
 
+fn settings_object(bytes: &[u8]) -> io::Result<Value> {
+    let value: Value = serde_json::from_slice(bytes)?;
+    if !value.is_object() {
+        return Err(io::Error::other("Expected settings object"));
+    }
+    Ok(value)
+}
+
+fn backup(dir: &Path) -> io::Result<Value> {
+    settings_object(&fs::read(dir.join("settings.previous.json"))?)
+}
+
+fn save_settings(dir: &Path, next: &Value) -> io::Result<()> {
+    if !next.is_object() {
+        return Err(io::Error::other("Invalid settings"));
+    }
+    let path = dir.join("settings.json");
+    let previous = settings_object(&fs::read(&path)?)?;
+    if &previous != next {
+        write(&dir.join("settings.previous.json"), &previous)?;
+        write(&path, next)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn previous_settings() -> Result<Value, String> {
+    on_disk(|| backup(&root()?)).await
+}
+
 #[tauri::command]
 pub(crate) async fn persist(settings: Value) -> Result<(), String> {
     on_disk(move || {
-        write(&root()?.join("settings.json"), &settings)?;
+        save_settings(&root()?, &settings)?;
         crate::brew::journal::configure(&settings);
         Ok(())
     })
@@ -127,6 +160,22 @@ pub(crate) async fn snapshot() -> Option<Value> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn keeps_last_good_preferences_and_preserves_corrupt_input() {
+        let dir = std::env::temp_dir().join(format!("atlas-recovery-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let previous = json!({"theme":1,"future":{"enabled":true}});
+        write(&path, &previous).unwrap();
+        save_settings(&dir, &json!({"theme":2})).unwrap();
+        assert_eq!(backup(&dir).unwrap(), previous);
+        fs::write(&path, b"{broken").unwrap();
+        assert!(save_settings(&dir, &json!({})).is_err());
+        assert_eq!(backup(&dir).unwrap(), previous);
+        assert_eq!(fs::read(&path).unwrap(), b"{broken");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn migrate_once_and_respect_restored_files() {
         let tmp = std::env::temp_dir().join(format!("atlas-settings-{}", std::process::id()));

@@ -19,6 +19,7 @@ fn main() -> tauri::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             storage::preferences,
+            storage::previous_settings,
             global::availability::manager_status,
             global::versions::manager_versions,
             global::availability::start_ollama,

@@ -104,8 +104,19 @@ export async function initialize(onError: (reason: string) => void) {
     } catch {
         imported = undefined;
     }
-    const raw = await invoke<unknown>("preferences", { initial: imported ?? null });
-    settings = decodeSettings(raw);
+    writable = false;
+    try {
+        settings = decodeSettings(
+            await invoke<unknown>("preferences", { initial: imported ?? null }),
+        );
+    } catch (error) {
+        try {
+            settings = decodeSettings(await invoke<unknown>("previous_settings"));
+        } catch {
+            throw error;
+        }
+        throw new Error("settings.previous.json", { cause: error });
+    }
     writable = true;
     if (imported) {
         try {
@@ -131,7 +142,9 @@ export function saveSettings(patch: Partial<Settings>) {
     }
     const snapshot = settings;
     writes = writes
-        .then(() => invoke<void>("persist", { settings: snapshot }))
+        .then(() =>
+            snapshot === settings ? invoke<void>("persist", { settings: snapshot }) : undefined,
+        )
         .then(() => report(""))
         .catch((e: unknown) => report(String(e)));
 }

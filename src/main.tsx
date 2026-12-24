@@ -773,7 +773,14 @@ function App({
             );
         }
     }, [hidden, historyActive, tab, view, globalPage, navigate]);
-    useIssue("ToolAtlas", problem ? t("configError") + " · ~/.config/toolatlas/settings.json" : "");
+    useIssue(
+        "ToolAtlas",
+        problem.includes("settings.previous.json")
+            ? t("backupReadOnly")
+            : problem
+              ? t("configError") + " · ~/.config/toolatlas/settings.json"
+              : "",
+    );
     useIssue("Homebrew · " + t("catalog"), feedState === "error" ? t("offlineFeed") : "");
     useIssue(
         "Homebrew · " + t("updates"),

@@ -314,6 +314,11 @@ export const labels = {
     ],
     tapHidden: ["Package metadata unavailable", "Нет данных о пакете", "Дані пакунка недоступні"],
 
+    backupReadOnly: [
+        "Settings could not be read. Using ~/.config/toolatlas/settings.previous.json in read-only mode.",
+        "Не удалось прочитать настройки. Файл ~/.config/toolatlas/settings.previous.json открыт только для чтения.",
+        "Не вдалося прочитати налаштування. Файл ~/.config/toolatlas/settings.previous.json відкрито лише для читання.",
+    ],
     configError: ["Settings not saved", "Настройки не сохранены", "Налаштування не збережено"],
     news: ["News", "Новости", "Новини"],
     subscribe: ["Follow releases", "Подписаться на релизы", "Підписатися на релізи"],
