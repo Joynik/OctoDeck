@@ -74,16 +74,23 @@ export async function capture(
     out.items = [...new Map(out.items.map((p) => [targetKey(p), p])).values()];
     return out;
 }
+export function isAutomatic(s: PackageSet) {
+    return (
+        s.kind === "snapshot" &&
+        Number.isFinite(new Date(s.created).getTime()) &&
+        s.name === "ToolAtlas · " + new Date(s.created).toISOString()
+    );
+}
 export function automaticSnapshot(data: Capture) {
-    const name = "ToolAtlas · " + new Date().toISOString();
+    const now = Date.now();
+    const name = "ToolAtlas · " + new Date(now).toISOString();
     const next = makeSet(name, "snapshot", data.items);
-    const previous = saved("packageSets")
-        .filter((s) => s.name.startsWith("ToolAtlas · "))
-        .slice(0, 4);
+    next.created = now;
+    const previous = saved("packageSets").filter(isAutomatic).slice(0, 4);
     save("packageSets", [
         parseSet(next),
         ...previous,
-        ...saved("packageSets").filter((s) => !s.name.startsWith("ToolAtlas · ")),
+        ...saved("packageSets").filter((s) => !isAutomatic(s)),
     ]);
 }
 export type Preview = { item: Target; command: string; python?: string; input?: string };

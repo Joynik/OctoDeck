@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { finish, schedule } from "../src/queue";
+import { isAutomatic } from "../src/restore";
 const job = (id) => ({ keys: [id], manager: "brew", title: id, attempts: 1 });
 test("queue retries transient restores at the tail only, at most three times", () => {
     const [a, b, c] = ["a", "b", "c"].map(job);
@@ -16,4 +17,11 @@ test("queue retries transient restores at the tail only, at most three times", (
     expect(finish(rows, "offline")).toEqual([]);
     expect(finish([{ ...a, attempts: undefined }], "timeout")).toEqual([]);
     expect(finish([a], "cancelled")).toEqual([]);
+});
+
+test("automatic retention never treats named collections or user prefixes as generated snapshots", () => {
+    const sample = { kind: "snapshot", created: 0, name: "ToolAtlas · 1970-01-01T00:00:00.000Z" };
+    expect(isAutomatic(sample)).toBe(true);
+    expect(isAutomatic({ ...sample, kind: "collection" })).toBe(false);
+    expect(isAutomatic({ ...sample, name: "ToolAtlas · mine" })).toBe(false);
 });

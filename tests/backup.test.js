@@ -5,6 +5,7 @@ test("portable backups never copy unknown settings, CLI trust or token-shaped no
     const data = portable({
         theme: 2,
         githubCli: 1,
+        remoteHosts: ["kiri.local"],
         token: "private",
         enabledManagers: ["brew"],
         favorites: ["true:demo"],
