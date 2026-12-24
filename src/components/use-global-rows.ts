@@ -1,7 +1,14 @@
 import * as React from "react";
 import { useCallback, useState } from "react";
 
-import { bookmarked, type Entry, type Inventory, keyFor, matchesEntry } from "@/global-inventory";
+import {
+    applyPins,
+    bookmarked,
+    type Entry,
+    type Inventory,
+    keyFor,
+    matchesEntry,
+} from "@/global-inventory";
 import { save, saved } from "@/preferences";
 
 import { useTagFilter } from "./annotations";
@@ -14,7 +21,6 @@ export function useGlobalRows(
     catalog: Entry[] | undefined,
     query: string,
 ) {
-    const uvx = manager === "uvx";
     const ollama = manager === "ollama";
     const updates = view === "updates";
     const browse = view === "catalog";
@@ -36,34 +42,8 @@ export function useGlobalRows(
         if (!items) {
             return [];
         }
-        if (!uvx || !pins.length) {
-            return items;
-        }
-        const versions = new Map<string, string>();
-        for (const pin of pins) {
-            const [name, version] = pin.split("=");
-            if (!versions.has(name)) {
-                versions.set(name, version);
-            }
-        }
-        return items.map((p) => {
-            if (!p.cached) {
-                return p;
-            }
-            const v = versions.get(p.id);
-            const index = v ? p.cached.indexOf(v) : -1;
-            if (index < 0 || !v) {
-                return p;
-            }
-            return Object.assign({}, p, {
-                current: v,
-                pinned: true,
-                path: p.cached_paths?.[index] ?? p.path,
-                latest: "",
-                upgradable: false,
-            });
-        });
-    }, [items, pins, uvx]);
+        return applyPins(manager, items, pins);
+    }, [items, pins, manager]);
     const installedEntries = React.useMemo(() => new Set(inventory), [inventory]);
     const updateCount = React.useMemo(
         () => inventory.filter((entry) => entry.latest).length,
@@ -97,6 +77,7 @@ export function useGlobalRows(
             ).filter(
                 (p) =>
                     (browse || !ids || ids.has(keyFor(manager, p))) &&
+                    (view !== "pinned" || p.pinned) &&
                     (!updates || p.latest) &&
                     (browse || !term || matchesEntry(p, term)),
             ),
@@ -109,6 +90,7 @@ export function useGlobalRows(
             manager,
             stars,
             indexed,
+            view,
             updates,
             term,
             ids,

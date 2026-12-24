@@ -74,3 +74,33 @@ export function bookmarked(m: Manager, stars: string[], items: Map<string, Entry
 export function matchesEntry(p: Entry, term: string) {
     return [p.id, p.name, p.detail].join(" ").toLowerCase().includes(term);
 }
+
+export function applyPins(manager: Manager, items: Entry[], pins: string[]) {
+    if (manager !== "uvx" || !pins.length) {
+        return items;
+    }
+    const versions = new Map<string, string>();
+    for (const pin of pins) {
+        const [name, version] = pin.split("=");
+        if (!versions.has(name)) {
+            versions.set(name, version);
+        }
+    }
+    return items.map((p) => {
+        if (!p.cached) {
+            return p;
+        }
+        const v = versions.get(p.id);
+        const index = v ? p.cached.indexOf(v) : -1;
+        if (index < 0 || !v) {
+            return p;
+        }
+        return Object.assign({}, p, {
+            current: v,
+            pinned: true,
+            path: p.cached_paths?.[index] ?? p.path,
+            latest: "",
+            upgradable: false,
+        });
+    });
+}

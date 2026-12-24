@@ -617,10 +617,12 @@ function App({
         },
         [load, catalog, invalidateManager],
     );
+    const clearTags = tagFilter.change;
     const openBrew = useCallback(
         (destination: "adopt" | "diagnostics" | "clean" | "problems" | "pinned") => {
             chooseManager("brew");
             if (destination === "pinned" || destination === "problems") {
+                clearTags(0);
                 navigate(0, true);
                 changeMode({ base: defaultMode, mode: 0 });
                 setStatus(destination === "pinned" ? 2 : 3);
@@ -628,7 +630,7 @@ function App({
                 navigate(pages.indexOf(destination));
             }
         },
-        [chooseManager, navigate, defaultMode, setStatus],
+        [chooseManager, navigate, defaultMode, setStatus, clearTags],
     );
     const adoptApps = useCallback(() => openBrew("adopt"), [openBrew]);
     const switchTab = useCallback(

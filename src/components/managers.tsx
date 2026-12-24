@@ -56,7 +56,7 @@ const views = {
     favorites: Star,
     news: Newspaper,
 };
-export type View = keyof typeof views | "history";
+export type View = keyof typeof views | "history" | "pinned";
 export function viewLabel(manager: Manager, view: View) {
     if (manager === "ollama") {
         if (view === "installed") {

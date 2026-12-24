@@ -3,9 +3,10 @@ import * as React from "react";
 
 import type { Package } from "@/brew-package";
 import { PageHeader } from "@/components/ui/page-header";
-import { readInventory } from "@/global-inventory";
+import { applyPins, readInventory } from "@/global-inventory";
 import { labels } from "@/i18n";
 import type { Activity, RecordEntry } from "@/operation-types";
+import { saved } from "@/preferences";
 
 import { DiskSummary } from "./disk-summary";
 import {
@@ -59,7 +60,7 @@ function useSummaries(ids: Manager[], paused: boolean, report: Props["report"], 
             }
             try {
                 const check = m !== "ollama" && m !== "skills";
-                const { items, notice } = await readInventory(
+                const { items: raw, notice } = await readInventory(
                     m,
                     m === "pip" ? python : undefined,
                     check,
@@ -67,6 +68,7 @@ function useSummaries(ids: Manager[], paused: boolean, report: Props["report"], 
                 if (stopped) {
                     return;
                 }
+                const items = applyPins(m, raw, saved("uvxPins"));
                 const updates = check && !notice ? items.filter((p) => p.latest).length : undefined;
                 if (updates !== undefined) {
                     report(m, updates);
@@ -140,13 +142,27 @@ export default function Dashboard({
             active = false;
         };
     }, [busy]);
+    const [metric, selectMetric] = React.useState<keyof Summary>();
+    const toggleMetric = React.useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+        const name = e.currentTarget.value as keyof Summary;
+        selectMetric((prev) => (prev === name ? undefined : name));
+    }, []);
     const visit = React.useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) =>
-            choose(
-                e.currentTarget.value as Manager,
-                e.currentTarget.dataset.view === "updates" ? "updates" : "installed",
-            ),
-        [choose],
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            const id = e.currentTarget.value as Manager;
+            const destination = e.currentTarget.dataset.view;
+            if (destination === "pinned" && id === "brew") {
+                openBrew("pinned");
+            } else {
+                choose(
+                    id,
+                    destination === "updates" || destination === "pinned"
+                        ? destination
+                        : "installed",
+                );
+            }
+        },
+        [choose, openBrew],
     );
     const handleTool = React.useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) =>
@@ -215,10 +231,16 @@ export default function Dashboard({
                 </PageHeader>
                 <div className="summary-totals">
                     {(["installed", "updates", "pinned"] as const).map((k) => (
-                        <div key={k}>
+                        <Button
+                            key={k}
+                            variant="ghost"
+                            aria-pressed={metric === k}
+                            onClick={toggleMetric}
+                            value={k}
+                        >
                             <small>{t(k)}</small>
                             <strong>{sum(k)}</strong>
-                        </div>
+                        </Button>
                     ))}
                     {hasBrew && (
                         <Button
@@ -233,55 +255,76 @@ export default function Dashboard({
                     )}
                 </div>
                 <div className="ecosystem-grid">
-                    {ecosystems(enabled).map((group) => {
-                        const members = ecosystemMembers(group, enabled, status);
-                        const selected = rows.filter((row) => members.includes(row.id));
-                        const name = ecosystemName(group);
-                        const first = selected.find((r) => r.stats?.updates);
+                    {metric
+                        ? rows
+                              .filter((r) => r.stats?.[metric] !== undefined)
+                              .map(({ id, stats }) => (
+                                  <div key={id} className="ecosystem-stats">
+                                      <Button
+                                          variant="ghost"
+                                          value={id}
+                                          data-view={metric}
+                                          onClick={visit}
+                                      >
+                                          <ManagerIcon manager={id} original={original} />
+                                          <span>{managers[id][0]}</span>
+                                          <strong>{stats?.[metric]}</strong>
+                                      </Button>
+                                  </div>
+                              ))
+                        : ecosystems(enabled).map((group) => {
+                              const members = ecosystemMembers(group, enabled, status);
+                              const selected = rows.filter((row) => members.includes(row.id));
+                              const name = ecosystemName(group);
+                              const first = selected.find((r) => r.stats?.updates);
 
-                        const detail = selected
-                            .map(
-                                ({ id, stats }) =>
-                                    managers[id][0] +
-                                    " · " +
-                                    (failed.includes(id)
-                                        ? t("unknown")
-                                        : (stats?.installed ?? "—")),
-                            )
-                            .join(", ");
-                        return (
-                            <div className="ecosystem-stats" key={group}>
-                                <Button
-                                    variant="ghost"
-                                    title={
-                                        group === "brew" && lastCheck
-                                            ? detail + " · " + new Date(lastCheck).toLocaleString()
-                                            : detail
-                                    }
-                                    value={members[0]}
-                                    onClick={visit}
-                                >
-                                    <ManagerIcon manager={group} original={original} />
-                                    <span>{name}</span>
-                                    <strong>{sum("installed", selected)}</strong>
-                                </Button>
-                                {first ? (
-                                    <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        title={name + " · " + t("updates")}
-                                        value={first.id}
-                                        data-view="updates"
-                                        onClick={visit}
-                                    >
-                                        ↑ {sum("updates", selected)}
-                                    </Button>
-                                ) : (
-                                    <small title={t("updates")}>{sum("updates", selected)}</small>
-                                )}
-                            </div>
-                        );
-                    })}
+                              const detail = selected
+                                  .map(
+                                      ({ id, stats }) =>
+                                          managers[id][0] +
+                                          " · " +
+                                          (failed.includes(id)
+                                              ? t("unknown")
+                                              : (stats?.installed ?? "—")),
+                                  )
+                                  .join(", ");
+                              return (
+                                  <div className="ecosystem-stats" key={group}>
+                                      <Button
+                                          variant="ghost"
+                                          title={
+                                              group === "brew" && lastCheck
+                                                  ? detail +
+                                                    " · " +
+                                                    new Date(lastCheck).toLocaleString()
+                                                  : detail
+                                          }
+                                          value={members[0]}
+                                          onClick={visit}
+                                      >
+                                          <ManagerIcon manager={group} original={original} />
+                                          <span>{name}</span>
+                                          <strong>{sum("installed", selected)}</strong>
+                                      </Button>
+                                      {first ? (
+                                          <Button
+                                              variant="secondary"
+                                              size="sm"
+                                              title={name + " · " + t("updates")}
+                                              value={first.id}
+                                              data-view="updates"
+                                              onClick={visit}
+                                          >
+                                              ↑ {sum("updates", selected)}
+                                          </Button>
+                                      ) : (
+                                          <small title={t("updates")}>
+                                              {sum("updates", selected)}
+                                          </small>
+                                      )}
+                                  </div>
+                              );
+                          })}
                 </div>
                 <p className="muted">{busy ? t("checking") : t("partialTotals")}</p>
                 <DiskSummary ids={ids} paused={busy} lang={lang} />
