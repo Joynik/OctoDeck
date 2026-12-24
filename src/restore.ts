@@ -2,8 +2,16 @@ import { invoke } from "@tauri-apps/api/core";
 
 import type { Package } from "./brew-package";
 import type { Manager } from "./components/managers";
-import { forgetInventory, identity, readInventory } from "./global-inventory";
-import { compare, makeSet, type PackageSet, parseSet, type Target, targetKey } from "./package-set";
+import { type Entry, forgetInventory, identity, readInventory } from "./global-inventory";
+import {
+    compare,
+    makeSet,
+    needsProvenance,
+    type PackageSet,
+    parseSet,
+    type Target,
+    targetKey,
+} from "./package-set";
 import { save, saved } from "./preferences";
 import type { Job } from "./queue";
 
@@ -25,11 +33,23 @@ export function saveSet(value: PackageSet) {
     return sets;
 }
 export type Capture = { items: Target[]; available: Set<Manager>; python?: string };
+export function snapshotTarget(manager: Manager, p: Entry): Target {
+    const registry =
+        needsProvenance(manager) && p.upgradable && (manager !== "pipx" || p.id === p.name);
+    return {
+        manager,
+        id: identity(manager, p),
+        cask: false,
+        version: p.current,
+        source: registry ? manager + ":registry" : manager,
+    };
+}
 export async function capture(
     ids: Manager[],
     installed: Package[] | null,
     python?: string,
     signal?: AbortSignal,
+    read = readInventory,
 ) {
     const out: Capture = { items: [], available: new Set() };
     await serial(ids, async (manager) => {
@@ -51,23 +71,14 @@ export async function capture(
             );
         } else {
             try {
-                const data = await readInventory(
-                    manager,
-                    manager === "pip" ? python : undefined,
-                    false,
-                );
+                const data = await read(manager, manager === "pip" ? python : undefined, false);
+                if (data.notice) {
+                    return;
+                }
                 if (manager === "pip") {
                     out.python = data.python?.selected;
                 }
-                out.items.push(
-                    ...data.items.map((p) => ({
-                        manager,
-                        id: identity(manager, p),
-                        cask: false,
-                        version: p.current,
-                        source: manager,
-                    })),
-                );
+                out.items.push(...data.items.map((p) => snapshotTarget(manager, p)));
             } catch {
                 return;
             }

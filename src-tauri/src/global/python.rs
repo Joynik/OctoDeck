@@ -173,7 +173,13 @@ print(json.dumps({
         match json(pip(&selected).args(["inspect", "--local"])).and_then(|v| packages(&v, writable))
         {
             Ok(rows) => items = rows,
-            Err(e) => notice = e,
+            Err(e) => {
+                notice = if e.is_empty() {
+                    "pip inspect".into()
+                } else {
+                    e
+                }
+            }
         }
     }
     if updates
@@ -239,7 +245,7 @@ pub(super) fn tools(text: &str) -> Result<Vec<Item>, String> {
             if !part(id) || !part(name) {
                 return None;
             }
-            let spec = main["package_or_url"].as_str().unwrap_or(name);
+            let spec = main["package_or_url"].as_str().unwrap_or_default();
             let pinned = main["pinned"] == true || env["metadata"]["pinned"] == true;
             Some(Item {
                 id: id.clone(),

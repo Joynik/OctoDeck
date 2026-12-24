@@ -22,6 +22,9 @@ export function makeSet(name: string, kind: PackageSet["kind"], items: Target[])
 function text(v: unknown, max = 512) {
     return typeof v === "string" && v.length <= max && !/\p{Cc}/u.test(v);
 }
+export function needsProvenance(manager: Manager) {
+    return manager === "pip" || manager === "pipx" || manager === "dart";
+}
 function valid(p: Target) {
     if (
         !p ||
@@ -46,7 +49,10 @@ function valid(p: Target) {
             /^[\w.-]+\/[\w.-]+$/u.test(p.source)
         );
     }
-    return p.source === p.manager;
+    return (
+        p.source === p.manager ||
+        (needsProvenance(p.manager) && p.source === p.manager + ":registry")
+    );
 }
 export function parseSet(raw: unknown): PackageSet {
     const set = raw as PackageSet;
@@ -72,7 +78,10 @@ export function compare(items: Target[], current: Target[], available: Set<Manag
     const index = new Map(current.map((p) => [targetKey(p), p]));
     return items.map((item) => {
         const local = index.get(targetKey(item));
-        const command = manualCommand(item.manager, item.id, item.cask);
+        const command =
+            needsProvenance(item.manager) && item.source === item.manager
+                ? ""
+                : manualCommand(item.manager, item.id, item.cask);
         const state = !available.has(item.manager)
             ? "unsupported"
             : local

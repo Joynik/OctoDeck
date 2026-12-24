@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 
+import { compare, makeSet, parseSet } from "../src/package-set";
 import { finish, schedule } from "../src/queue";
-import { capture, isAutomatic } from "../src/restore";
+import { capture, isAutomatic, snapshotTarget } from "../src/restore";
 const job = (id) => ({ keys: [id], manager: "brew", title: id, attempts: 1 });
 test("queue retries transient restores at the tail only, at most three times", () => {
     const [a, b, c] = ["a", "b", "c"].map(job);
@@ -29,4 +30,30 @@ test("automatic retention never treats named collections or user prefixes as gen
 test("stale inventory differs from a fresh empty Homebrew list", async () => {
     expect((await capture(["brew"], null)).available.has("brew")).toBe(false);
     expect((await capture(["brew"], [])).available.has("brew")).toBe(true);
+});
+
+test("restore requires a verified registry source for pip, pipx and Dart", () => {
+    for (const manager of ["pip", "pipx", "dart"]) {
+        const entry = { id: "ruff", name: "ruff", current: "1", managed: true, upgradable: true };
+        const available = new Set([manager]);
+        const state = (item) =>
+            compare(parseSet(makeSet("test", "snapshot", [item])).items, [], available)[0].state;
+        const target = snapshotTarget(manager, entry);
+        expect(state(target)).toBe("absent");
+        expect(state({ ...target, source: manager })).toBe("unsupported");
+        expect(state(snapshotTarget(manager, { ...entry, upgradable: false }))).toBe("unsupported");
+        if (manager === "pipx") {
+            expect(state(snapshotTarget(manager, { ...entry, id: "ruff-test" }))).toBe(
+                "unsupported",
+            );
+        }
+    }
+});
+
+test("failed inspection cannot satisfy the automatic snapshot guard", async () => {
+    const data = await capture(["pip"], null, undefined, undefined, async () => ({
+        items: [],
+        notice: "inspect failed",
+    }));
+    expect(data.available.has("pip")).toBe(false);
 });
