@@ -483,7 +483,7 @@ function App({
         if (!ids.size) {
             return [];
         }
-        return updates.filter((p) => ids.has(key(p)) && !preferenceFor(p));
+        return updates.filter((p) => p.outdated && ids.has(key(p)) && !preferenceFor(p));
     }, [ids, updates, preferenceFor]);
     const { chooseAll, upgradeSelected } = useBatch(
         eligible,
@@ -934,10 +934,11 @@ function App({
             </Button>
         );
     };
-    const menu = (p: Package) => (
+    const menu = (p: Package, manual = false) => (
         <React.Suspense fallback={null}>
             <PackageActions
-                key={"actions:" + key(p) + ":" + p.current}
+                key={"actions:" + key(p) + ":" + p.current + ":" + p.latest}
+                manual={manual}
                 item={p}
                 installed={installed}
                 lang={lang}
@@ -959,8 +960,8 @@ function App({
             {tab === 1 && (
                 <UpdateCheck
                     item={p}
-                    disabled={reserved.has(key(p)) || !!preferenceFor(p)}
-                    checked={!preferenceFor(p) && ids.has(key(p))}
+                    disabled={!p.outdated || reserved.has(key(p)) || !!preferenceFor(p)}
+                    checked={p.outdated && !preferenceFor(p) && ids.has(key(p))}
                     toggle={togglePackage}
                 />
             )}
@@ -989,7 +990,13 @@ function App({
                         </span>
                     )}
                 </div>
-                <small title={p.description}>{p.description || p.id}</small>
+                {p.possible_update ? (
+                    <small className="caution" title={t("possibleHint")}>
+                        {t("possibleUpdate")}
+                    </small>
+                ) : (
+                    <small title={p.description}>{p.description || p.id}</small>
+                )}
             </div>
         </div>
     );
@@ -1717,6 +1724,15 @@ function App({
                                                   ? t("retry")
                                                   : item.description}
                                         </p>
+                                        {item.possible_update && !infoLoading && !infoFailed && (
+                                            <div className="manual-update">
+                                                <strong className="caution">
+                                                    {t("possibleUpdate")}
+                                                </strong>
+                                                <p>{t("possibleHint")}</p>
+                                                {!item.pinned && menu(item, true)}
+                                            </div>
+                                        )}
                                         <div className={op ? "install-block" : undefined}>
                                             {item.latest &&
                                                 (!item.current || item.latest !== item.current) && (

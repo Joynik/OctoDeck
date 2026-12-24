@@ -26,7 +26,12 @@ export function useUpdatePolicy(installed: Package[]) {
         [installed, always, rules, clock],
     );
     const updates = useMemo(
-        () => installed.filter((p) => canUpgrade(p, exclusions)),
+        () =>
+            installed.filter(
+                (p) =>
+                    canUpgrade(p, exclusions) ||
+                    (p.possible_update && !p.pinned && !exclusions.has(key(p))),
+            ),
         [installed, exclusions],
     );
     const toggleExclude = useCallback(

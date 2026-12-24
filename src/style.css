@@ -761,6 +761,19 @@ h2 {
 .trust {
     color: var(--green);
 }
+.manual-update {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-block: 12px;
+}
+.manual-update p {
+    margin: 0;
+    color: var(--quiet);
+    line-height: 1.45;
+}
 .caution,
 .restart,
 .untrust {

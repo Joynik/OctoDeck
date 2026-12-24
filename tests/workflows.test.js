@@ -60,6 +60,7 @@ const allManagers = [
 let installedManagers = [...allManagers];
 let invalidPaths = [];
 let defaultPython;
+let possible = false;
 let tagged = false;
 let corruptSettings = false;
 let ollamaRunning = false;
@@ -92,6 +93,13 @@ const extra = {
     cask: true,
     outdated: false,
 };
+const candidate = {
+    ...extra,
+    current: "1",
+    latest: "3",
+    auto_updates: true,
+    possible_update: true,
+};
 mock.module("@tauri-apps/api/core", () => ({
     invoke: (cmd, args = {}) => {
         calls.push([cmd, args]);
@@ -113,7 +121,7 @@ mock.module("@tauri-apps/api/core", () => ({
             return Promise.resolve(args.next ?? { launch: true, removal: false });
         }
         if (cmd === "details" && args.id === "beta") {
-            return Promise.resolve({ ...extra, latest: "3" });
+            return Promise.resolve(possible ? candidate : { ...extra, latest: "3" });
         }
         if (cmd === "inventory_global" && args.manager === "mas" && delayedMas) {
             return delayedMas.promise;
@@ -274,20 +282,22 @@ mock.module("@tauri-apps/api/core", () => ({
                 ],
             },
             load: [
-                tagged
-                    ? [
-                          { ...pkg, dependencies: [["libdemo", false]] },
-                          {
-                              ...pkg,
-                              name: "LibDemo",
-                              id: "libdemo",
-                              dependency: true,
-                              outdated: false,
-                          },
-                      ]
-                    : args.catalog
-                      ? [pkg, extra]
-                      : [pkg],
+                possible
+                    ? [pkg, candidate]
+                    : tagged
+                      ? [
+                            { ...pkg, dependencies: [["libdemo", false]] },
+                            {
+                                ...pkg,
+                                name: "LibDemo",
+                                id: "libdemo",
+                                dependency: true,
+                                outdated: false,
+                            },
+                        ]
+                      : args.catalog
+                        ? [pkg, extra]
+                        : [pkg],
                 "",
             ],
             release_notes: [
@@ -350,6 +360,7 @@ function appTest(name, scenario, options = {}) {
             localStorage.clear();
             installedManagers = allManagers.filter((m) => !options.missing?.includes(m));
             invalidPaths = options.invalidPaths ?? [];
+            possible = !!options.possible;
             tagged = !!options.tagged;
             if (tagged) {
                 localStorage.setItem(
@@ -398,6 +409,31 @@ function appTest(name, scenario, options = {}) {
         options.timeout,
     );
 }
+appTest(
+    "possible cask updates require manual confirmation and stay out of batches",
+    async () => {
+        await click("Updates");
+        const selector = 'tr[data-id="true:beta"]';
+        await waitFor(() =>
+            document.querySelector(selector)?.textContent.includes("Possible update"),
+        );
+        await click("Select filtered");
+        expect(button("Update selected").textContent).toContain("1");
+        document.querySelector(selector).click();
+        await click("Update via Homebrew");
+        await waitFor(() => document.querySelector('[role="dialog"]'));
+        expect(calls.some(([cmd]) => cmd === "manage")).toBe(false);
+        await click("Reinstall");
+        await waitFor(() => calls.some(([cmd]) => cmd === "manage"));
+        expect(calls.find(([cmd]) => cmd === "manage")[1]).toMatchObject({
+            id: "beta",
+            action: "reinstall",
+            confirmed: "3",
+            expected: "1",
+        });
+    },
+    { possible: true },
+);
 appTest(
     "a slow startup refresh allows navigation and does not enqueue abandoned catalog pages",
     async () => {

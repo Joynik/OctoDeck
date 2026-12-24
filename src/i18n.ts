@@ -1052,6 +1052,18 @@ export const labels = {
         "Обновите список и повторите попытку",
         "Оновіть список і спробуйте ще раз",
     ],
+    possibleUpdate: ["Possible update", "Возможно обновление", "Можливе оновлення"],
+    manualBrewUpdate: ["Update via Homebrew", "Обновить через Homebrew", "Оновити через Homebrew"],
+    possibleHint: [
+        "The catalog is newer than the Homebrew record. The app may have updated itself. Manual update only.",
+        "Версия в каталоге новее записи Homebrew. Приложение могло обновиться само. Доступно только ручное обновление.",
+        "Версія в каталозі новіша за запис Homebrew. Програма могла оновитися сама. Доступне лише ручне оновлення.",
+    ],
+    possibleRisk: [
+        "Check the version in the app first. Reinstalling from the catalog could downgrade it.",
+        "Сначала проверьте версию в самом приложении. Переустановка из каталога может вернуть более старую версию.",
+        "Спочатку перевірте версію в програмі. Перевстановлення з каталогу може повернути старішу версію.",
+    ],
     outdated: ["Update available", "Есть обновление", "Є оновлення"],
     thisMac: ["This Mac", "Этот Mac", "Цей Mac"],
 } satisfies Record<string, [string, string, string]>;

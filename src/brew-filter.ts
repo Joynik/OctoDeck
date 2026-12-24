@@ -93,7 +93,13 @@ export function useBrewFilter({
                 (!currentSource || p.tap === currentSource) &&
                 (!group || memberships.get(key(p))?.includes(group)) &&
                 (!status ||
-                    [false, p.outdated, p.pinned, problem(p), exclusions.has(key(p))][status]) &&
+                    [
+                        false,
+                        p.outdated || p.possible_update,
+                        p.pinned,
+                        problem(p),
+                        exclusions.has(key(p)),
+                    ][status]) &&
                 (!browsing || !hideInstalled || !p.current) &&
                 (!kind || kind === (p.cask ? 2 : 1)) &&
                 (!term ||

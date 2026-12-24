@@ -25,6 +25,7 @@ import { UpdateEye } from "./update-eye";
 
 type Item = Package;
 type Props = {
+    manual?: boolean;
     item: Item;
     installed: Item[];
     excluded: boolean;
@@ -42,6 +43,7 @@ type Props = {
 type Action = "pin" | "unpin" | "reinstall" | "uninstall" | "purge";
 
 export function PackageActions({
+    manual,
     item,
     excluded,
     toggleExclude,
@@ -136,7 +138,10 @@ export function PackageActions({
     const previewPurge = useCallback(() => act("purge", null), [act]);
     const remove = useCallback(() => plan && act(plan.action, plan.text), [act, plan]);
     const askReinstall = useCallback(() => setConfirmReinstall(true), []);
-    const reinstall = useCallback(() => act("reinstall", null), [act]);
+    const reinstall = useCallback(
+        () => act("reinstall", item.possible_update ? item.latest : null),
+        [act, item.possible_update, item.latest],
+    );
     const change = useCallback(() => execute(item), [execute, item]);
     const exclude = useCallback(() => toggleExclude(item), [toggleExclude, item]);
     const close = useCallback(
@@ -149,78 +154,85 @@ export function PackageActions({
     );
     return (
         <>
-            <DropdownMenu label={t("actions") + " · " + item.name} icon={Ellipsis}>
-                <DropdownMenuLabel>
-                    {item.name} · {t(cask ? "cask" : "formula")}
-                </DropdownMenuLabel>
-                {(!item.current || (item.outdated && !pinned && !excluded)) && (
-                    <Entry disabled={!canSubmit} onSelect={change}>
-                        <Download />
-                        {t(item.current ? "upgrade" : "install")}
-                    </Entry>
-                )}
-                <Entry disabled={busy || pinned} onSelect={versions}>
-                    <History />
-                    {t("selectVersion")}
-                </Entry>
-                {item.current && (
-                    <Entry disabled={busy || pinned} onSelect={sources}>
-                        <GitFork />
-                        {t("switchSource")}
-                    </Entry>
-                )}
-                {item.current && (
-                    <>
-                        <Entry onSelect={exclude} disabled={busy}>
-                            <UpdateEye excluded={excluded} />
-                            {t(excluded ? "include" : "exclude")}
+            {manual ? (
+                <Button variant="outline" disabled={!canSubmit} onClick={askReinstall}>
+                    <RefreshCw />
+                    {t("manualBrewUpdate")}
+                </Button>
+            ) : (
+                <DropdownMenu label={t("actions") + " · " + item.name} icon={Ellipsis}>
+                    <DropdownMenuLabel>
+                        {item.name} · {t(cask ? "cask" : "formula")}
+                    </DropdownMenuLabel>
+                    {(!item.current || (item.outdated && !pinned && !excluded)) && (
+                        <Entry disabled={!canSubmit} onSelect={change}>
+                            <Download />
+                            {t(item.current ? "upgrade" : "install")}
                         </Entry>
-                        {item.outdated && !pinned && !excluded && (
-                            <>
-                                {item.latest && (
-                                    <Entry onSelect={skip} disabled={!canSubmit}>
-                                        <SkipForward />
-                                        {t("skipVersion")} · {item.latest}
+                    )}
+                    <Entry disabled={busy || pinned} onSelect={versions}>
+                        <History />
+                        {t("selectVersion")}
+                    </Entry>
+                    {item.current && (
+                        <Entry disabled={busy || pinned} onSelect={sources}>
+                            <GitFork />
+                            {t("switchSource")}
+                        </Entry>
+                    )}
+                    {item.current && (
+                        <>
+                            <Entry onSelect={exclude} disabled={busy}>
+                                <UpdateEye excluded={excluded} />
+                                {t(excluded ? "include" : "exclude")}
+                            </Entry>
+                            {item.outdated && !pinned && !excluded && (
+                                <>
+                                    {item.latest && (
+                                        <Entry onSelect={skip} disabled={!canSubmit}>
+                                            <SkipForward />
+                                            {t("skipVersion")} · {item.latest}
+                                        </Entry>
+                                    )}
+                                    <Entry onSelect={delay} disabled={!canSubmit}>
+                                        <Clock3 />
+                                        {t("deferWeek")}
                                     </Entry>
-                                )}
-                                <Entry onSelect={delay} disabled={!canSubmit}>
-                                    <Clock3 />
-                                    {t("deferWeek")}
-                                </Entry>
-                            </>
-                        )}
-                        <Entry onSelect={togglePin} disabled={!canSubmit}>
-                            <Pin />
-                            {t(pinned ? "unpin" : "pin")}
-                        </Entry>
-                        {!pinned && (
-                            <>
-                                <Entry onSelect={askReinstall} disabled={!canSubmit}>
-                                    <RefreshCw />
-                                    {t("reinstall")}
-                                </Entry>
-                                <Entry
-                                    className="danger"
-                                    onSelect={previewRemoval}
-                                    disabled={busy || !!dependents.length}
-                                >
-                                    <Trash2 />
-                                    {t(preparing ? "checking" : "remove")}
-                                </Entry>
-                                <Entry
-                                    className="danger"
-                                    onSelect={previewPurge}
-                                    disabled={busy || !!dependents.length}
-                                >
-                                    <BrushCleaning />
-                                    {t(cask ? "purgeCask" : "purgeFormula")}
-                                </Entry>
-                                {!!dependents.length && <small>{t("required")}</small>}
-                            </>
-                        )}
-                    </>
-                )}
-            </DropdownMenu>
+                                </>
+                            )}
+                            <Entry onSelect={togglePin} disabled={!canSubmit}>
+                                <Pin />
+                                {t(pinned ? "unpin" : "pin")}
+                            </Entry>
+                            {!pinned && (
+                                <>
+                                    <Entry onSelect={askReinstall} disabled={!canSubmit}>
+                                        <RefreshCw />
+                                        {t(item.possible_update ? "manualBrewUpdate" : "reinstall")}
+                                    </Entry>
+                                    <Entry
+                                        className="danger"
+                                        onSelect={previewRemoval}
+                                        disabled={busy || !!dependents.length}
+                                    >
+                                        <Trash2 />
+                                        {t(preparing ? "checking" : "remove")}
+                                    </Entry>
+                                    <Entry
+                                        className="danger"
+                                        onSelect={previewPurge}
+                                        disabled={busy || !!dependents.length}
+                                    >
+                                        <BrushCleaning />
+                                        {t(cask ? "purgeCask" : "purgeFormula")}
+                                    </Entry>
+                                    {!!dependents.length && <small>{t("required")}</small>}
+                                </>
+                            )}
+                        </>
+                    )}
+                </DropdownMenu>
+            )}
             <Dialog.Root open={plan !== null || confirmReinstall} onOpenChange={close}>
                 <Dialog.Portal>
                     <Dialog.Overlay className="veil" />
@@ -232,7 +244,18 @@ export function PackageActions({
                             {id} · {t(cask ? "cask" : "formula")} · {item.current}
                         </Dialog.Description>
                         {confirmReinstall ? (
-                            <p>{t("reinstallNote")}</p>
+                            <>
+                                {item.possible_update && (
+                                    <>
+                                        <strong>
+                                            {item.current} → {item.latest}
+                                        </strong>
+                                        <p>{t("possibleRisk")}</p>
+                                        <code>brew reinstall --cask {item.id}</code>
+                                    </>
+                                )}
+                                <p>{t("reinstallNote")}</p>
+                            </>
                         ) : (
                             <>
                                 {purge && (
