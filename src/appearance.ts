@@ -20,7 +20,6 @@ export function usePreference(name: OptionName, limit: number) {
     return [value, change] as const;
 }
 export const optionalSections = [
-    "news",
     "favorites",
     "categories",
     "charts",
@@ -34,7 +33,7 @@ export const optionalSections = [
     "clean",
     "diagnostics",
 ] as const;
-const shared = ["news", "favorites"] as const;
+const shared = ["favorites"] as const;
 export function sidebarItems(group: Group) {
     if (group === "brew") {
         return optionalSections;

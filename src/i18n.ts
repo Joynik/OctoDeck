@@ -129,6 +129,7 @@ export const labels = {
         "Источник ограничивает изменение пакета.",
         "Джерело обмежує зміну пакунка.",
     ],
+    sharedStars: ["Shared favorites", "Всё избранное", "Все обране"],
     resetFilters: ["Reset filters", "Сбросить фильтры", "Скинути фільтри"],
     resetPath: [
         "Choose another file or reset the path",

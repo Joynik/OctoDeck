@@ -27,6 +27,7 @@ import { createRoot } from "react-dom/client";
 
 import { CatalogContext, categories, useCatalogMetadata } from "@/catalog";
 import { InventoryBody, InventoryScroll } from "@/components/inventory-list";
+import { Library, Watch } from "@/components/library";
 import {
     ecosystem,
     ecosystemMembers,
@@ -199,8 +200,17 @@ function App({
     const [layout, setLayout] = usePreference("view", 2);
     const toggleLayout = useCallback(() => setLayout(1 - layout), [layout, setLayout]);
 
-    const [screen, setScreen] = useState<"startup" | "dashboard" | "workspace">("startup");
-    const dashboard = screen !== "workspace";
+    const [screen, setScreen] = useState<
+        "startup" | "dashboard" | "workspace" | "news" | "history" | "stars"
+    >("startup");
+    const dashboard = screen === "dashboard" || screen === "startup";
+    const shared = dashboard || screen === "workspace" ? "" : screen;
+    const previousScreen = React.useRef<"dashboard" | "workspace">("dashboard");
+    React.useLayoutEffect(() => {
+        if (!shared) {
+            previousScreen.current = dashboard ? "dashboard" : "workspace";
+        }
+    }, [shared, dashboard]);
     const openWorkspace = useCallback(() => setScreen("workspace"), []);
     const openDashboard = useCallback(() => setScreen("dashboard"), []);
     const [view, setView] = useState<View>("installed");
@@ -222,8 +232,8 @@ function App({
     const { selection, chooseVersion, closeVersion, preferenceFor, rememberSource } =
         useBrewSources();
 
-    const macApps = (globalPage ? view : pages[tab]) === "macApps";
-    const news = pages[tab] === "news";
+    const macApps = !shared && (globalPage ? view : pages[tab]) === "macApps";
+    const news = shared === "news";
     const [following, follow] = useState(() => saved("following"));
     const toggleFollow = useCallback(
         (repo: string) => {
@@ -237,7 +247,8 @@ function App({
     );
     const taps = pages[tab] === "taps";
     const changes = pages[tab] === "changes";
-    const operational = macApps || globalPage || changes || news || (tab >= 3 && tab < 10);
+    const operational =
+        !!shared || macApps || globalPage || changes || news || (tab >= 3 && tab < 10);
     const browsing = taps || (!macApps && !changes && !news && (tab === 2 || tab >= 10));
     const [favorites, saveFavorites] = useState(() => saved("favorites"));
     const { left, hideRight, setRight, drag, collapse, toggleDetails, widths } = usePanelLayout();
@@ -694,10 +705,12 @@ function App({
         },
         [navigate],
     );
+    const [manualRefresh, refreshing] = useState(false);
     const refresh = useCallback(
         function () {
             reloadFeed((v) => v + 1);
-            void load(browsing);
+            refreshing(true);
+            void load(browsing).finally(() => refreshing(false));
         },
         [load, browsing, reloadFeed],
     );
@@ -876,45 +889,29 @@ function App({
         },
         [toggleSection, title, restore, view, manager],
     );
-    const historyActive = !dashboard && (globalPage ? view : title) === "history";
-    const previousPage = React.useRef({ tab, view, dashboard });
-    const toggleHistory = useCallback(() => {
-        openWorkspace();
-        if (!historyActive) {
-            previousPage.current = { tab, view, dashboard };
-        }
-        if (globalPage) {
-            setView(
-                historyActive
-                    ? hidden.includes(sidebarKey(groupFor(manager), previousPage.current.view))
-                        ? "installed"
-                        : previousPage.current.view
-                    : "history",
-            );
-        } else {
-            navigate(
-                historyActive
-                    ? hidden.includes(pages[previousPage.current.tab])
-                        ? 0
-                        : previousPage.current.tab
-                    : pages.indexOf("history"),
-            );
-        }
-        if (historyActive && previousPage.current.dashboard) {
-            openDashboard();
-        }
-    }, [
-        openWorkspace,
-        hidden,
-        manager,
-        historyActive,
-        tab,
-        view,
-        globalPage,
-        navigate,
-        dashboard,
-        openDashboard,
-    ]);
+    const toggleHistory = useCallback(
+        () => setScreen((current) => (current === "history" ? previousScreen.current : "history")),
+        [],
+    );
+    const openNews = useCallback(() => setScreen("news"), []);
+    const openStars = useCallback(() => setScreen("stars"), []);
+    const [, refreshStars] = React.useReducer((n) => n + 1, 0);
+    const removeStar = useCallback(
+        (id: string) => {
+            if (id.startsWith("brew:")) {
+                const remaining = favorites.filter((k) => k !== id.slice(5));
+                save("favorites", remaining);
+                saveFavorites(remaining);
+            } else {
+                save(
+                    "globalFavorites",
+                    saved("globalFavorites").filter((k) => k !== id),
+                );
+                refreshStars();
+            }
+        },
+        [favorites],
+    );
     useIssue(
         "ToolAtlas",
         problem.includes("settings.previous.json")
@@ -1070,7 +1067,8 @@ function App({
             {menu(p)}
         </div>
     );
-    const side = !hideRight && (globalPage || (!changes && !overview));
+    const side =
+        !hideRight && shared !== "stars" && (!!shared || globalPage || (!changes && !overview));
     const revealSide = useCallback(() => setRight(0), [setRight]);
     const inspectTap = useCallback(
         (id: string) => {
@@ -1104,17 +1102,6 @@ function App({
                         <img alt="" src={new URL("../src-tauri/mark.svg", import.meta.url).href} />
                         ToolAtlas
                     </strong>
-                    <Button
-                        size="icon"
-                        variant="ghost"
-                        hidden={settings || dashboard}
-                        onClick={collapse}
-                        aria-label={t("navigation")}
-                        title={t("navigation")}
-                    >
-                        <PanelLeft />
-                    </Button>
-
                     <div className="grow" />
                     <React.Suspense fallback={settings ? null : notificationSpace}>
                         <Notifications
@@ -1139,7 +1126,7 @@ function App({
                             title={t("refresh")}
                             aria-label={t("refresh")}
                         >
-                            <RefreshCw className={busy ? "animate-spin" : ""} />
+                            <RefreshCw className={manualRefresh ? "animate-spin" : ""} />
                         </Button>
                     )}
                     {settings ? (
@@ -1162,22 +1149,26 @@ function App({
                             >
                                 <Settings />
                             </Button>
-                            {!dashboard && (globalPage || (!changes && !overview)) && (
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={toggleDetails}
-                                    aria-label={t("details")}
-                                    title={t("details")}
-                                >
-                                    <PanelRight />
-                                </Button>
-                            )}
+                            {!dashboard &&
+                                shared !== "stars" &&
+                                (!!shared || globalPage || (!changes && !overview)) && (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={toggleDetails}
+                                        aria-label={t("details")}
+                                        title={t("details")}
+                                    >
+                                        <PanelRight />
+                                    </Button>
+                                )}
                         </>
                     )}
                 </header>
                 <ManagerRail
-                    historyActive={historyActive}
+                    shared={shared}
+                    openNews={openNews}
+                    openStars={openStars}
                     openDashboard={openDashboard}
                     toggleHistory={toggleHistory}
                     dashboard={dashboard}
@@ -1258,34 +1249,51 @@ function App({
                 {screen !== "startup" && (
                     <main
                         hidden={settings || dashboard}
+                        data-shared={shared}
                         className={operational ? "tool-page" : undefined}
                     >
-                        <nav>
-                            {!left && <div className="grip" data-side="0" onPointerDown={drag} />}
-                            <Managers
-                                hidden={hidden}
-                                enabled={enabled}
-                                status={availability}
-                                lang={lang}
-                                manager={manager}
-                                choose={switchManager}
-                                counts={globalCounts}
-                                view={view}
-                            />
-                            {!globalPage && (
-                                <BrewSidebar
-                                    hidden={hidden}
-                                    lang={lang}
-                                    tab={tab}
-                                    counts={counts}
-                                    switchTab={switchTab}
-                                />
-                            )}
-                            <footer>
-                                <Laptop />
-                                <span>{t("thisMac")} · arm64</span>
-                            </footer>
-                        </nav>
+                        {!shared && (
+                            <>
+                                <Button
+                                    size="icon"
+                                    variant="outline"
+                                    className="divider-toggle"
+                                    onClick={collapse}
+                                    aria-label={t("navigation")}
+                                    title={t("navigation")}
+                                >
+                                    <PanelLeft />
+                                </Button>
+                                <nav>
+                                    {!left && (
+                                        <div className="grip" data-side="0" onPointerDown={drag} />
+                                    )}
+                                    <Managers
+                                        hidden={hidden}
+                                        enabled={enabled}
+                                        status={availability}
+                                        lang={lang}
+                                        manager={manager}
+                                        choose={switchManager}
+                                        counts={globalCounts}
+                                        view={view}
+                                    />
+                                    {!globalPage && (
+                                        <BrewSidebar
+                                            hidden={hidden}
+                                            lang={lang}
+                                            tab={tab}
+                                            counts={counts}
+                                            switchTab={switchTab}
+                                        />
+                                    )}
+                                    <footer>
+                                        <Laptop />
+                                        <span>{t("thisMac")} · arm64</span>
+                                    </footer>
+                                </nav>
+                            </>
+                        )}
                         <React.Suspense fallback={t("loading")}>
                             {macApps ? (
                                 <MacApps
@@ -1300,7 +1308,14 @@ function App({
                                     drag={drag}
                                     reveal={revealSide}
                                 />
-                            ) : globalPage && view !== "history" && view !== "news" ? (
+                            ) : shared === "stars" ? (
+                                <Library
+                                    packages={packages}
+                                    lang={lang}
+                                    remove={removeStar}
+                                    python={python}
+                                />
+                            ) : !shared && globalPage ? (
                                 <GlobalPackages
                                     siblings={siblings}
                                     visit={switchManager}
@@ -1328,11 +1343,11 @@ function App({
                                     invalidateManager={invalidateManager}
                                     revision={revisions[manager] ?? 0}
                                 />
-                            ) : !globalPage && changes ? (
+                            ) : !shared && !globalPage && changes ? (
                                 <ChangeLog kind={kind} lang={lang} badge={badge}>
                                     {kindTabs}
                                 </ChangeLog>
-                            ) : (globalPage ? view === "news" : news) ? (
+                            ) : news ? (
                                 <News
                                     lang={lang}
                                     following={following}
@@ -1345,18 +1360,18 @@ function App({
                             ) : operational ? (
                                 <Operations
                                     before={before}
-                                    key={globalPage ? "shared-history" : title}
+                                    key={shared || title}
 
-                                    side={side && (globalPage || !taps || !item)}
+                                    side={side && (!!shared || !taps || !item)}
                                     drag={drag}
                                     reveal={revealSide}
                                     inspect={inspectTap}
                                     selected={selected}
-                                    page={globalPage ? "history" : tools[tab - 3]}
+                                    page={shared ? "history" : tools[tab - 3]}
                                     lang={lang}
                                     busy={
                                         !globalPage &&
-                                        title !== "history" &&
+                                        !shared &&
                                         (!!busy || (awaitingCatalog && !(stale && error)))
                                     }
                                     setBusy={setBusy}
@@ -1729,7 +1744,7 @@ function App({
                                 </>
                             )}
                         </React.Suspense>
-                        {!globalPage && side && (!operational || (taps && item)) && (
+                        {!shared && !globalPage && side && (!operational || (taps && item)) && (
                             <Side drag={drag} label={t("details")}>
                                 {item ? (
                                     <div className="inspector" key={key(item)}>
@@ -1751,6 +1766,12 @@ function App({
                                                     )}
                                                 </div>
                                                 {star(item)}
+                                                <Watch
+                                                    id={item.repository || "brew:" + key(item)}
+                                                    lang={lang}
+                                                    following={following}
+                                                    toggle={toggleFollow}
+                                                />
                                                 {menu(item)}
                                             </div>
                                         </React.Suspense>

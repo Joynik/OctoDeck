@@ -22,6 +22,7 @@ import { useIssue } from "@/issues";
 import { GlobalBatch } from "./global-batch";
 import { CachedVersions, type Operation, PackageControls, type RunAction } from "./global-controls";
 import { GlobalMetadata } from "./global-metadata";
+import { Watch } from "./library";
 import { type Locale, type Manager, ManagerIcon, managers, type View, viewLabel } from "./managers";
 import { type Submit } from "./operation-queue";
 import { Side, type SideProps } from "./side";
@@ -235,11 +236,19 @@ export function GlobalPackages({
             window.clearTimeout(timer);
         };
     }, [load, shouldCheck, invalidate, clearSelection, revision]);
+    const prefix = "@" + manager + ":";
+    const repos = React.useMemo(
+        () => following.filter((id) => id.startsWith(prefix)).map((id) => id.slice(prefix.length)),
+        [following, prefix],
+    );
+    const followRepo = useCallback((repo: string) => toggle(prefix + repo), [prefix, toggle]);
+    const [manualRefresh, refreshing] = useState(false);
     const refresh = useCallback(() => {
         wait(true);
         preview(undefined);
         report("");
-        void load(shouldCheck);
+        refreshing(true);
+        void load(shouldCheck).finally(() => refreshing(false));
     }, [load, shouldCheck]);
     const edit = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         selection.current++;
@@ -479,7 +488,7 @@ export function GlobalPackages({
                             onClick={refresh}
                             disabled={disabled || checking}
                         >
-                            <RefreshCw className={pending || checking ? "animate-spin" : ""} />
+                            <RefreshCw className={manualRefresh ? "animate-spin" : ""} />
                         </Button>
                     )}
                 </PageHeader>
@@ -749,6 +758,25 @@ export function GlobalPackages({
                                             <ManagerIcon manager={manager} original={original} />
                                             {item.name}
                                         </h2>
+                                        <div className="batch">
+                                            <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                title={t("favorites")}
+                                                aria-label={t("favorites")}
+                                                value={keyFor(manager, item)}
+                                                aria-pressed={starred.has(keyFor(manager, item))}
+                                                onClick={star}
+                                            >
+                                                <Star />
+                                            </Button>
+                                            <Watch
+                                                id={keyFor(manager, item)}
+                                                lang={lang}
+                                                following={following}
+                                                toggle={toggle}
+                                            />
+                                        </div>
                                         <PackageControls
                                             entry={item}
                                             focus={raw?.id ?? item.id}
@@ -773,8 +801,8 @@ export function GlobalPackages({
                                             item={item}
                                             lang={lang}
                                             browse={browse}
-                                            following={following}
-                                            toggle={toggle}
+                                            following={repos}
+                                            toggle={followRepo}
                                         />
                                     </>
                                 )}

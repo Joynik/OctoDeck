@@ -425,8 +425,10 @@ main nav {
     overflow-y: auto;
     scrollbar-width: thin;
 }
-.manager-rail > .manager-item:last-child {
+.manager-rail > [data-shortcut="history"] {
     margin-top: auto;
+}
+.manager-rail > .manager-item:last-child {
     margin-bottom: 0;
 }
 .manager-item {
@@ -2655,4 +2657,47 @@ main nav [data-slot="button"] {
 .python-paths button small {
     margin: 0;
     font-size: 0.85rem;
+}
+main[data-shared] {
+    position: relative;
+}
+main[data-shared]:not([data-shared=""], [hidden], .settings) {
+    grid-template-columns: minmax(0, 1fr) var(--right);
+}
+main .divider-toggle[data-slot="button"][data-size="icon"] {
+    position: absolute;
+    left: var(--left);
+    transform: translateX(-50%);
+    top: 16px;
+    width: 23px;
+    height: 24px;
+    background: var(--bg);
+    z-index: 6;
+}
+.manager-item button img.manager-logo {
+    width: 25px;
+    height: 25px;
+}
+.dark img.manager-logo:is([data-brand="skills"], [data-brand="mise"]) {
+    filter: brightness(0) invert(1);
+}
+.library-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 6px;
+    border-bottom: 1px solid var(--line);
+}
+.library-row .row-copy {
+    flex: 1;
+    min-width: 0;
+}
+.library-row .row-copy :is(b, small) {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.library-row small {
+    color: var(--quiet);
 }

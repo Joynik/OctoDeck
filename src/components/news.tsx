@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
+import { Library } from "./library";
+import { type Manager, managers } from "./managers";
 import { RowIcon } from "./media";
 import { Side, type SideProps } from "./side";
 
@@ -81,7 +83,12 @@ export function News({
     side,
     ...props
 }: Props & SideProps & { packages: Package[] }) {
-    const { lang, following } = props;
+    const { lang } = props;
+    const watches = React.useMemo(
+        () => props.following.filter((k) => !k.startsWith("@") && k.includes(":")),
+        [props.following],
+    );
+    const following = props.following.filter((k) => k.startsWith("@") || !k.includes(":"));
     const [selected, select] = useState("");
     const current = following.includes(selected) ? selected : following[0];
     const [epoch, refresh] = useState(0);
@@ -99,7 +106,7 @@ export function News({
             return undefined;
         }
         let active = true;
-        void releases(current)
+        void releases(current.slice(current.indexOf(":") + 1))
             .then((data) => active && update({ repo: current, epoch, data }))
             .catch(() => active && update({ repo: current, epoch, data: null }));
         return () => {
@@ -114,7 +121,7 @@ export function News({
     return (
         <>
             <section className="news">
-                <PageHeader title={labels.news[lang]} count={following.length}>
+                <PageHeader title={labels.news[lang]} count={props.following.length}>
                     <Button
                         size="icon"
                         variant="ghost"
@@ -126,7 +133,8 @@ export function News({
                         <RefreshCw />
                     </Button>
                 </PageHeader>
-                {!current && (
+                <Library packages={packages} lang={lang} watch={watches} remove={props.toggle} />
+                {!props.following.length && (
                     <p>
                         <Newspaper />
                         {labels.newsHint[lang]}
@@ -134,6 +142,8 @@ export function News({
                 )}
                 {following.map((repo) => {
                     const item = source(repo);
+                    const m = repo.slice(1, repo.indexOf(":")) as Manager;
+                    const display = repo.slice(repo.indexOf(":") + 1);
                     return (
                         <Button
                             className="data-row"
@@ -152,7 +162,14 @@ export function News({
                             )}
                             <span className="row-copy">
                                 <b>{item?.name ?? repo.split("/")[1]}</b>
-                                <small>{repo}</small>
+                                <small>
+                                    {item
+                                        ? "Homebrew"
+                                        : repo.startsWith("@") && Object.hasOwn(managers, m)
+                                          ? managers[m][0]
+                                          : "GitHub"}{" "}
+                                    · {display}
+                                </small>
                             </span>
                             {item && (
                                 <span className={item.cask ? "tag cask" : "tag"}>
@@ -169,7 +186,7 @@ export function News({
                         {current ? (
                             <>
                                 <h2>{source(current)?.name ?? current.split("/")[1]}</h2>
-                                <p>{current}</p>
+                                <p>{current.slice(current.indexOf(":") + 1)}</p>
                                 <Follow repository={current} {...props} />
                                 {data?.length ? (
                                     data.map((r, i) => (

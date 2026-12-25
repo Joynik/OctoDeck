@@ -599,6 +599,11 @@ appTest("favorites preserve the package and Formula has no Finder shortcut", asy
         "Actions · Alpha",
     );
     expect(document.querySelector("aside .primary-actions [value=finder]")).toBeNull();
+    await click("Shared favorites");
+    await waitFor(() => document.querySelector(".library-row")?.textContent.includes("Alpha"));
+    expect(document.querySelector("main nav")).toBeNull();
+    await click("Homebrew");
+    await click("Favorites");
     await click("By category");
     await waitFor(() => document.querySelector(".categories button"));
     expect(document.querySelectorAll(".categories button")).toHaveLength(1);
@@ -618,6 +623,7 @@ appTest(
             document.querySelector('.bar [title="Show cards"], .bar [title="Show list"]'),
         ).toBeTruthy();
         await click("History");
+        expect(document.querySelector("main nav")).toBeNull();
         expect(
             document.querySelector(".manager-rail [title=History]").getAttribute("aria-pressed"),
         ).toBe("true");
@@ -740,7 +746,7 @@ appTest("tap contents, version-specific notes and local subscriptions", async ()
     expect(document.querySelector(".news-reader details").textContent).toContain("newest changes");
     await click("Unfollow");
     expect(document.querySelectorAll(".news-reader details")).toHaveLength(0);
-    await click("Installed");
+    await click("Homebrew");
     await click("News");
     await waitFor(() => document.body.textContent.includes("follow its GitHub releases"));
 });
@@ -883,7 +889,7 @@ appTest("ecosystem order survives missing members, toggles and duplicates", asyn
 appTest("manager groups keep separate caches and show combined update counts", async () => {
     const rail = document.querySelector(".manager-rail");
     expect(rail.firstElementChild.querySelector("button").title).toBe("Dashboard");
-    expect(rail.lastElementChild.querySelector("button").title).toBe("History");
+    expect(rail.lastElementChild.querySelector("button").title).toBe("News");
     expect([...rail.querySelectorAll("button[data-view=installed]")].map((b) => b.value)).toEqual([
         "brew",
         "mas",
@@ -1677,9 +1683,10 @@ appTest(
         await tab("sidebarSections");
         const pane = document.querySelector(".settings");
         const item = (key) => pane.querySelector('.settings-grid button[value="' + key + '"]');
-        item("mas:news").click();
-        await waitFor(() => item("mas:news").getAttribute("aria-checked") === "false");
-        expect(item("news").getAttribute("aria-checked")).toBe("true");
+        expect(item("mas:news")).toBeNull();
+        item("mas:favorites").click();
+        await waitFor(() => item("mas:favorites").getAttribute("aria-checked") === "false");
+        expect(item("favorites").getAttribute("aria-checked")).toBe("true");
         await tab("security");
         await waitFor(() => item("launch").getAttribute("aria-checked") === "true");
         expect(item("removal").getAttribute("aria-checked")).toBe("false");

@@ -182,7 +182,7 @@ export function groupFor(manager: Manager): Group {
 export function ManagerIcon({ manager, original }: { manager: Manager; original: boolean }) {
     const Icon = managers[manager][1];
     return original ? (
-        <img className="manager-logo" src={logos[groupFor(manager)]} alt="" />
+        <img className="manager-logo" data-brand={manager} src={logos[groupFor(manager)]} alt="" />
     ) : (
         <Icon />
     );
@@ -232,7 +232,9 @@ export function ManagerRail({
     active,
     original,
     dashboard,
-    historyActive,
+    shared,
+    openNews,
+    openStars,
     openDashboard,
     toggleHistory,
     hidden,
@@ -240,7 +242,9 @@ export function ManagerRail({
     active: Manager | null;
     enabled: Group[];
     dashboard: boolean;
-    historyActive: boolean;
+    shared: string;
+    openNews: () => void;
+    openStars: () => void;
     openDashboard: () => void;
     toggleHistory: () => void;
     hidden: boolean;
@@ -250,14 +254,14 @@ export function ManagerRail({
 }) {
     const visit = useManagerClick(choose);
     const shortcut = (
-        name: "dashboard" | "history",
+        name: "dashboard" | "history" | "news" | "sharedStars",
         Icon: typeof History,
         selected: boolean,
         onClick: () => void,
     ) => {
         const title = labels[name][lang];
         return (
-            <div className="manager-item">
+            <div className="manager-item" data-shortcut={name}>
                 <Button
                     variant="ghost"
                     title={title}
@@ -266,7 +270,8 @@ export function ManagerRail({
                     onClick={onClick}
                 >
                     <Icon />
-                    {showLabels && title}
+                    {showLabels &&
+                        (name === "sharedStars" ? ["Stars", "Избр.", "Обране"][lang] : title)}
                 </Button>
             </div>
         );
@@ -282,7 +287,7 @@ export function ManagerRail({
             {shortcut("dashboard", LayoutDashboard, dashboard, openDashboard)}
             {ecosystems(enabled).map((source) => {
                 const members = ecosystemMembers(source, enabled, status);
-                const selected = !dashboard && !historyActive && members.includes(manager);
+                const selected = !dashboard && !shared && members.includes(manager);
                 const running =
                     active && members.includes(active)
                         ? managers[active][0] + " · " + labels.running[lang]
@@ -340,7 +345,9 @@ export function ManagerRail({
                     </div>
                 );
             })}
-            {shortcut("history", History, historyActive, toggleHistory)}
+            {shortcut("history", History, shared === "history", toggleHistory)}
+            {shortcut("sharedStars", Star, shared === "stars", openStars)}
+            {shortcut("news", Newspaper, shared === "news", openNews)}
         </nav>
     );
 }
@@ -366,6 +373,7 @@ export function Managers({
                 <strong className="manager-heading">{name}</strong>
                 {viewNames.map((v) => {
                     if (
+                        v === "news" ||
                         (v === "macApps" && source !== "mas") ||
                         hidden.includes(sidebarKey(groupFor(source), v)) ||
                         (source === "ollama" && v === "updates")

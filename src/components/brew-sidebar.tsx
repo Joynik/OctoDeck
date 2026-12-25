@@ -72,7 +72,7 @@ export function BrewSidebar({
     return (
         [
             ["brewCatalog", [11, 12, 13, 2]],
-            ["library", [0, 1, 10, 14]],
+            ["library", [0, 1, 10]],
             ["manageGroup", [3, 4, 16]],
             ["toolGroup", [6, 7, 8, 15]],
         ] as const
