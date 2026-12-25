@@ -4,7 +4,13 @@ import * as React from "react";
 
 import type { Package } from "@/brew-package";
 import { PageHeader } from "@/components/ui/page-header";
-import { applyPins, cachedInventory, type Inventory, readInventory } from "@/global-inventory";
+import {
+    applyPins,
+    cachedInventory,
+    type Inventory,
+    onBackgroundInventory,
+    readInventory,
+} from "@/global-inventory";
 import { labels } from "@/i18n";
 import type { Activity, RecordEntry } from "@/operation-types";
 import { saved } from "@/preferences";
@@ -57,6 +63,19 @@ function useSummaries(ids: Manager[], paused: boolean, report: Props["report"], 
         return cached;
     });
     const [failed, fail] = React.useState<Manager[]>([]);
+    React.useEffect(() => {
+        const subscriptions = ids.map((m) =>
+            onBackgroundInventory(m, m === "pip" ? python : undefined, (inventory) => {
+                set((prev) => ({ ...prev, [m]: summarize(m, inventory, true) }));
+                fail((prev) => prev.filter((id) => id !== m));
+            }),
+        );
+        return () => {
+            for (const unsubscribe of subscriptions) {
+                unsubscribe();
+            }
+        };
+    }, [ids, python]);
     React.useEffect(() => {
         if (paused) {
             return undefined;

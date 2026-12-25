@@ -476,6 +476,13 @@ test("a pip-only dashboard opens before interpreter discovery and remains visibl
         expect(calls.filter(([cmd]) => cmd === "reveal_window")).toHaveLength(1);
         deferredStatus.resolve({ installed: ["pip"], running: false });
         await waitFor(() => document.querySelector('.manager-rail [aria-label="Python"]'));
+        const { readInventory, publishBackgroundInventory } =
+            await import("../src/global-inventory");
+        await waitFor(() => document.querySelector(".ecosystem-stats .has-updates"));
+        const result = await readInventory("pip", undefined, true);
+        result.items = [];
+        expect(publishBackgroundInventory("pip", undefined, result)).toBe(true);
+        await waitFor(() => document.querySelector('.ecosystem-stats [aria-label="Updates 0"]'));
         expect(calls.filter(([cmd]) => cmd === "reveal_window")).toHaveLength(1);
     } finally {
         stop();
