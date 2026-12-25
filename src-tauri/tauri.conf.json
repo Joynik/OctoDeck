@@ -13,6 +13,7 @@
         "windows": [
             {
                 "title": "ToolAtlas",
+                "visible": false,
                 "width": 1240,
                 "height": 800,
                 "minWidth": 990,

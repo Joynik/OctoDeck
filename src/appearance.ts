@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 
 import { type Group, sidebarKey, sources } from "./components/managers";
 import { type OptionName, save, saved } from "./preferences";
@@ -79,7 +79,7 @@ export function useAppearance() {
         },
         [hidden],
     );
-    useEffect(() => {
+    useLayoutEffect(() => {
         document.documentElement.dataset.hidden = hidden.join(" ");
     }, [hidden]);
     const [lang, setLang] = usePreference("language", 3);
@@ -92,7 +92,7 @@ export function useAppearance() {
     const [font, setFont] = usePreference("font", 3);
     const [fontSize, setSize] = usePreference("fontSize", 5);
     const [motion, setMotion] = usePreference("motion", 4);
-    useEffect(() => {
+    useLayoutEffect(() => {
         document.documentElement.style.fontSize = [13, 12, 14, 15, 16][fontSize] + "px";
         document.documentElement.style.fontFamily = [
             "-apple-system, BlinkMacSystemFont, sans-serif",
@@ -103,7 +103,7 @@ export function useAppearance() {
         document.documentElement.style.setProperty("--row", [54, 45, 64][density] + "px");
     }, [fontSize, font, motion, density]);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         document.documentElement.lang = ["en", "ru", "uk"][lang];
         const media = matchMedia("(prefers-color-scheme: dark)");
         const update = () => {
@@ -116,7 +116,7 @@ export function useAppearance() {
         media.addEventListener("change", update);
         return () => media.removeEventListener("change", update);
     }, [lang, mode]);
-    useEffect(() => {
+    useLayoutEffect(() => {
         document.documentElement.dataset.accent = colors[accent];
     }, [accent]);
     const chooseAccent = useCallback(

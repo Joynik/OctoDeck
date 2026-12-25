@@ -65,6 +65,8 @@ let tagged = false;
 let corruptSettings = false;
 let ollamaRunning = false;
 const startup = Promise.withResolvers();
+let rejectUnlock = false;
+let deferredStatus;
 let firstLoad = true;
 let delayedMas;
 let slowInstall;
@@ -104,6 +106,11 @@ const candidate = {
 mock.module("@tauri-apps/api/core", () => ({
     invoke: (cmd, args = {}) => {
         calls.push([cmd, args]);
+        if (cmd === "manager_status" && deferredStatus) {
+            return args.startup
+                ? Promise.resolve({ partial: true, installed: [], running: false })
+                : deferredStatus.promise;
+        }
         if (cmd === "local_paths" && args.key === "python3") {
             defaultPython = args.reset ? undefined : args.interpreter;
         }
@@ -118,7 +125,17 @@ mock.module("@tauri-apps/api/core", () => ({
         if (cmd === "change" && args.id === "beta" && slowInstall) {
             return slowInstall.promise;
         }
+        if (cmd === "reveal_window") {
+            calls.at(-1)[1] = {
+                hasScreen: !!document.querySelector(
+                    ".dashboard h1,.settings [data-page],#root .h-screen button",
+                ),
+            };
+        }
         if (cmd === "security_rules") {
+            if (rejectUnlock && args.unlock) {
+                return Promise.reject(new Error("locked"));
+            }
             return Promise.resolve(args.next ?? { launch: true, removal: false });
         }
         if (cmd === "details" && args.id === "beta") {
@@ -445,10 +462,55 @@ appTest(
     },
     { possible: true },
 );
+test("a pip-only dashboard opens before interpreter discovery and remains visible", async () => {
+    const { mount } = await import("../src/main.tsx");
+    calls.length = 0;
+    localStorage.clear();
+    localStorage.setItem("enabledManagers", JSON.stringify(["pip"]));
+    deferredStatus = Promise.withResolvers();
+    const stop = mount(document.getElementById("root"));
+    try {
+        await waitFor(() => calls.some(([cmd, args]) => cmd === "manager_status" && !args.startup));
+        expect(document.querySelector(".dashboard h1")).toBeTruthy();
+        expect(document.querySelector(".settings")).toBeNull();
+        expect(calls.filter(([cmd]) => cmd === "reveal_window")).toHaveLength(1);
+        deferredStatus.resolve({ installed: ["pip"], running: false });
+        await waitFor(() => document.querySelector('.manager-rail [aria-label="Python"]'));
+        expect(calls.filter(([cmd]) => cmd === "reveal_window")).toHaveLength(1);
+    } finally {
+        stop();
+        deferredStatus = undefined;
+        localStorage.clear();
+    }
+});
+test("locked startup reveals only retry and never reads package data", async () => {
+    const { mount } = await import("../src/main.tsx");
+    calls.length = 0;
+    rejectUnlock = true;
+    const stop = mount(document.getElementById("root"));
+    try {
+        await waitFor(() => calls.some(([cmd]) => cmd === "reveal_window"));
+        expect(calls.find(([cmd]) => cmd === "reveal_window")[1].hasScreen).toBe(true);
+        expect(
+            calls.some(([cmd]) =>
+                ["preferences", "snapshot", "manager_status", "load"].includes(cmd),
+            ),
+        ).toBe(false);
+        expect(document.querySelector(".dashboard")).toBeNull();
+    } finally {
+        stop();
+        rejectUnlock = false;
+    }
+});
 appTest(
     "a slow startup refresh allows navigation and does not enqueue abandoned catalog pages",
     async () => {
         await waitFor(() => document.querySelector(".dashboard h1")?.textContent === "Dashboard");
+        await waitFor(() => calls.some(([cmd]) => cmd === "reveal_window"));
+        expect(calls.filter(([cmd]) => cmd === "reveal_window")).toEqual([
+            ["reveal_window", { hasScreen: true }],
+        ]);
+        expect(calls.find(([cmd]) => cmd === "manager_status")[1].startup).toEqual([]);
         expect(document.querySelector(".dashboard").textContent).toContain("Homebrew");
         expect(document.querySelector(".dashboard").textContent).toContain("Mac App Store");
         expect(document.querySelector(".dashboard").textContent).toContain("—");

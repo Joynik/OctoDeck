@@ -14,6 +14,12 @@ mod mac_apps;
 mod receipts;
 mod storage;
 
+#[tauri::command]
+fn reveal_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.show().map_err(|error| error.to_string())?;
+    window.set_focus().map_err(|error| error.to_string())
+}
+
 fn main() -> tauri::Result<()> {
     tauri::Builder::default()
         .manage(brew::Store::default())
@@ -25,6 +31,7 @@ fn main() -> tauri::Result<()> {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            reveal_window,
             auth::security_rules,
             brew::remote::remote_inventory,
             brew::remote::remote_action,

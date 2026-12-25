@@ -31,7 +31,6 @@ import { Library, Watch } from "@/components/library";
 import {
     ecosystem,
     ecosystemMembers,
-    enabledGroups,
     type Group,
     groupFor,
     type Manager,
@@ -70,6 +69,7 @@ import FilterPanel from "./components/brew-filters";
 import type { FilterChange } from "./components/brew-filters";
 import { BrewSidebar, pages } from "./components/brew-sidebar";
 import Choice from "./components/choice";
+import Dashboard from "./components/dashboard";
 import { Artwork, RowIcon, Source } from "./components/media";
 import { TagFilter } from "./components/tag-filter";
 import { KeyboardHint } from "./components/ui/keyboard-hint";
@@ -93,7 +93,6 @@ const Console = React.lazy(async () => ({
 
 const CategoryGrid = React.lazy(() => import("./components/category-grid"));
 
-const Dashboard = React.lazy(() => import("./components/dashboard"));
 const SettingsPage = React.lazy(() => import("./components/settings"));
 const PackageActions = React.lazy(async () => ({
     default: (await import("./components/package-actions")).PackageActions,
@@ -122,10 +121,12 @@ const Versions = React.lazy(async () => ({
 }));
 const pageSize = 60;
 function App({
+    ready,
     initial,
     snapshot,
     problem,
 }: {
+    ready: React.ReactNode;
     initial: ManagerStatus | null;
     snapshot: { time: number; rows: Package[] };
     problem: string;
@@ -1181,6 +1182,7 @@ function App({
                 {settings && (
                     <main className="settings">
                         <React.Suspense fallback={t("loading")}>
+                            {ready}
                             <SettingsPage
                                 libraryIds={libraryIds}
                                 installed={stale ? null : installed}
@@ -1223,6 +1225,7 @@ function App({
                 )}
                 {dashboard && !settings && (
                     <React.Suspense fallback={t("loading")}>
+                        {ready}
                         <Dashboard
                             lastCheck={lastCheck}
                             lang={lang}
@@ -1990,6 +1993,22 @@ function App({
         </CatalogContext.Provider>
     );
 }
+function firstFrame() {
+    let shown = false;
+    // Hidden webviews may suspend animation frames. Signal from the committed screen.
+    function FirstFrame() {
+        React.useEffect(() => {
+            if (!shown) {
+                shown = true;
+                void invoke("reveal_window")
+                    .catch(() => invoke("reveal_window"))
+                    .catch(() => diagnostic("renderError"));
+            }
+        }, []);
+        return null;
+    }
+    return <FirstFrame />;
+}
 export function mount(container: HTMLElement) {
     const root = createRoot(container);
     let active = true;
@@ -1998,7 +2017,8 @@ export function mount(container: HTMLElement) {
             root.render(node);
         }
     };
-    const start = () => void startApp(show, start);
+    const ready = firstFrame();
+    const start = () => void startApp(show, start, ready);
     start();
     return () => {
         active = false;
@@ -2006,7 +2026,11 @@ export function mount(container: HTMLElement) {
     };
 }
 
-async function startApp(show: (node: React.ReactNode) => void, retry: () => void) {
+async function startApp(
+    show: (node: React.ReactNode) => void,
+    retry: () => void,
+    ready: React.ReactNode,
+) {
     try {
         await invoke("security_rules", { unlock: true, next: null });
     } catch {
@@ -2017,6 +2041,7 @@ async function startApp(show: (node: React.ReactNode) => void, retry: () => void
               : 0;
         show(
             <div className="grid h-screen place-items-center">
+                {ready}
                 <Button variant="outline" onClick={retry}>
                     ToolAtlas · {labels.retry[lang]}
                 </Button>
@@ -2024,27 +2049,20 @@ async function startApp(show: (node: React.ReactNode) => void, retry: () => void
         );
         return;
     }
-    const pendingSnapshot = inventory();
-    let snapshot: Awaited<ReturnType<typeof inventory>>;
-    let initial: ManagerStatus | null = null;
-    const render = (problem: string) =>
-        show(<App initial={initial} snapshot={snapshot} problem={problem} />);
+    // A partial scan only checks local executables. Python and Ollama run after first paint.
+    const startup = Promise.all([
+        inventory(),
+        invoke<ManagerStatus>("manager_status", { startup: [] }).catch(() => null),
+    ]);
+    const render = (problem: string) => {
+        void startup.then(([snapshot, initial]) =>
+            show(<App ready={ready} initial={initial} snapshot={snapshot} problem={problem} />),
+        );
+    };
     try {
         await initialize(render);
-    } catch (e) {
-        [snapshot, initial] = await Promise.all([
-            pendingSnapshot,
-            invoke<ManagerStatus>("manager_status").catch(() => null),
-        ]);
-        render(String(e));
-        return;
+        render("");
+    } catch (error) {
+        render(String(error));
     }
-    const groups = enabledGroups(saved("enabledManagers"));
-    [snapshot, initial] = await Promise.all([
-        pendingSnapshot,
-        invoke<ManagerStatus>("manager_status", {
-            startup: groups[0] === "brew" ? ["brew"] : groups,
-        }).catch(() => null),
-    ]);
-    render("");
 }

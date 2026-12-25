@@ -51,7 +51,11 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
             ),
         [chosenGroups, availability, order],
     );
-    const settings = opened || !enabled.length;
+    const awaitingScan =
+        availability.partial &&
+        !failedScan &&
+        chosenGroups.some((g) => g === "pip" || g === "ollama");
+    const settings = opened || (!enabled.length && !awaitingScan);
     const inFlight = React.useRef(false);
     const checkedAt = React.useRef(0);
     const scanGeneration = React.useRef(0);
@@ -83,14 +87,12 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
             }
         }
     }, []);
-    const [deferredScan] = useState(
-        () => chosenGroups[0] === "brew" && chosenGroups.some((g) => g === "pip" || g === "ollama"),
-    );
+
     const scanned = React.useRef(false);
     useEffect(() => {
         if (
             (settings && Date.now() - checkedAt.current > 30000 && !inFlight.current) ||
-            (deferredScan && !scanned.current)
+            (awaitingScan && !scanned.current)
         ) {
             const timer = window.setTimeout(() => {
                 scanned.current = true;
@@ -99,7 +101,7 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
             return () => window.clearTimeout(timer);
         }
         return undefined;
-    }, [settings, scan, deferredScan]);
+    }, [settings, scan, awaitingScan]);
     useSettingsIssue(
         "ToolAtlas · " + labels.managerSections[lang],
         failedScan ? labels.scanFailed[lang] : "",
