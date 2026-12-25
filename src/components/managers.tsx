@@ -376,7 +376,7 @@ export function Managers({
                         v === "news" ||
                         (v === "macApps" && source !== "mas") ||
                         hidden.includes(sidebarKey(groupFor(source), v)) ||
-                        (source === "ollama" && v === "updates")
+                        (source === "ollama" && v === "catalog")
                     ) {
                         return null;
                     }

@@ -387,7 +387,13 @@ export const labels = {
         "Только просмотр. Этот Python не разрешает менять глобальные пакеты через pip.",
         "Лише перегляд. Цей Python не дозволяє змінювати глобальні пакунки через pip.",
     ],
-    localModels: ["Local models", "Локальные модели", "Локальні моделі"],
+    localModels: ["Models", "Модели", "Моделі"],
+    check: ["Check", "Проверить", "Перевірити"],
+    modelCheck: [
+        "Could not verify the registry manifest.",
+        "Не удалось проверить манифест модели в реестре.",
+        "Не вдалося перевірити маніфест моделі в реєстрі.",
+    ],
     downloadModel: ["Download model", "Загрузить модель", "Завантажити модель"],
     modelName: [
         "Model name, e.g. gemma3:4b",

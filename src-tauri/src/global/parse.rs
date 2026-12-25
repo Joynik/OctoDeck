@@ -5,6 +5,8 @@ use std::{fs, path::Path};
 
 #[derive(Default, Serialize)]
 pub(crate) struct Item {
+    #[serde(skip)]
+    pub(super) digest: String,
     pub id: String,
     pub name: String,
     pub(super) current: String,

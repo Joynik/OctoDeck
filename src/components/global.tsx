@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { CircleArrowUp, Download, Pin, RefreshCw, Search, Star } from "lucide-react";
+import { Dialog } from "radix-ui";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -171,7 +172,7 @@ export function GlobalPackages({
     const browse = view === "catalog";
     const updates = view === "updates";
     const shouldCheck =
-        !skills && !ollama && (updates || view === "installed" || view === "favorites");
+        !skills && (updates || (!ollama && (view === "installed" || view === "favorites")));
     const generation = React.useRef(0);
     const invalidate = useCallback(() => {
         generation.current++;
@@ -389,15 +390,23 @@ export function GlobalPackages({
         },
         [manager, reveal, uvx, data, pinVersion, invalidate, toggleHold],
     );
+    const [adding, setAdding] = useState(false);
+    const [model, setModel] = useState(() => pages.get("modelDraft")?.query ?? "");
+    const editModel = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+        const value = e.currentTarget.value;
+        setModel(value);
+        pages.set("modelDraft", { query: value, focus: "" });
+    }, []);
     const download = useCallback(
         (e: React.FormEvent) => {
             e.preventDefault();
-            const name = query.trim();
+            const name = model.trim();
             if (name && !pending) {
+                setAdding(false);
                 void run("install", name, name);
             }
         },
-        [query, pending, run],
+        [model, pending, run],
     );
     const begin = useCallback(() => void run("check", "", ""), [run]);
     const jobKey = useCallback(
@@ -441,7 +450,7 @@ export function GlobalPackages({
           : [];
     useIssue(
         managers[manager][0],
-        error === "ollamaOffline" || error === "sdkLicense"
+        error === "modelCheck" || error === "ollamaOffline" || error === "sdkLicense"
             ? t(error)
             : ollama && error === "invalid"
               ? t("modelInvalid")
@@ -476,6 +485,47 @@ export function GlobalPackages({
         <>
             <section className="global-packages">
                 <PageHeader title={t(viewLabel(manager, view))} count={rows.length}>
+                    {ollama && view === "installed" && (
+                        <Dialog.Root open={adding} onOpenChange={setAdding}>
+                            <Dialog.Trigger asChild>
+                                <Button>
+                                    <Download />
+                                    {t("downloadModel")}
+                                </Button>
+                            </Dialog.Trigger>
+                            <Dialog.Portal>
+                                <Dialog.Overlay className="veil" />
+                                <Dialog.Content className="confirmation modal">
+                                    <Dialog.Title>{t("downloadModel")}</Dialog.Title>
+                                    <Dialog.Description>{t("modelHint")}</Dialog.Description>
+                                    <form className="bar flex-wrap" onSubmit={download}>
+                                        <Input
+                                            className="flex-1"
+                                            aria-label={t("modelName")}
+                                            placeholder={t("modelName")}
+                                            value={model}
+                                            onChange={editModel}
+                                        />
+                                        <Button
+                                            type="submit"
+                                            disabled={
+                                                pending ||
+                                                !model.trim() ||
+                                                reserved.has(jobKey(model.trim()))
+                                            }
+                                        >
+                                            {t("check")}
+                                        </Button>
+                                        <Dialog.Close asChild>
+                                            <Button variant="outline" type="button">
+                                                {t("cancel")}
+                                            </Button>
+                                        </Dialog.Close>
+                                    </form>
+                                </Dialog.Content>
+                            </Dialog.Portal>
+                        </Dialog.Root>
+                    )}
                     {ollama && error === "ollamaOffline" && (
                         <StartOllama lang={lang} ready={refresh} />
                     )}
@@ -520,7 +570,7 @@ export function GlobalPackages({
                     </>
                 )}
                 {browse ? (
-                    <form className="bar flex-wrap" onSubmit={ollama ? download : lookup}>
+                    <form className="bar flex-wrap" onSubmit={lookup}>
                         <Input
                             className="flex-1"
                             value={query}
@@ -528,16 +578,9 @@ export function GlobalPackages({
                             placeholder={t(hint)}
                             aria-label={t(hint)}
                         />
-                        <Button
-                            type="submit"
-                            disabled={
-                                disabled ||
-                                !query.trim() ||
-                                (ollama && reserved.has(jobKey(query.trim())))
-                            }
-                        >
-                            {ollama ? <Download /> : <Search />}
-                            {t(ollama ? "downloadModel" : "search")}
+                        <Button type="submit" disabled={disabled || !query.trim()}>
+                            <Search />
+                            {t("search")}
                         </Button>
                     </form>
                 ) : (
@@ -573,7 +616,7 @@ export function GlobalPackages({
                         interpreter={interpreter}
                     />
                 )}
-                {browse && ollama && <p>{t("modelHint")}</p>}
+
                 {browse && manager === "android" && <p>{t("sdkHint")}</p>}
                 {browse && manager === "rustup" && <p>{t("rustupHint")}</p>}
                 {manager === "mise" && <p>{t("miseHint")}</p>}
@@ -584,7 +627,7 @@ export function GlobalPackages({
                 {npx && <p>{t("cacheHint")}</p>}
                 {uvx && <p>{t("uvxHint")}</p>}
                 {skills && browse && <p>{t("skillHint")}</p>}
-                {updates && !bunx && (
+                {updates && !bunx && !ollama && (
                     <GlobalBatch
                         key={query + ":" + tagFilter.index}
                         manager={manager}
@@ -650,6 +693,11 @@ export function GlobalPackages({
                                                     <div className="identity">
                                                         <div>
                                                             <b title={p.name}>{p.name}</b>
+                                                            {ollama && p.origin && (
+                                                                <span className="tag">
+                                                                    {p.origin}
+                                                                </span>
+                                                            )}
                                                             {(p.pinned || p.protected) && (
                                                                 <span className="tag pinned">
                                                                     <Pin />

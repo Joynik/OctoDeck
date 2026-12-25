@@ -156,7 +156,8 @@ fn list(manager: Manager) -> Result<Vec<Item>, String> {
 }
 fn check(manager: Manager, items: &mut [Item]) -> Result<(), String> {
     let output = match manager {
-        Android | Ollama => return Ok(()),
+        Android => return Ok(()),
+        Ollama => return ollama::check(items),
         Mise => return mise::check(items),
         Pnpm => return pnpm::check(items),
         Pip => return Err("invalid".into()),

@@ -53,6 +53,23 @@ fn parse(raw: &[u8]) -> Result<Vec<Item>, String> {
                 id: id.into(),
                 name: id.into(),
                 current: size,
+                origin: if model["remote_model"]
+                    .as_str()
+                    .is_some_and(|v| !v.is_empty())
+                    || model["remote_host"].as_str().is_some_and(|v| !v.is_empty())
+                    || id.ends_with(":cloud")
+                    || id.ends_with("-cloud")
+                {
+                    "Cloud"
+                } else {
+                    "Local"
+                }
+                .into(),
+                digest: model["digest"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .trim_start_matches("sha256:")
+                    .into(),
                 detail,
                 managed: valid(id),
                 upgradable: valid(id),
@@ -88,6 +105,89 @@ fn complete(raw: &[u8]) -> io::Result<()> {
     ))
 }
 
+fn manifest(id: &str) -> Option<String> {
+    if !valid(id) {
+        return None;
+    }
+    let (name, tag) = id.split_once(':').unwrap_or((id, "latest"));
+    let (registry, path) = match name.split('/').count() {
+        1 => ("registry.ollama.ai", format!("library/{name}")),
+        2 => ("registry.ollama.ai", name.to_owned()),
+        _ => {
+            let (host, path) = name.split_once('/')?;
+            if !matches!(host, "hf.co" | "huggingface.co" | "registry.ollama.ai") {
+                return None;
+            }
+            (host, path.to_owned())
+        }
+    };
+    Some(format!("https://{registry}/v2/{path}/manifests/{tag}"))
+}
+fn digest(headers: &str) -> Option<&str> {
+    headers.lines().find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        let value = value.trim().trim_start_matches("sha256:");
+        (matches!(
+            key.to_ascii_lowercase().as_str(),
+            "ollama-content-digest" | "docker-content-digest"
+        ) && value.len() == 64
+            && value.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then_some(value)
+    })
+}
+fn remote(id: &str) -> Result<String, String> {
+    let url = manifest(id).ok_or("invalid")?;
+    let out = journal::query(
+        Command::new("/usr/bin/curl").args([
+            "-q",
+            "-fsSI",
+            "--max-time",
+            "6",
+            "--proto",
+            "=https",
+            "-H",
+            "Accept: application/vnd.docker.distribution.manifest.v2+json",
+            &url,
+        ]),
+        8,
+    )
+    .map_err(|_| "modelCheck")?;
+    let headers = String::from_utf8_lossy(&out.stdout);
+    if !out.status.success()
+        || !headers
+            .lines()
+            .any(|line| line.starts_with("HTTP/") && line.split_whitespace().nth(1) == Some("200"))
+    {
+        return Err(if headers.contains(" 404") {
+            "invalid"
+        } else {
+            "modelCheck"
+        }
+        .into());
+    }
+    digest(&headers)
+        .map(str::to_owned)
+        .ok_or_else(|| "modelCheck".into())
+}
+pub(super) fn check(items: &mut [Item]) -> Result<(), String> {
+    let mut missed = false;
+    for row in items
+        .iter_mut()
+        .filter(|p| p.managed && p.origin != "Cloud" && p.digest.len() == 64)
+    {
+        match remote(&row.id) {
+            Ok(hash) if hash != row.digest => row.latest = hash[..12].into(),
+            Ok(_) => (),
+            Err(_) => missed = true,
+        }
+    }
+    if missed {
+        Err("modelCheck".into())
+    } else {
+        Ok(())
+    }
+}
+
 fn plan(op: &str, id: &str) -> Result<String, String> {
     if !valid(id) {
         return Err("invalid".into());
@@ -102,6 +202,9 @@ fn plan(op: &str, id: &str) -> Result<String, String> {
 pub(super) fn action(op: &str, id: &str, confirmed: Option<&str>) -> Result<String, String> {
     let display = plan(op, id)?;
     let Some(expected) = confirmed else {
+        if op == "install" {
+            remote(id)?;
+        }
         return Ok(display);
     };
     if expected != display || journal::active() {
@@ -169,6 +272,28 @@ mod tests {
             assert!(plan("install", name).is_err());
         }
         assert!(action("install", "mistral", Some("ollama pull other")).is_err());
+    }
+    #[test]
+    fn manifest_checks_are_scoped_and_do_not_pull_weights() {
+        assert_eq!(
+            manifest("a:7b").unwrap(),
+            "https://registry.ollama.ai/v2/library/a/manifests/7b"
+        );
+        assert_eq!(
+            manifest("team/a").unwrap(),
+            "https://registry.ollama.ai/v2/team/a/manifests/latest"
+        );
+        assert!(manifest("evil.example/team/a").is_none());
+        assert!(manifest("../a").is_none());
+        let hash = "b".repeat(64);
+        assert_eq!(
+            digest(&format!("Ollama-Content-Digest: {hash}")),
+            Some(hash.as_str())
+        );
+        assert_eq!(digest("Ollama-Content-Digest: short"), None);
+        let items =
+            parse(br#"{"models":[{"name":"test:cloud","size":2,"remote_model":"x"}]}"#).unwrap();
+        assert_eq!(items[0].origin, "Cloud");
     }
     #[test]
     fn stream_requires_final_success() {

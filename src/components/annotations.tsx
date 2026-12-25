@@ -1,4 +1,5 @@
 import { Check, Plus, Tag, Tags, Trash2, X } from "lucide-react";
+import { Popover } from "radix-ui";
 import * as React from "react";
 
 import { annotate, editTag } from "@/annotations";
@@ -166,35 +167,53 @@ export function AnnotationEditor({ lang, id }: Required<Props>) {
         }
     }, [id]);
     React.useEffect(() => note, [note]);
+    const [open, setOpen] = React.useState(false);
+    const close = React.useCallback(() => setOpen(false), []);
     return (
-        <details key={id} className="package-notes">
-            <summary>
-                <Tags size={14} /> {labels.tags[lang]} · {labels.notes[lang]}{" "}
-                {entry?.tags.join(", ")}
-            </summary>
-            <Input
-                aria-label={labels.notes[lang]}
-                placeholder={labels.notes[lang]}
-                maxLength={1000}
-                defaultValue={entry?.note}
-                onChange={editNote}
-                onBlur={note}
-            />
-            <div className="flex flex-wrap gap-1">
-                {tags.map((name) => (
-                    <Button
-                        key={name}
-                        size="sm"
-                        variant={entry?.tags.includes(name) ? "secondary" : "outline"}
-                        aria-pressed={!!entry?.tags.includes(name)}
-                        value={name}
-                        onClick={toggle}
-                    >
-                        {name}
-                    </Button>
-                ))}
+        <React.Fragment key={id}>
+            <details className="package-notes">
+                <summary>{labels.notes[lang]}</summary>{" "}
+                <Input
+                    aria-label={labels.notes[lang]}
+                    placeholder={labels.notes[lang]}
+                    maxLength={1000}
+                    defaultValue={entry?.note}
+                    onChange={editNote}
+                    onBlur={note}
+                />
+            </details>
+            <div className="package-notes">
+                <div className="batch">
+                    <Tags size={14} />
+                    {labels.tags[lang]}
+                    <Popover.Root open={open} onOpenChange={setOpen}>
+                        <Popover.Trigger asChild>
+                            <Button size="icon" variant="outline" title={labels.newTag[lang]}>
+                                <Plus />
+                            </Button>
+                        </Popover.Trigger>
+                        <Popover.Portal>
+                            <Popover.Content className="popup" collisionPadding={12} sideOffset={6}>
+                                <TagForm id={id} lang={lang} close={close} />
+                            </Popover.Content>
+                        </Popover.Portal>
+                    </Popover.Root>
+                </div>{" "}
+                <div className="flex flex-wrap gap-1">
+                    {tags.map((name) => (
+                        <Button
+                            key={name}
+                            size="sm"
+                            variant={entry?.tags.includes(name) ? "secondary" : "outline"}
+                            aria-pressed={!!entry?.tags.includes(name)}
+                            value={name}
+                            onClick={toggle}
+                        >
+                            {name}
+                        </Button>
+                    ))}
+                </div>
             </div>
-            <TagForm id={id} lang={lang} />
-        </details>
+        </React.Fragment>
     );
 }
