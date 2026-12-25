@@ -7,6 +7,14 @@ use std::process::Command;
 mod tests {
     use super::*;
     #[test]
+    fn remote_uninstall_keeps_dependencies() {
+        let cmd = transport("host.local", "uninstall --formula foo").unwrap();
+        assert_eq!(
+            cmd.get_args().last().unwrap(),
+            "HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_AUTOREMOVE=1 /opt/homebrew/bin/brew uninstall --formula foo"
+        );
+    }
+    #[test]
     fn ssh_targets_are_data_only() {
         for host in [
             "-F", "a b", "a@b@c", "user@-x", "a;whoami", "@host", "a%h", "a..b",
@@ -76,7 +84,7 @@ fn transport(host: &str, args: &str) -> Result<Command, String> {
         host,
     ]);
     cmd.arg(format!(
-        "HOMEBREW_NO_AUTO_UPDATE=1 /opt/homebrew/bin/brew {args}"
+        "HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_AUTOREMOVE=1 /opt/homebrew/bin/brew {args}"
     ));
     Ok(cmd)
 }
