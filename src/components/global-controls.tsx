@@ -6,6 +6,7 @@ import {
     PackagePlus,
     Pin,
     PinOff,
+    RefreshCw,
     Trash2,
 } from "lucide-react";
 import * as React from "react";
@@ -39,6 +40,8 @@ export function PackageControls({
     disabled,
     lang,
     run,
+    checkStore,
+    checking,
     menu = false,
 }: Locale & {
     entry: Entry;
@@ -47,6 +50,8 @@ export function PackageControls({
     installed: boolean;
     disabled: boolean;
     run: RunAction;
+    checkStore?: () => void;
+    checking?: boolean;
     menu?: boolean;
 }) {
     const t = (key: keyof typeof labels) => labels[key][lang];
@@ -144,6 +149,12 @@ export function PackageControls({
     const holdOnly = actions.length === 1 && (actions[0].op === "pin" || actions[0].op === "unpin");
     return (
         <div className={holdOnly ? "hold-action" : "primary-actions"}>
+            {store && installed && !entry.latest && !pinned && checkStore && (
+                <Button variant="outline" disabled={disabled || checking} onClick={checkStore}>
+                    <RefreshCw className={checking ? "animate-spin" : ""} />
+                    {t(checking ? "checking" : "checkGlobal")}
+                </Button>
+            )}
             {actions.map(({ op, label, icon: Icon }) => {
                 const primary = op === "upgrade" || op === "install";
                 return (

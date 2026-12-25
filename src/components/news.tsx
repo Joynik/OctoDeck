@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { BellMinus, BellPlus, Newspaper, RefreshCw } from "lucide-react";
+import { Newspaper, RefreshCw } from "lucide-react";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
-import { Library } from "./library";
+import { Library, Watch } from "./library";
 import { type Manager, managers } from "./managers";
 import { RowIcon } from "./media";
 import { Side, type SideProps } from "./side";
@@ -27,17 +27,6 @@ function releases(repo: string) {
     }
     return task;
 }
-function Follow({ lang, following, toggle, repository }: { repository: string } & Props) {
-    const active = following.includes(repository);
-    const flip = useCallback(() => toggle(repository), [toggle, repository]);
-    return (
-        <Button variant="outline" size="sm" aria-pressed={active} onClick={flip}>
-            {active ? <BellMinus /> : <BellPlus />}
-            {labels[active ? "unsubscribe" : "subscribe"][lang]}
-        </Button>
-    );
-}
-
 export function ReleaseNotes({
     repository,
     version,
@@ -59,8 +48,10 @@ export function ReleaseNotes({
     useIssue("GitHub · " + repository, list === null ? labels.offlineFeed[lang] : "");
     return (
         <>
-            <h3>{repository}</h3>
-            <Follow repository={repository} {...props} />
+            <div className="release-heading">
+                <h3>{repository}</h3>
+                <Watch id={repository} {...props} />
+            </div>
             {release ? (
                 <>
                     {!match && version && <p>{labels.otherRelease[lang]}</p>}
@@ -193,8 +184,10 @@ export function News({
                         {current ? (
                             <>
                                 <h2>{source(current)?.name ?? current.split("/")[1]}</h2>
-                                <p>{current.slice(current.indexOf(":") + 1)}</p>
-                                <Follow repository={current} {...props} />
+                                <div className="release-heading">
+                                    <p>{current.slice(current.indexOf(":") + 1)}</p>
+                                    <Watch id={current} {...props} />
+                                </div>
                                 {data?.length ? (
                                     data.map((r, i) => (
                                         <details open={i === 0} key={r.tag}>

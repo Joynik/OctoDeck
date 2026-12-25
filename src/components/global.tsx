@@ -491,47 +491,6 @@ export function GlobalPackages({
         <>
             <section className="global-packages">
                 <PageHeader title={t(viewLabel(manager, view))} count={rows.length}>
-                    {ollama && view === "installed" && (
-                        <Dialog.Root open={adding} onOpenChange={setAdding}>
-                            <Dialog.Trigger asChild>
-                                <Button>
-                                    <Download />
-                                    {t("downloadModel")}
-                                </Button>
-                            </Dialog.Trigger>
-                            <Dialog.Portal>
-                                <Dialog.Overlay className="veil" />
-                                <Dialog.Content className="confirmation modal">
-                                    <Dialog.Title>{t("downloadModel")}</Dialog.Title>
-                                    <Dialog.Description>{t("modelHint")}</Dialog.Description>
-                                    <form className="bar flex-wrap" onSubmit={download}>
-                                        <Input
-                                            className="flex-1"
-                                            aria-label={t("modelName")}
-                                            placeholder={t("modelName")}
-                                            value={model}
-                                            onChange={editModel}
-                                        />
-                                        <Button
-                                            type="submit"
-                                            disabled={
-                                                pending ||
-                                                !model.trim() ||
-                                                reserved.has(jobKey(model.trim()))
-                                            }
-                                        >
-                                            {t("check")}
-                                        </Button>
-                                        <Dialog.Close asChild>
-                                            <Button variant="outline" type="button">
-                                                {t("cancel")}
-                                            </Button>
-                                        </Dialog.Close>
-                                    </form>
-                                </Dialog.Content>
-                            </Dialog.Portal>
-                        </Dialog.Root>
-                    )}
                     {ollama && error === "ollamaOffline" && (
                         <StartOllama lang={lang} ready={refresh} />
                     )}
@@ -549,7 +508,7 @@ export function GlobalPackages({
                     )}
                 </PageHeader>
                 {data?.python && (
-                    <>
+                    <div className="python-context">
                         <Select
                             value={data.python.selected}
                             onValueChange={selectPython}
@@ -573,7 +532,7 @@ export function GlobalPackages({
                             </SelectContent>
                         </Select>
                         <p>{t(data.python.writable ? "pipGlobal" : "pipProtected")}</p>
-                    </>
+                    </div>
                 )}
                 {browse ? (
                     <form className="bar flex-wrap" onSubmit={lookup}>
@@ -590,7 +549,7 @@ export function GlobalPackages({
                         </Button>
                     </form>
                 ) : (
-                    <div className="bar">
+                    <div className="bar inventory-tools">
                         <div className="search">
                             <Search />
                             <Input
@@ -602,6 +561,48 @@ export function GlobalPackages({
                             />
                         </div>
                         <TagFilter lang={lang} filter={tagFilter} />
+                        {ollama && view === "installed" && (
+                            <Dialog.Root open={adding} onOpenChange={setAdding}>
+                                <Dialog.Trigger asChild>
+                                    <Button>
+                                        <Download />
+                                        {t("downloadModel")}
+                                    </Button>
+                                </Dialog.Trigger>
+                                <Dialog.Portal>
+                                    <Dialog.Overlay className="veil" />
+                                    <Dialog.Content className="confirmation modal">
+                                        <Dialog.Title>{t("downloadModel")}</Dialog.Title>
+                                        <Dialog.Description>{t("modelHint")}</Dialog.Description>
+                                        <form className="bar flex-wrap" onSubmit={download}>
+                                            <Input
+                                                className="flex-1"
+                                                aria-label={t("modelName")}
+                                                placeholder={t("modelName")}
+                                                value={model}
+                                                onChange={editModel}
+                                            />
+                                            <Button
+                                                type="submit"
+                                                disabled={
+                                                    pending ||
+                                                    !model.trim() ||
+                                                    reserved.has(jobKey(model.trim()))
+                                                }
+                                            >
+                                                {t("check")}
+                                            </Button>
+                                            <Dialog.Close asChild>
+                                                <Button variant="outline" type="button">
+                                                    {t("cancel")}
+                                                </Button>
+                                            </Dialog.Close>
+                                        </form>
+                                    </Dialog.Content>
+                                </Dialog.Portal>
+                            </Dialog.Root>
+                        )}
+
                         {skills && updates && (
                             <Button
                                 value="check"
@@ -833,6 +834,10 @@ export function GlobalPackages({
                                             />
                                             <PackageControls
                                                 entry={item}
+                                                checkStore={
+                                                    store && shouldCheck ? refresh : undefined
+                                                }
+                                                checking={checking || pending}
                                                 focus={raw?.id ?? item.id}
                                                 manager={manager}
                                                 installed={

@@ -1812,13 +1812,49 @@ main nav [data-slot="button"] {
     padding: 12px 0;
     margin-bottom: 10px;
 }
+.inventory-tools {
+    flex-wrap: wrap;
+}
+.inventory-tools .search {
+    flex: 1 1 160px;
+}
+.python-context {
+    margin: 0 4px 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+.python-context p {
+    margin: 9px 0 0;
+    color: var(--quiet);
+}
+.release-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    overflow-wrap: anywhere;
+    margin: 0 0 8px;
+}
+.release-heading :is(h3, p) {
+    margin: 0;
+}
+.registry-info details h3 {
+    margin: 0;
+}
 .registry-info details {
+    white-space: normal;
+    max-height: none;
     border-bottom: 1px solid var(--line);
 }
 .registry-info summary {
     cursor: pointer;
     padding: 10px 0;
     font-weight: 550;
+}
+.registry-info .notes {
+    margin: 6px 0 12px;
+    max-height: 16rem;
+    overflow: auto;
 }
 .registry-info pre {
     max-height: 15rem;
