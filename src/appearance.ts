@@ -38,7 +38,7 @@ export function sidebarItems(group: Group) {
     if (group === "brew") {
         return optionalSections;
     }
-    return group === "mas" ? ([...shared, "macApps"] as const) : shared;
+    return shared;
 }
 
 export const optionalFields = [

@@ -226,7 +226,7 @@ function App({
     const { selection, chooseVersion, closeVersion, preferenceFor, rememberSource } =
         useBrewSources();
 
-    const macApps = !shared && (globalPage ? view : pages[tab]) === "macApps";
+    const macApps = !shared && !globalPage && pages[tab] === "macApps";
     const news = shared === "news";
     const [following, follow] = useState(() => saved("following"));
     const toggleFollow = useCallback(
@@ -605,8 +605,10 @@ function App({
     );
     const primary = useCallback(() => item && execute(item), [execute, item]);
     const excludeSelected = useCallback(() => item && toggleExclude(item), [toggleExclude, item]);
+    const [adoptionPath, setAdoptionPath] = useState("");
     const navigate = useCallback(
         (i: number, reset = false) => {
+            setAdoptionPath("");
             restore(i, reset);
             openWorkspace();
             showSettings(false);
@@ -679,10 +681,14 @@ function App({
         clearTags(0);
         chooseMode(0);
     }, [restore, tab, clearTags, chooseMode]);
-    const adoptApps = useCallback(() => {
-        chooseManager("brew");
-        navigate(pages.indexOf("adopt"));
-    }, [chooseManager, navigate]);
+    const adoptApps = useCallback(
+        (path: string) => {
+            chooseManager("brew");
+            navigate(pages.indexOf("adopt"));
+            setAdoptionPath(path);
+        },
+        [chooseManager, navigate],
+    );
     const libraryIds = useMemo(
         () => enabled.flatMap((g) => membersFor(g, availability)),
         [enabled, availability],
@@ -1346,6 +1352,7 @@ function App({
                                 />
                             ) : operational ? (
                                 <Operations
+                                    adoptionPath={adoptionPath}
                                     before={before}
                                     key={shared || title}
 

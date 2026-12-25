@@ -48,6 +48,7 @@ function isLabel(value: string): value is Key {
 const noMembers: Package[] = [];
 type Plan = { command: string; input: string; preview: string };
 type Props = SideProps & {
+    adoptionPath: string;
     before: (guard: import("@/queue").Guard) => Promise<void>;
     inspect: (id: string) => void;
     selected: string;
@@ -93,6 +94,7 @@ function candidates(packages: Package[], apps: string[]) {
         );
 }
 export function Operations({
+    adoptionPath,
     before,
     page,
     lang,
@@ -143,7 +145,7 @@ export function Operations({
         [reveal],
     );
 
-    const [manualPath, setManualPath] = useState("");
+    const [manualPath, setManualPath] = useState(adoptionPath);
     const changePath = useCallback(
         (e: React.ChangeEvent<HTMLInputElement>) => setManualPath(e.target.value),
         [],
@@ -363,7 +365,13 @@ export function Operations({
     const entry = filteredHistory.find((h) => String(h.id) === focus) ?? filteredHistory[0];
     const tap = taps?.find((x) => x.name === expanded);
     const match = matches.find((x) => JSON.stringify([x.p.id, x.path]) === focus);
-    const selectedAdopt = match ?? (!focus ? matches[0] : undefined);
+    const selectedAdopt =
+        match ??
+        (!focus
+            ? adoptionPath
+                ? matches.find((x) => x.path === adoptionPath)
+                : matches[0]
+            : undefined);
     const feedback = (
         <>
             {" "}

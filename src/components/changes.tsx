@@ -17,6 +17,8 @@ import {
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
+import { Segments } from "./choice";
+
 type Entry = { modified: number; name: string; cask: boolean; version: string };
 type Report = { rows: Entry[]; incomplete: boolean };
 function day(date: Date) {
@@ -40,7 +42,8 @@ export function ChangeLog({
     const t = (key: keyof typeof labels) => labels[key][lang];
     const [report, setReport] = useState<Report>();
 
-    const [period, setPeriod] = useState(1);
+    const [range, setRange] = useState(0);
+    const period = [1, 3, 7, 0][range];
     const [from, start] = useState(() => day(new Date()));
     const [to, end] = useState(() => day(new Date()));
     const refresh = useCallback(() => {
@@ -67,10 +70,6 @@ export function ChangeLog({
             active = false;
         };
     }, [report]);
-    const choose = useCallback(
-        (event: React.MouseEvent<HTMLButtonElement>) => setPeriod(+event.currentTarget.value),
-        [],
-    );
     const changeStart = useCallback(
         (e: React.ChangeEvent<HTMLInputElement>) => start(e.target.value),
         [],
@@ -93,6 +92,15 @@ export function ChangeLog({
         return !invalid && date >= first && date <= last && (!kind || kind === (r.cask ? 2 : 1));
     });
     const count = new Set(rows.map((r) => String(r.cask) + ":" + r.name)).size;
+    const periodLabels = React.useMemo(
+        () => [
+            labels.today[lang],
+            labels.threeDays[lang],
+            "7 " + labels.days[lang],
+            labels.range[lang],
+        ],
+        [lang],
+    );
     const format = new Intl.DateTimeFormat(["en", "ru", "uk"][lang], {
         dateStyle: "medium",
         timeStyle: "short",
@@ -112,19 +120,12 @@ export function ChangeLog({
                 </Button>
             </PageHeader>
             <div className="bar flex-wrap">
-                <fieldset className="tabs package-kinds" aria-label={t("period")}>
-                    {[1, 3, 7, 0].map((n, i) => (
-                        <Button
-                            key={n}
-                            value={n}
-                            variant="ghost"
-                            aria-pressed={period === n}
-                            onClick={choose}
-                        >
-                            {[t("today"), t("threeDays"), "7 " + t("days"), t("range")][i]}
-                        </Button>
-                    ))}
-                </fieldset>
+                <Segments
+                    label={t("period")}
+                    value={range}
+                    change={setRange}
+                    options={periodLabels}
+                />
                 {!period && (
                     <>
                         <label>
@@ -138,7 +139,7 @@ export function ChangeLog({
                     </>
                 )}
             </div>
-            <p className="text-muted-foreground text-sm mb-3">{t("changesHint")}</p>
+            <p className="text-muted-foreground mb-3">{t("changesHint")}</p>
             {children}
 
             {!report ? (

@@ -1,5 +1,4 @@
 import {
-    AppWindow,
     Archive,
     Beer,
     Blocks,
@@ -51,7 +50,6 @@ export const managers = {
 } as const;
 export type Manager = keyof typeof managers;
 const views = {
-    macApps: AppWindow,
     installed: Box,
     updates: CircleArrowUp,
     catalog: PackagePlus,
@@ -376,7 +374,6 @@ export function Managers({
                 {viewNames.map((v) => {
                     if (
                         v === "news" ||
-                        (v === "macApps" && source !== "mas") ||
                         hidden.includes(sidebarKey(groupFor(source), v)) ||
                         (source === "ollama" && v === "catalog")
                     ) {

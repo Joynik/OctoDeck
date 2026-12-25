@@ -30,7 +30,7 @@ export default function MacApps({
     side,
     drag,
     reveal,
-}: SideProps & { lang: number; installed: Package[]; adopt?: () => void }) {
+}: SideProps & { lang: number; installed: Package[]; adopt?: (path: string) => void }) {
     const [apps, set] = React.useState<App[]>([]);
     const [query, search] = React.useState("");
     const [filter, choose] = React.useState(0);
@@ -110,6 +110,11 @@ export default function MacApps({
         );
     }, [apps, filter, duplicates, query]);
     const app = rows.find((a) => a.path === selected) ?? rows[0];
+    const adoptSelected = React.useCallback(() => {
+        if (app) {
+            adopt?.(app.path);
+        }
+    }, [adopt, app]);
     const source = (a: App) =>
         brew.has(a.path)
             ? "Homebrew"
@@ -128,11 +133,6 @@ export default function MacApps({
         <>
             <section className="global-packages">
                 <PageHeader title={t("macApps")} count={rows.length}>
-                    {adopt && (
-                        <Button variant="outline" onClick={adopt}>
-                            {t("adopt")}
-                        </Button>
-                    )}
                     <Button
                         variant="ghost"
                         size="icon"
@@ -217,6 +217,9 @@ export default function MacApps({
                         <>
                             <h2>{app.name}</h2>
                             <p>{app.bundle}</p>
+                            {adopt && !brew.has(app.path) && !app.path.startsWith("/System/") && (
+                                <Button onClick={adoptSelected}>{t("adopt")}</Button>
+                            )}
                             <p>
                                 {architecture(app)} · {source(app)}
                             </p>
