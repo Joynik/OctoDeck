@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useState } from "react";
 
 import { type Group, sidebarKey, sources } from "./components/managers";
 import { type OptionName, save, saved } from "./preferences";
-export const colors = ["graphite", "yellow", "blue", "violet", "green", "rose"] as const;
+export const colors = ["graphite", "yellow", "blue", "violet", "green", "rose", "orange"] as const;
 function preference(name: OptionName, limit: number) {
     const n = saved(name);
     return Number.isInteger(n) && n >= 0 && n < limit ? n : 0;
@@ -84,7 +84,7 @@ export function useAppearance() {
     }, [hidden]);
     const [lang, setLang] = usePreference("language", 3);
     const [mode, setMode] = usePreference("theme", 3);
-    const [accent, setAccent] = usePreference("accent", 6);
+    const [accent, setAccent] = usePreference("accent", colors.length);
     const [managerLabels, setManagerLabels] = usePreference("managerLabels", 2);
     const [managerIcons, setManagerIcons] = usePreference("managerIcons", 2);
     const [installMode, setInstallMode] = usePreference("installMode", 4);

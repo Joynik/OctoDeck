@@ -41,6 +41,9 @@
     --on: #16161a;
     --primary: #ededf0;
 }
+[data-accent="orange"] {
+    --primary: light-dark(#c9430b,#ff8045);
+}
 [data-accent="graphite"] {
     --primary: light-dark(#202024,#ededf0);
 }

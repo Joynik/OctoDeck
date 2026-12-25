@@ -961,6 +961,7 @@ export const labels = {
     blue: ["Blue", "Синий", "Синій"],
     violet: ["Violet", "Фиолетовый", "Фіолетовий"],
     green: ["Green", "Зелёный", "Зелений"],
+    orange: ["Orange", "Оранжевый", "Помаранчевий"],
     rose: ["Rose", "Розовый", "Рожевий"],
     search: ["Search packages", "Поиск пакетов", "Пошук пакунків"],
     refresh: ["Refresh", "Обновить список", "Оновити список"],

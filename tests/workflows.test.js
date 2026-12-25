@@ -837,6 +837,15 @@ appTest(
     },
     { enabled: ["cargo"] },
 );
+appTest("orange is the default and saved accent indices stay stable", async () => {
+    expect(document.documentElement.dataset.accent).toBe("orange");
+    await click("Settings");
+    await click("Appearance");
+    await click("Violet");
+    expect(document.documentElement.dataset.accent).toBe("violet");
+    await click("Orange");
+    expect(document.documentElement.dataset.accent).toBe("orange");
+});
 appTest("sidebar icons match their sections", async () => {
     await waitFor(() => document.querySelector("nav [title=Favorites]"));
     for (const [section, icon] of Object.entries({

@@ -20,7 +20,7 @@ const defaults = {
     language: 0,
     serviceRefresh: 0,
     theme: 0,
-    accent: 0,
+    accent: 6,
     view: 0,
     installMode: 1,
     collapse: 0,
