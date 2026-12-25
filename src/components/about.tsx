@@ -23,7 +23,7 @@ export function About({ lang }: { lang: number }) {
         <>
             <h2>{labels.aboutApp[lang]}</h2>
             <div className="setting flex-wrap gap-2">
-                <img width="52" src={mark} alt="" />
+                <img width="60" src={mark} alt="" />
                 <span className="grow text-lg">
                     OctoDeck{" "}
                     <small>

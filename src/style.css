@@ -376,7 +376,8 @@ header strong {
     width: max(110px, calc(var(--left) - 4px));
 }
 header img {
-    width: 27px;
+    width: 34px;
+    flex-shrink: 0;
 }
 header button[hidden] {
     display: none;
