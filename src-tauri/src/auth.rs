@@ -43,7 +43,7 @@ fn enforce(
     prompt: impl FnOnce(&str) -> Result<(), String>,
 ) -> Result<(), String> {
     let (required, reason) = match key {
-        "launch" => (rules.launch, "Unlock ToolAtlas"),
+        "launch" => (rules.launch, "Unlock OctoDeck"),
         "removal" => (rules.removal, "Remove a package"),
         "cleanup" => (rules.cleanup, "Clean up Homebrew"),
         "batch" => (rules.batch, "Run a batch of package operations"),
@@ -70,7 +70,7 @@ pub(crate) async fn security_rules(next: Option<Rules>, unlock: bool) -> Result<
         if let Some(value) = next
             && value != rules
         {
-            verify("Change ToolAtlas authentication settings")?;
+            verify("Change OctoDeck authentication settings")?;
             let path = crate::storage::root()
                 .map_err(|e| e.to_string())?
                 .join("security.json");

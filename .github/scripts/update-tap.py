@@ -1,4 +1,4 @@
-"""Generate only the ToolAtlas cask and register it with the public tap."""
+"""Generate only the OctoDeck cask and register it with the public tap."""
 import json
 import re
 import sys
@@ -10,25 +10,25 @@ if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", tag):
 release = json.load(sys.stdin)
 if release["draft"] or release["prerelease"] or release["tag_name"] != tag:
     sys.exit("Expected the latest public release")
-asset = f"ToolAtlas-{tag}-macos-arm64.dmg"
+asset = f"OctoDeck-{tag}-macos-arm64.dmg"
 matches = [a for a in release["assets"] if a["name"] == asset and a["state"] == "uploaded"]
 if len(matches) != 1 or not re.fullmatch(r"sha256:[a-f0-9]{64}", matches[0].get("digest") or ""):
     sys.exit("Missing published DMG or invalid SHA-256")
 checksum = matches[0]["digest"].split(":")[1]
-cask = Path("Casks/toolatlas.rb")
+cask = Path("Casks/octodeck.rb")
 if cask.exists():
     previous = re.search(r'^  version "([0-9.]+)"$', cask.read_text(), re.M)
     if not previous or tuple(map(int, previous[1].split("."))) > tuple(map(int, tag.split("."))):
         sys.exit("Refusing to downgrade or replace an unknown cask")
 description = "Manage Homebrew packages, global tools and developer utilities"
-cask.write_text(f'''cask "toolatlas" do
+cask.write_text(f'''cask "octodeck" do
   version "{tag}"
   sha256 "{checksum}"
 
-  url "https://github.com/Joynik/ToolAtlas/releases/download/#{{version}}/ToolAtlas-#{{version}}-macos-arm64.dmg"
-  name "ToolAtlas"
+  url "https://github.com/Joynik/OctoDeck/releases/download/#{{version}}/OctoDeck-#{{version}}-macos-arm64.dmg"
+  name "OctoDeck"
   desc "{description}"
-  homepage "https://github.com/Joynik/ToolAtlas"
+  homepage "https://github.com/Joynik/OctoDeck"
 
   livecheck do
     url :url
@@ -38,10 +38,10 @@ cask.write_text(f'''cask "toolatlas" do
   depends_on arch: :arm64
   depends_on macos: :sequoia
 
-  app "ToolAtlas.app"
+  app "OctoDeck.app"
 
   postflight_steps do
-    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{{{appdir}}}}/ToolAtlas.app"]
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{{{appdir}}}}/OctoDeck.app"]
   end
 end
 ''')
@@ -57,9 +57,9 @@ if str(cask) not in script:
 
 readme = Path("README.md")
 text = readme.read_text()
-if "joynik/tap/toolatlas" not in text:
+if "joynik/tap/octodeck" not in text:
     marker = "| [virustotal]("
     if text.count(marker) != 1:
         sys.exit("Review the public cask table")
-    row = f"| [toolatlas](https://github.com/Joynik/ToolAtlas) | {description} | `brew install --cask joynik/tap/toolatlas` |"
+    row = f"| [octodeck](https://github.com/Joynik/OctoDeck) | {description} | `brew install --cask joynik/tap/octodeck` |"
     readme.write_text(text.replace(marker, row + "\n" + marker))

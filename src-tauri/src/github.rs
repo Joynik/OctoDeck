@@ -253,7 +253,7 @@ pub(crate) fn repo(repository: &str, releases: bool) -> Result<Value, String> {
                 "--max-filesize",
                 "8388608",
                 "-A",
-                "ToolAtlas",
+                "OctoDeck",
                 &format!("https://api.github.com/{endpoint}"),
             ]),
             15,

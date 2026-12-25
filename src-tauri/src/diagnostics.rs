@@ -69,7 +69,7 @@ mod tests {
     use super::*;
     #[test]
     fn private_rotating_logs() {
-        let dir = std::env::temp_dir().join(format!("toolatlas-log-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("octodeck-log-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         append(&dir, Event::Issue, [1, 2, 3], 1).unwrap();
         append(&dir, Event::RenderError, [4, 5, 6], 1).unwrap();

@@ -121,9 +121,9 @@ pub(crate) fn brew_prefix() -> PathBuf {
 }
 fn choose(key: &str) -> Result<Option<PathBuf>, String> {
     let script = if key == "appdir" {
-        r#"POSIX path of (choose folder with prompt "ToolAtlas · Homebrew Cask")"#.to_string()
+        r#"POSIX path of (choose folder with prompt "OctoDeck · Homebrew Cask")"#.to_string()
     } else {
-        format!(r#"POSIX path of (choose file with prompt "ToolAtlas · {key}")"#)
+        format!(r#"POSIX path of (choose file with prompt "OctoDeck · {key}")"#)
     };
     let out = Command::new("/usr/bin/osascript")
         .args(["-e", &script])

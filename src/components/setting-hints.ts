@@ -10,9 +10,9 @@ export const settingHints = {
         "Типова версія після перезапуску. У pip можна тимчасово вибрати іншу.",
     ],
     launch: [
-        "Unlock ToolAtlas before showing its contents.",
-        "Подтверждать вход перед показом содержимого ToolAtlas.",
-        "Підтверджувати вхід перед показом вмісту ToolAtlas.",
+        "Unlock OctoDeck before showing its contents.",
+        "Подтверждать вход перед показом содержимого OctoDeck.",
+        "Підтверджувати вхід перед показом вмісту OctoDeck.",
     ],
     removal: [
         "Confirm before uninstalling a package.",

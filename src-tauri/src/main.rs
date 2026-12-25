@@ -1,5 +1,5 @@
 #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
-compile_error!("ToolAtlas requires Apple Silicon.");
+compile_error!("OctoDeck requires Apple Silicon.");
 
 mod auth;
 mod backup;

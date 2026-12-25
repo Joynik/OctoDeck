@@ -911,11 +911,11 @@ function App({
         [favorites],
     );
     useIssue(
-        "ToolAtlas",
+        "OctoDeck",
         problem.includes("settings.previous.json")
             ? t("backupReadOnly")
             : problem
-              ? t("configError") + " · ~/.config/toolatlas/settings.json"
+              ? t("configError") + " · ~/.config/octodeck/settings.json"
               : "",
     );
     useIssue("Homebrew · " + t("catalog"), feedState === "error" ? t("offlineFeed") : "");
@@ -1097,8 +1097,8 @@ function App({
             <div className={left ? "shell collapsed" : "shell"} style={variableWidths}>
                 <header>
                     <strong>
-                        <img alt="" src={new URL("../src-tauri/mark.svg", import.meta.url).href} />
-                        ToolAtlas
+                        <img alt="" src={new URL("../assets/octodeck.png", import.meta.url).href} />
+                        OctoDeck
                     </strong>
                     <div className="grow" />
                     <React.Suspense fallback={settings ? null : notificationSpace}>
@@ -2046,7 +2046,7 @@ async function startApp(
             <div className="grid h-screen place-items-center">
                 {ready}
                 <Button variant="outline" onClick={retry}>
-                    ToolAtlas · {labels.retry[lang]}
+                    OctoDeck · {labels.retry[lang]}
                 </Button>
             </div>,
         );

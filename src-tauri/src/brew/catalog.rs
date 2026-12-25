@@ -141,7 +141,7 @@ fn icon(app: &Path) -> Option<String> {
         return None;
     }
     let folder = std::env::temp_dir().join(format!(
-        "toolatlas-{}-{}",
+        "octodeck-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -420,9 +420,9 @@ pub(crate) fn fetch(url: &str) -> Result<Value, String> {
             "-fsS",
             "-A",
             concat!(
-                "ToolAtlas/",
+                "OctoDeck/",
                 env!("CARGO_PKG_VERSION"),
-                " (macOS package manager; com.kira.toolatlas)"
+                " (macOS package manager; com.kira.octodeck)"
             ),
             "--max-time",
             "15",

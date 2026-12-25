@@ -158,8 +158,16 @@ fn transfer(
     if !private(&repo, &user, &name) {
         return Err("privateRequired".into());
     }
-    let endpoint = format!("{route}/contents/toolatlas.json");
-    let file = api("GET", &endpoint, None)?;
+    let mut endpoint = format!("{route}/contents/octodeck.json");
+    let mut file = api("GET", &endpoint, None)?;
+    if file.is_null() && action != "create" {
+        let previous = format!("{route}/contents/toolatlas.json");
+        let existing = api("GET", &previous, None)?;
+        if !existing.is_null() {
+            file = existing;
+            endpoint = previous;
+        }
+    }
     let sha = file["sha"].as_str().unwrap_or_default();
     match action.as_str() {
         "inspect" | "create" => Ok(
@@ -177,7 +185,7 @@ fn transfer(
             if raw.len() > LIMIT {
                 return Err("backupSize".into());
             }
-            let mut body = json!({"message":"Save ToolAtlas preferences","content":BASE64_STANDARD.encode(raw)});
+            let mut body = json!({"message":"Save OctoDeck preferences","content":BASE64_STANDARD.encode(raw)});
             if !sha.is_empty() {
                 body["sha"] = sha.into();
             }

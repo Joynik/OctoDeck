@@ -16,7 +16,7 @@ pub(crate) fn home() -> io::Result<PathBuf> {
 }
 
 pub(crate) fn root() -> io::Result<PathBuf> {
-    Ok(home()?.join(".config/toolatlas"))
+    Ok(home()?.join(".config/octodeck"))
 }
 
 pub(crate) fn legacy() -> io::Result<PathBuf> {
@@ -59,7 +59,40 @@ pub(crate) fn write(path: &Path, data: &impl Serialize) -> io::Result<()> {
     result
 }
 
+// Import only durable local state. The original installation stays usable.
+fn import_previous(dir: &Path) -> io::Result<()> {
+    let Some(parent) = dir.parent() else {
+        return Ok(());
+    };
+    let old = parent.join("toolatlas");
+    if dir.join("settings.json").try_exists()?
+        || dir.join("settings.previous.json").try_exists()?
+        || !old.join("settings.json").try_exists()?
+    {
+        return Ok(());
+    }
+    let settings = settings_object(&fs::read(old.join("settings.json"))?)?;
+    for name in [
+        "local-paths.json",
+        "logs/operations.json",
+        "disk-access/Cargo.json",
+        "disk-access/Go.json",
+        "disk-access/Uv.json",
+        "disk-access/Uvx.json",
+        "disk-access/Npx.json",
+        "disk-access/Bunx.json",
+    ] {
+        let target = dir.join(name);
+        if !target.try_exists()?
+            && let Some(bytes) = read(&old.join(name))?
+        {
+            write(&target, &serde_json::from_slice::<Value>(&bytes)?)?;
+        }
+    }
+    write(&dir.join("settings.json"), &settings)
+}
 fn initialize(dir: &Path, previous: &Path, initial: Value) -> io::Result<Value> {
+    import_previous(dir)?;
     let path = dir.join("settings.json");
     let settings = if let Some(data) = read(&path)? {
         serde_json::from_slice(&data)?
@@ -166,11 +199,11 @@ pub(crate) async fn export_data(data: Value) -> Result<String, String> {
     on_disk(move || {
         let bytes = serde_json::to_vec_pretty(&data)?;
         if bytes.len() > 8 * 1024 * 1024 || !data.is_object() {
-            return Err(io::Error::other("ToolAtlas JSON"));
+            return Err(io::Error::other("OctoDeck JSON"));
         }
         let dir = home()?.join("Downloads");
         for n in 0..1000 {
-            let path = dir.join(format!("ToolAtlas-{n}.json"));
+            let path = dir.join(format!("OctoDeck-{n}.json"));
             match OpenOptions::new()
                 .create_new(true)
                 .write(true)
@@ -198,6 +231,27 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
+    fn imports_once_and_preserves_source() {
+        let base = std::env::temp_dir().join(format!("octodeck-import-{}", std::process::id()));
+        let old = base.join("toolatlas");
+        let dir = base.join("octodeck");
+        let input = serde_json::json!({"language":1});
+        write(&old.join("settings.json"), &input).unwrap();
+        write(&old.join("local-paths.json"), &input).unwrap();
+        import_previous(&dir).unwrap();
+        assert_eq!(
+            fs::read(dir.join("local-paths.json")).unwrap(),
+            fs::read(old.join("local-paths.json")).unwrap()
+        );
+        write(&old.join("settings.json"), &serde_json::json!({})).unwrap();
+        import_previous(&dir).unwrap();
+        assert_eq!(
+            settings_object(&fs::read(dir.join("settings.json")).unwrap()).unwrap(),
+            input
+        );
+        fs::remove_dir_all(base).unwrap();
+    }
+    #[test]
     fn keeps_last_good_preferences_and_preserves_corrupt_input() {
         let dir = std::env::temp_dir().join(format!("atlas-recovery-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
@@ -217,7 +271,7 @@ mod tests {
     fn migrate_once_and_respect_restored_files() {
         let tmp = std::env::temp_dir().join(format!("atlas-settings-{}", std::process::id()));
         fs::create_dir(&tmp).unwrap();
-        let dir = tmp.join("toolatlas");
+        let dir = tmp.join("octodeck");
         let old = tmp.join("legacy");
         let entries = json!([{"id":1,"time":23,"command":"brew info","state":"done"}]);
         write(&old.join("operations.json"), &entries).unwrap();

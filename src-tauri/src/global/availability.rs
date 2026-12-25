@@ -152,6 +152,6 @@ mod tests {
         assert!(executable(Path::new("/usr/bin/curl")));
         assert!(!executable(Path::new("/usr/bin")));
         assert!(!executable(Path::new("Cargo.toml")));
-        assert!(!executable(Path::new("/missing/toolatlas-test")));
+        assert!(!executable(Path::new("/missing/octodeck-test")));
     }
 }

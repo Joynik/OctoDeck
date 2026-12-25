@@ -103,7 +103,7 @@ export function useManagerAccess(initial: ManagerStatus | null, lang: number) {
         return undefined;
     }, [settings, scan, awaitingScan]);
     useSettingsIssue(
-        "ToolAtlas · " + labels.managerSections[lang],
+        "OctoDeck · " + labels.managerSections[lang],
         failedScan ? labels.scanFailed[lang] : "",
     );
     const brewEnabled = enabled.includes("brew");

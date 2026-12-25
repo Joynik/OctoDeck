@@ -17,7 +17,7 @@ export function Backup({ lang, locked }: { lang: number; locked: boolean }) {
             allowed.current = false;
         };
     }, [locked]);
-    const [name, set] = React.useState("toolatlas-backup");
+    const [name, set] = React.useState("octodeck-backup");
     const [remote, show] = React.useState<Remote>();
     const [pending, ask] = React.useState<Action>();
     const [busy, wait] = React.useState(false);

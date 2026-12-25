@@ -339,7 +339,7 @@ mod tests {
     fn discovers_distinct_python_versions_without_running_them() {
         use std::os::unix::fs::symlink;
         let root = std::env::temp_dir().join(format!(
-            "toolatlas-versions-{}-{}",
+            "octodeck-versions-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

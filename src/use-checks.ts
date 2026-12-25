@@ -73,13 +73,13 @@ export async function check(
     try {
         if (ready("appCheck")) {
             const releases = await invoke<{ tag: string }[]>("release_notes", {
-                repository: "Joynik/ToolAtlas",
+                repository: "Joynik/OctoDeck",
             }).catch(() => null);
             if (!signal.aborted) {
                 last.appCheck = Date.now();
                 const tag = releases?.[0]?.tag;
                 publishIssue(
-                    "ToolAtlas · GitHub",
+                    "OctoDeck · GitHub",
                     !releases
                         ? labels.offlineFeed[lang]
                         : tag && newer(tag, version)

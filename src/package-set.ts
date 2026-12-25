@@ -78,7 +78,7 @@ export function parseSet(raw: unknown): PackageSet {
         !set.items.every(valid) ||
         new Set(set.items.map(targetKey)).size !== set.items.length
     ) {
-        throw new Error("ToolAtlas JSON");
+        throw new Error("OctoDeck JSON");
     }
     return set;
 }

@@ -425,7 +425,7 @@ cask "app", trusted: true"#;
     #[ignore = "requires local Homebrew"]
     fn inspect_real_tools_without_applying() {
         let exported = export_text().unwrap();
-        if let Some(path) = std::env::var_os("TOOLATLAS_TEST_BREWFILE") {
+        if let Some(path) = std::env::var_os("OCTODECK_TEST_BREWFILE") {
             let sample = std::fs::read_to_string(path).unwrap();
             let plan = import_plan(&sample, "", &[]).unwrap();
             println!("Homebrew Brewfile: {} directives", plan.len());

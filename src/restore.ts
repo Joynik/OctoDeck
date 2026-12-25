@@ -95,12 +95,14 @@ export function isAutomatic(s: PackageSet) {
     return (
         s.kind === "snapshot" &&
         Number.isFinite(new Date(s.created).getTime()) &&
-        s.name === "ToolAtlas · " + new Date(s.created).toISOString()
+        ["OctoDeck", "ToolAtlas"].some(
+            (brand) => s.name === brand + " · " + new Date(s.created).toISOString(),
+        )
     );
 }
 export function automaticSnapshot(data: Capture) {
     const now = Date.now();
-    const name = "ToolAtlas · " + new Date(now).toISOString();
+    const name = "OctoDeck · " + new Date(now).toISOString();
     const next = makeSet(name, "snapshot", data.items);
     next.created = now;
     const previous = saved("packageSets").filter(isAutomatic).slice(0, 4);

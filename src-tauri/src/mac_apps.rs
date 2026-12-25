@@ -27,7 +27,7 @@ mod tests {
     }
     #[test]
     fn roots_do_not_duplicate_one_bundle() {
-        let root = std::env::temp_dir().join(format!("toolatlas-apps-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("octodeck-apps-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         for name in ["A.app", "B.app"] {
             let dir = root.join(name).join("Contents");

@@ -21,10 +21,10 @@ test("queue retries transient restores at the tail only, at most three times", (
 });
 
 test("automatic retention never treats named collections or user prefixes as generated snapshots", () => {
-    const sample = { kind: "snapshot", created: 0, name: "ToolAtlas · 1970-01-01T00:00:00.000Z" };
+    const sample = { kind: "snapshot", created: 0, name: "OctoDeck · 1970-01-01T00:00:00.000Z" };
     expect(isAutomatic(sample)).toBe(true);
     expect(isAutomatic({ ...sample, kind: "collection" })).toBe(false);
-    expect(isAutomatic({ ...sample, name: "ToolAtlas · mine" })).toBe(false);
+    expect(isAutomatic({ ...sample, name: "OctoDeck · mine" })).toBe(false);
 });
 
 test("stale inventory differs from a fresh empty Homebrew list", async () => {

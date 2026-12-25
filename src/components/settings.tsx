@@ -267,7 +267,7 @@ export default function Settings({
                                     "managerIcons",
                                     managerIcons,
                                     setManagerIcons,
-                                    [t("originalLogos"), "ToolAtlas"],
+                                    [t("originalLogos"), "OctoDeck"],
                                 ],
                                 [
                                     "managerLabels",

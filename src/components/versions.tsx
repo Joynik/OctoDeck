@@ -60,7 +60,8 @@ export function Versions({
     const [plan, preview] = useState("");
     const [working, work] = useState(false);
     const official = tap === (cask ? "homebrew/cask" : "homebrew/core");
-    const archived = cask && tap.startsWith("toolatlas/archive-");
+    const archived =
+        cask && (tap.startsWith("octodeck/archive-") || tap.startsWith("toolatlas/archive-"));
     const canReadHistory = (official || archived) && !id.includes("@");
     useEffect(() => {
         let active = true;

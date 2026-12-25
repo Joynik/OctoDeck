@@ -1,5 +1,5 @@
 {
-    "name": "toolatlas",
+    "name": "octodeck",
     "private": true,
     "type": "module",
     "dependencies": {

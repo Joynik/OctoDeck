@@ -2,7 +2,7 @@ import { expect, mock, test } from "bun:test";
 
 import { Window } from "happy-dom";
 
-const win = new Window({ url: "https://toolatlas.local/" });
+const win = new Window({ url: "https://octodeck.local/" });
 for (const prop of [
     "window",
     "document",
@@ -582,7 +582,7 @@ appTest(
         );
         await click("Settings");
         expect(document.querySelector(".settings").textContent).toContain("Appearance");
-        expect(document.querySelector(".settings").textContent).toContain("About ToolAtlas");
+        expect(document.querySelector(".settings").textContent).toContain("About OctoDeck");
         await click("Local paths");
         const pathReads = calls.filter(([cmd]) => cmd === "load").length;
         await waitFor(() =>
@@ -597,10 +597,10 @@ appTest(
             .click();
         await waitFor(() => calls.filter(([cmd]) => cmd === "load").length > pathReads);
         expect(calls.findLast(([cmd]) => cmd === "load")[1].reuse).toBe(false);
-        await click("About ToolAtlas");
+        await click("About OctoDeck");
         await click("Report an issue");
         expect(calls.findLast(([cmd]) => cmd === "open_website")[1].address).toBe(
-            "https://github.com/Joynik/ToolAtlas/issues/new",
+            "https://github.com/Joynik/OctoDeck/issues/new",
         );
         await click("Back");
         await click("Show cards");

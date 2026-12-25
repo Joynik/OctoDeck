@@ -70,7 +70,10 @@ fn github_path(p: &Package) -> Result<String, String> {
     if !valid(name)
         || name.contains('@')
         || !name.starts_with(|c: char| c.is_ascii_alphanumeric())
-        || !(p.tap == official(p.cask) || p.cask && p.tap.starts_with("toolatlas/archive-"))
+        || !(p.tap == official(p.cask)
+            || p.cask
+                && (p.tap.starts_with("octodeck/archive-")
+                    || p.tap.starts_with("toolatlas/archive-")))
     {
         return Err("noHistory".into());
     }
@@ -197,7 +200,7 @@ impl Archive {
         {
             return Err("noHistory".into());
         }
-        let tap = format!("toolatlas/archive-{}", &sha[..16]);
+        let tap = format!("octodeck/archive-{}", &sha[..16]);
         let prefix = crate::local_paths::brew_prefix();
         let repo = if prefix == Path::new("/usr/local") {
             prefix.join("Homebrew")
@@ -205,7 +208,7 @@ impl Archive {
             prefix
         };
         let file = repo.join(format!(
-            "Library/Taps/toolatlas/homebrew-archive-{}/Casks/{name}.rb",
+            "Library/Taps/octodeck/homebrew-archive-{}/Casks/{name}.rb",
             &sha[..16]
         ));
         Ok(Self {
@@ -392,7 +395,10 @@ fn prepare(
             archive = Some(snapshot);
         }
         "latest" => {
-            let id = if p.cask && p.tap.starts_with("toolatlas/archive-") {
+            let id = if p.cask
+                && (p.tap.starts_with("octodeck/archive-")
+                    || p.tap.starts_with("toolatlas/archive-"))
+            {
                 format!("homebrew/cask/{}", token(&p.id))
             } else {
                 current.clone()

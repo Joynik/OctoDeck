@@ -6,14 +6,14 @@ import { useCallback, useState } from "react";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
-import mark from "../../src-tauri/mark.svg";
+import mark from "../../assets/octodeck.png";
 import { version } from "../../src-tauri/tauri.conf.json";
 import { Button } from "./ui/button";
 
-const repo = "https://github.com/Joynik/ToolAtlas";
+const repo = "https://github.com/Joynik/OctoDeck";
 export function About({ lang }: { lang: number }) {
     const [error, setError] = useState("");
-    useIssue("ToolAtlas · GitHub", error);
+    useIssue("OctoDeck · GitHub", error);
     const open = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         void invoke("open_website", { address: e.currentTarget.value }).catch((err: unknown) =>
             setError(String(err)),
@@ -25,7 +25,7 @@ export function About({ lang }: { lang: number }) {
             <div className="setting flex-wrap gap-2">
                 <img width="52" src={mark} alt="" />
                 <span className="grow text-lg">
-                    ToolAtlas{" "}
+                    OctoDeck{" "}
                     <small>
                         {labels.version[lang]} {version} · Apple Silicon
                     </small>

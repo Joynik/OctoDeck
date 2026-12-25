@@ -576,8 +576,8 @@ mod tests {
     #[test]
     fn missing_cli_returns_diagnostic_before_spawn() {
         assert_eq!(
-            program("toolatlas-test-unavailable-cli").unwrap_err(),
-            "CLI: toolatlas-test-unavailable-cli"
+            program("octodeck-test-unavailable-cli").unwrap_err(),
+            "CLI: octodeck-test-unavailable-cli"
         );
     }
     #[test]
