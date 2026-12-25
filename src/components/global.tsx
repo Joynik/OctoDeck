@@ -442,13 +442,15 @@ export function GlobalPackages({
                     id: plan.id,
                     confirmed: plan.command,
                     versions: plan.versions,
+                }).finally(() => {
+                    if (plan.op !== "check") {
+                        forgetInventory(manager, python);
+                        invalidateManager(manager);
+                    }
                 });
                 report(output || labels.done[lang]);
                 if (plan.op === "check") {
                     recordSkillCheck(data?.items, output);
-                } else {
-                    forgetInventory(manager, python);
-                    invalidateManager(manager);
                 }
             },
         });

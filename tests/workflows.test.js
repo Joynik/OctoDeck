@@ -1351,6 +1351,8 @@ appTest(
                 ?.textContent.includes("ollama pull qwen3:4b"),
         );
         await click("Command output");
+        const { cachedInventory } = await import("../src/global-inventory");
+        expect(cachedInventory("ollama")).toBeDefined();
         delayedModel.reject(new Error("offline"));
         delayedModel = undefined;
         await waitFor(
@@ -1362,6 +1364,7 @@ appTest(
         await click("Queue");
         await waitFor(() => document.querySelector(".operation-queue"));
         const history = document.querySelector(".operation-queue").textContent;
+        expect(cachedInventory("ollama")).toBeUndefined();
         expect(history).toContain("ollama pull qwen3:4b");
         expect(history).toContain("Failed");
         await click("Queue");
