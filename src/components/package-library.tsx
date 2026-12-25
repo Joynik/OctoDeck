@@ -4,7 +4,7 @@ import * as React from "react";
 
 import type { Package } from "@/brew-package";
 import { labels } from "@/i18n";
-import { useIssue } from "@/issues";
+import { useSettingsIssue } from "@/issues";
 import {
     compare,
     makeSet,
@@ -143,7 +143,7 @@ export default function PackageLibrary({
         prepared && prepared.state === state && prepared.collection === current
             ? prepared.plans
             : undefined;
-    useIssue(t("snapshots"), error);
+    useSettingsIssue(t("snapshots"), error);
     React.useEffect(() => {
         if (request.busy) {
             return undefined;

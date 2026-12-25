@@ -34,3 +34,14 @@ test("local holds are scoped and never remove native protection", async () => {
     });
     expect(item.latest).toBe("2");
 });
+test("pip holds survive upgrades without storing private paths", async () => {
+    const { holdKey } = await import("../src/global-inventory");
+    const key = (py, v) =>
+        holdKey("pip", {
+            id: "ruff",
+            path: `/Users/test/python${py}/site-packages/ruff-${v}.dist-info`,
+        });
+    expect(key("3.14", 1)).toBe(key("3.14", 2));
+    expect(key("3.14", 1)).not.toBe(key("3.13", 1));
+    expect(key("3.14", 1)).not.toContain("/Users/");
+});

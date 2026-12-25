@@ -121,8 +121,16 @@ export function matchesEntry(p: Entry, term: string) {
     return [p.id, p.name, p.detail].join(" ").toLowerCase().includes(term);
 }
 
+function environmentId(path = "") {
+    const directory = path.slice(0, path.lastIndexOf("/") + 1);
+    let hash = 2166136261;
+    for (const char of directory) {
+        hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    }
+    return hash.toString(36);
+}
 export const holdKey = (manager: Manager, p: Entry) =>
-    JSON.stringify([keyFor(manager, p), manager === "pip" ? p.path : ""]);
+    JSON.stringify([keyFor(manager, p), manager === "pip" ? environmentId(p.path) : ""]);
 export function applyPins(manager: Manager, items: Entry[], pins: string[], holds: string[] = []) {
     if (manager !== "uvx" && manager !== "npx") {
         if (!holds.length && manager !== "rustup") {

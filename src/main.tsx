@@ -1341,6 +1341,7 @@ function App({
                                 </ChangeLog>
                             ) : news ? (
                                 <News
+                                    python={python}
                                     lang={lang}
                                     following={following}
                                     toggle={toggleFollow}

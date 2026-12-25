@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import * as React from "react";
 
 import { labels, message } from "@/i18n";
-import { useIssue } from "@/issues";
+import { useSettingsIssue } from "@/issues";
 import { save, saved } from "@/preferences";
 
 import Choice from "./choice";
@@ -32,7 +32,7 @@ export default function Remote({ lang, submit }: { lang: number; submit: Submit 
     const [error, fail] = React.useState("");
     const active = React.useRef("");
     const generation = React.useRef(0);
-    useIssue("SSH", message(error, lang));
+    useSettingsIssue("SSH", message(error, lang));
     const reset = React.useCallback((value: string) => {
         generation.current++;
         active.current = "";

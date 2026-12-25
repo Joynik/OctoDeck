@@ -77,12 +77,13 @@ export function ReleaseNotes({
 }
 
 export function News({
+    python,
     packages,
     drag,
     reveal,
     side,
     ...props
-}: Props & SideProps & { packages: Package[] }) {
+}: Props & SideProps & { python?: string; packages: Package[] }) {
     const { lang } = props;
     const watches = React.useMemo(
         () => props.following.filter((k) => !k.startsWith("@") && k.includes(":")),
@@ -133,7 +134,13 @@ export function News({
                         <RefreshCw />
                     </Button>
                 </PageHeader>
-                <Library packages={packages} lang={lang} watch={watches} remove={props.toggle} />
+                <Library
+                    python={python}
+                    packages={packages}
+                    lang={lang}
+                    watch={watches}
+                    remove={props.toggle}
+                />
                 {!props.following.length && (
                     <p>
                         <Newspaper />
