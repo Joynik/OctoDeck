@@ -14,7 +14,7 @@ type Result = Pick<Job, "manager" | "title"> & { error: string; id: number };
 type State = { running?: Job; jobs: Job[]; prompt?: Job[]; recent: Result[] };
 export function useOperationQueue(
     held: boolean,
-    before: (guard: import("@/queue").Guard) => Promise<void>,
+    before: (guard: import("@/queue").Guard, python?: string) => Promise<void>,
 ) {
     const [state, set] = React.useState<State>({ jobs: [], recent: [] });
     const head = state.jobs[0];
@@ -70,7 +70,7 @@ export function useOperationQueue(
                 set((prev) => ({ ...prev, running: current }));
                 if (current.guard && (!current.group || !authorized.current.has(current.group))) {
                     rejected = true;
-                    await before(current.guard);
+                    await before(current.guard, current.snapshotPython);
                     if (current.group) {
                         authorized.current.add(current.group);
                     }

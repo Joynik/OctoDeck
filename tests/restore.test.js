@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { compare, makeSet, parseSet, registrySource } from "../src/package-set";
 import { finish, schedule } from "../src/queue";
-import { capture, isAutomatic, snapshotTarget } from "../src/restore";
+import { capture, isAutomatic, jobs, snapshotTarget } from "../src/restore";
 const job = (id) => ({ keys: [id], manager: "brew", title: id, attempts: 1 });
 test("queue retries transient restores at the tail only, at most three times", () => {
     const [a, b, c] = ["a", "b", "c"].map(job);
@@ -55,6 +55,21 @@ test("failed inspection cannot satisfy the automatic snapshot guard", async () =
     const data = await capture(["pip"], null, undefined, undefined, async () => ({
         items: [],
         notice: "inspect failed",
+    }));
+    expect(data.available.has("pip")).toBe(false);
+});
+
+test("a mixed restore guards the planned Python even when a brew job runs first", async () => {
+    const plans = [
+        { item: { manager: "brew", id: "one" }, command: "one" },
+        { item: { manager: "pip", id: "two" }, command: "two", python: "/python-a" },
+    ];
+    const batch = jobs(plans, async () => {});
+    expect(batch.map((j) => j.snapshotPython)).toEqual(["/python-a", "/python-a"]);
+    const data = await capture(["pip"], null, batch[0].snapshotPython, undefined, async () => ({
+        items: [],
+        notice: "",
+        python: { selected: "/python-b" },
     }));
     expect(data.available.has("pip")).toBe(false);
 });

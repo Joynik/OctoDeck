@@ -76,6 +76,9 @@ export async function capture(
                     return;
                 }
                 if (manager === "pip") {
+                    if (python && data.python?.selected !== python) {
+                        return;
+                    }
                     out.python = data.python?.selected;
                 }
                 out.items.push(...data.items.map((p) => snapshotTarget(manager, p)));
@@ -153,6 +156,7 @@ export async function preview(items: Target[], state: Capture) {
 export type Refresh = (manager: Manager) => Promise<void>;
 export function jobs(plans: Preview[], refresh: Refresh): Job[] {
     const group = {};
+    const snapshotPython = plans.find((p) => p.item.manager === "pip")?.python;
     return plans.map(({ item, command, python, input }) => {
         const { manager, id, cask } = item;
         return {
@@ -163,6 +167,7 @@ export function jobs(plans: Preview[], refresh: Refresh): Job[] {
                     : JSON.stringify([manager, python, id]),
             ],
             guard: "restore",
+            snapshotPython,
             group,
             title: command,
             attempts: 1,

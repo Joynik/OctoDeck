@@ -3,6 +3,7 @@ export type Guard = "globalBatch" | "removal" | "batch" | "cleanup" | "restore" 
 export type Job = {
     group?: object;
     guard?: Guard;
+    snapshotPython?: string;
     manager: Manager;
     keys: string[];
     title: string;

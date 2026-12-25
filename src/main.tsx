@@ -270,7 +270,7 @@ function App({
     );
     const snapshotRows = React.useRef<Package[] | null>(null);
     const before = useCallback(
-        async (guard: import("./queue").Guard) => {
+        async (guard: import("./queue").Guard, snapshotPython?: string) => {
             if (guard === "globalBatch") {
                 await invoke("authorize_batch");
             }
@@ -282,7 +282,10 @@ function App({
             }
             const { automaticSnapshot, capture } = await import("./restore");
             const ids = enabled.flatMap((g) => membersFor(g, availability));
-            const data = await capture(ids, snapshotRows.current, python);
+            if (snapshotPython && !ids.includes("pip")) {
+                ids.push("pip");
+            }
+            const data = await capture(ids, snapshotRows.current, snapshotPython ?? python);
             if (data.available.size !== ids.length) {
                 throw new Error(labels.partialTotals[lang]);
             }

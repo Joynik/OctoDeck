@@ -117,6 +117,7 @@ export function GlobalBatch({
             plans.map(({ item, command }) => ({
                 manager,
                 group,
+                snapshotPython: python,
                 guard: "globalBatch" as const,
                 title: command,
                 keys: [jobKey(item.id)],

@@ -1467,8 +1467,8 @@ test("restore authorization runs once per group and denial cancels its remaining
     let queue;
     let allowed = false;
     const callsMade = [];
-    const check = async () => {
-        callsMade.push("check");
+    const check = async (guard, python) => {
+        callsMade.push(python);
         if (!allowed) {
             throw new Error("denied");
         }
@@ -1485,6 +1485,7 @@ test("restore authorization runs once per group and denial cancels its remaining
             ["one", "two"].map((id) => ({
                 manager: "brew",
                 guard: "restore",
+                snapshotPython: "/python-a",
                 keys: [id],
                 group,
                 title: id,
@@ -1494,12 +1495,12 @@ test("restore authorization runs once per group and denial cancels its remaining
     }
     submit();
     await waitFor(() => queue.state.recent.length === 1);
-    expect(callsMade).toEqual(["check"]);
+    expect(callsMade).toEqual(["/python-a"]);
     expect(queue.state.jobs).toHaveLength(0);
     allowed = true;
     submit();
     await waitFor(() => queue.state.recent.length === 3);
-    expect(callsMade).toEqual(["check", "check", "one", "two"]);
+    expect(callsMade).toEqual(["/python-a", "/python-a", "one", "two"]);
     root.unmount();
 });
 
