@@ -98,14 +98,13 @@ fn filter_chains(rows: &mut Vec<Item>, names: &[String], search: Option<&str>) {
             .or_else(|| term.strip_suffix("-x86_64-apple-darwin"))
             .unwrap_or(term);
         let native = format!("{term}-{}-apple-darwin", std::env::consts::ARCH);
+        let target = if term == short { native.as_str() } else { term };
         if matches!(short, "stable" | "beta" | "nightly")
-            && !names
-                .iter()
-                .any(|n| n == term || (term == short && n == &native))
+            && !names.iter().any(|n| n == term || n == target)
         {
             rows.push(Item {
-                id: format!("toolchain/{term}"),
-                name: term.into(),
+                id: format!("toolchain/{target}"),
+                name: target.into(),
                 managed: true,
                 ..Item::default()
             });
@@ -216,10 +215,10 @@ mod tests {
         ] {
             let mut rows = toolchains(name);
             filter_chains(&mut rows, &[name.into()], Some("nightly"));
-            assert!(
-                rows.iter()
-                    .any(|p| p.id == "toolchain/nightly" && p.current.is_empty())
-            );
+            let target = format!("nightly-{}-apple-darwin", std::env::consts::ARCH);
+            let id = format!("toolchain/{target}");
+            assert_eq!(args("install", &id, &rows).unwrap()[2], target);
+            assert!(rows.iter().any(|p| p.id == id && p.name == target));
         }
     }
     #[test]
