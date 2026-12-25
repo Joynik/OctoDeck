@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 
 import { version } from "../src-tauri/tauri.conf.json";
 import { type Manager, managers } from "./components/managers";
-import { applyPins, readInventory } from "./global-inventory";
+import { applyPins, publishBackgroundInventory, readInventory } from "./global-inventory";
 import { labels } from "./i18n";
 import { publishIssue } from "./issues";
 import { saved } from "./preferences";
@@ -114,7 +114,7 @@ export async function check(
                     managers[m][0] + " · " + labels.updates[lang],
                     ok ? "" : labels.offlineFeed[lang],
                 );
-                if (ok) {
+                if (ok && publishBackgroundInventory(m, m === "pip" ? python : undefined, data)) {
                     report(
                         m,
                         applyPins(m, data.items, saved("uvxPins"), saved("localHolds")).filter(

@@ -764,6 +764,29 @@ appTest(
     { favorites: true },
 );
 
+appTest(
+    "background checks refresh the visible manager and ignore invalidated responses",
+    async () => {
+        const { readInventory, publishBackgroundInventory, forgetInventory } =
+            await import("../src/global-inventory");
+        await click("Mac App Store");
+        await click("Updates");
+        const selector = ".global-packages tbody";
+        const rows = () => document.querySelector(selector)?.textContent;
+        await waitFor(() => rows()?.includes("Test package"));
+        const next = await readInventory("mas", undefined, true);
+        next.items[0].name = "New result";
+        expect(publishBackgroundInventory("mas", undefined, next)).toBe(true);
+        await waitFor(() => rows()?.includes("New result"));
+        const stale = await readInventory("mas", undefined, true);
+        forgetInventory("mas");
+        expect(publishBackgroundInventory("mas", undefined, stale)).toBe(false);
+        expect(rows()).toContain("New result");
+        const pip = await readInventory("pip", "/a", true);
+        expect(publishBackgroundInventory("pip", "/b", pip)).toBe(false);
+    },
+);
+
 appTest("sidebar icons match their sections", async () => {
     await waitFor(() => document.querySelector("nav [title=Favorites]"));
     for (const [section, icon] of Object.entries({

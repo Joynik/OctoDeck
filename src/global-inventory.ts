@@ -71,6 +71,37 @@ export function useSkillCheck(inventory?: Inventory) {
 const inventories = new InventoryCache<Inventory>();
 const idFor = (manager: Manager, python: string | undefined, updates: boolean) =>
     JSON.stringify([manager, python, updates]);
+const backgroundListeners = new Set<(key: string, data: Inventory) => void>();
+export function onBackgroundInventory(
+    manager: Manager,
+    python: string | undefined,
+    receive: (data: Inventory) => void,
+) {
+    const key = idFor(manager, python, true);
+    const listener = (id: string, data: Inventory) => {
+        if (id === key) {
+            receive(data);
+        }
+    };
+    backgroundListeners.add(listener);
+    return () => {
+        backgroundListeners.delete(listener);
+    };
+}
+export function publishBackgroundInventory(
+    manager: Manager,
+    python: string | undefined,
+    data: Inventory,
+) {
+    const key = idFor(manager, python, true);
+    if (data.notice || inventories.get(key) !== data) {
+        return false;
+    }
+    for (const listener of backgroundListeners) {
+        listener(key, data);
+    }
+    return true;
+}
 export function cachedInventory(manager: Manager, python?: string) {
     return (
         inventories.get(idFor(manager, python, true)) ??

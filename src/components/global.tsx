@@ -13,6 +13,7 @@ import {
     type Inventory,
     keyFor,
     matchesEntry,
+    onBackgroundInventory,
     readInventory,
     recordSkillCheck,
     useSkillCheck,
@@ -174,7 +175,9 @@ export function GlobalPackages({
     const shouldCheck =
         !skills && (updates || (!ollama && (view === "installed" || view === "favorites")));
     const generation = React.useRef(0);
+    const loading = React.useRef(false);
     const invalidate = useCallback(() => {
+        loading.current = false;
         generation.current++;
     }, []);
     const selection = React.useRef(0);
@@ -185,6 +188,7 @@ export function GlobalPackages({
         async (check: boolean) => {
             setChecked(false);
             verify(false);
+            loading.current = true;
             const ticket = ++generation.current;
             try {
                 const first = await readInventory(
@@ -217,6 +221,7 @@ export function GlobalPackages({
                 }
             } finally {
                 if (ticket === generation.current) {
+                    loading.current = false;
                     markChecking(false);
                     wait(false);
                 }
@@ -237,6 +242,22 @@ export function GlobalPackages({
             window.clearTimeout(timer);
         };
     }, [load, shouldCheck, invalidate, clearSelection, revision]);
+    useEffect(() => {
+        if (!shouldCheck) {
+            return undefined;
+        }
+        return onBackgroundInventory(manager, python, (next) => {
+            if (loading.current) {
+                invalidate();
+                markChecking(false);
+                wait(false);
+                fail("");
+            }
+            receive(next);
+            verify(true);
+            setChecked(true);
+        });
+    }, [manager, python, shouldCheck, invalidate]);
     const prefix = "@" + manager + ":";
     const repos = React.useMemo(
         () =>
