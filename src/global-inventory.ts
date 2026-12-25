@@ -117,8 +117,15 @@ export function forgetInventory(manager: Manager, python?: string) {
     if (manager === "skills") {
         recordSkillCheck();
     }
-    for (const updates of [false, true]) {
-        inventories.invalidate(idFor(manager, python, updates));
+    const paths = new Set([python]);
+    if (manager === "pip") {
+        paths.add(undefined);
+        paths.add(python ?? cachedInventory("pip")?.python?.selected);
+    }
+    for (const path of paths) {
+        for (const updates of [false, true]) {
+            inventories.invalidate(idFor(manager, path, updates));
+        }
     }
 }
 export function identity(m: Manager, p: Entry) {

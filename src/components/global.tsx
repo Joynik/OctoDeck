@@ -467,7 +467,7 @@ export function GlobalPackages({
                     versions: plan.versions,
                 }).finally(() => {
                     if (plan.op !== "check") {
-                        forgetInventory(manager, python);
+                        forgetInventory(manager, data?.python?.selected ?? python);
                         invalidateManager(manager);
                     }
                 });

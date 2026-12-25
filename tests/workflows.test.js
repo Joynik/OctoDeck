@@ -794,6 +794,26 @@ appTest(
     },
 );
 
+appTest("pip mutations invalidate both aliases and preserve unrelated interpreters", async () => {
+    const { readInventory, cachedInventory, forgetInventory } =
+        await import("../src/global-inventory");
+    const path = "/example/python3.15";
+    // Each case repopulates the same cache after invalidation.
+    for (const key of [path, undefined]) {
+        // eslint-disable-next-line no-await-in-loop
+        await Promise.all([
+            readInventory("pip", undefined, true),
+            readInventory("pip", undefined, false),
+            readInventory("pip", path, true),
+            readInventory("pip", path, false),
+            readInventory("pip", "/other", true),
+        ]);
+        forgetInventory("pip", key);
+        expect(cachedInventory("pip")).toBeUndefined();
+        expect(cachedInventory("pip", path)).toBeUndefined();
+        expect(cachedInventory("pip", "/other")).toBeDefined();
+    }
+});
 appTest("sidebar icons match their sections", async () => {
     await waitFor(() => document.querySelector("nav [title=Favorites]"));
     for (const [section, icon] of Object.entries({
