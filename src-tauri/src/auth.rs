@@ -11,9 +11,9 @@ pub(crate) struct Rules {
     pub restore: bool,
 }
 fn read() -> Result<Rules, String> {
-    let path = crate::storage::root()
-        .map_err(|_| "authUnavailable")?
-        .join("security.json");
+    let root = crate::storage::root().map_err(|_| "authUnavailable")?;
+    crate::storage::import_security(&root).map_err(|_| "authUnavailable")?;
+    let path = root.join("security.json");
     match std::fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| "authUnavailable".into()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Rules::default()),

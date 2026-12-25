@@ -60,6 +60,17 @@ pub(crate) fn write(path: &Path, data: &impl Serialize) -> io::Result<()> {
 }
 
 // Import only durable local state. The original installation stays usable.
+pub(crate) fn import_security(dir: &Path) -> io::Result<()> {
+    let target = dir.join("security.json");
+    if !target.try_exists()?
+        && !dir.join("settings.json").try_exists()?
+        && let Some(parent) = dir.parent()
+        && let Some(bytes) = read(&parent.join("toolatlas/security.json"))?
+    {
+        write(&target, &settings_object(&bytes)?)?;
+    }
+    Ok(())
+}
 fn import_previous(dir: &Path) -> io::Result<()> {
     let Some(parent) = dir.parent() else {
         return Ok(());
@@ -230,6 +241,21 @@ pub(crate) async fn export_data(data: Value) -> Result<String, String> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn imports_launch_guard_before_preferences() {
+        let base = std::env::temp_dir().join(format!("octodeck-auth-{}", std::process::id()));
+        let old = base.join("toolatlas/security.json");
+        let dir = base.join("octodeck");
+        write(&old, &serde_json::json!({"launch":true})).unwrap();
+        import_security(&dir).unwrap();
+        write(&old, &serde_json::json!({"launch":false})).unwrap();
+        import_security(&dir).unwrap();
+        assert_eq!(
+            settings_object(&fs::read(dir.join("security.json")).unwrap()).unwrap()["launch"],
+            true
+        );
+        fs::remove_dir_all(base).unwrap();
+    }
     #[test]
     fn imports_once_and_preserves_source() {
         let base = std::env::temp_dir().join(format!("octodeck-import-{}", std::process::id()));
