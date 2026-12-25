@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowLeft, Download, Plus, Trash2, Upload } from "lucide-react";
+import { Download, Plus, Trash2, Upload } from "lucide-react";
 import * as React from "react";
 
 import type { Package } from "@/brew-package";
@@ -52,7 +52,6 @@ type Props = {
     python?: string;
     submit: Submit;
     refresh: Refresh;
-    back: () => void;
     busy: boolean;
 };
 function AddTarget({ lang, add }: { lang: number; add: (p: Target) => void }) {
@@ -114,7 +113,6 @@ export default function PackageLibrary({
     python,
     submit,
     refresh,
-    back,
     busy,
 }: Props) {
     const t = (k: keyof typeof labels) => labels[k][lang];
@@ -292,12 +290,9 @@ export default function PackageLibrary({
         }
     }, [plans, refresh, submit, clear]);
     return (
-        <section className="dashboard">
+        <div className="settings-tool">
             <div className="dashboard-inner">
                 <PageHeader title={t("snapshots")}>
-                    <Button variant="ghost" size="icon" onClick={back} title={t("back")}>
-                        <ArrowLeft />
-                    </Button>
                     <Button variant="outline" onClick={browse} disabled={loading}>
                         <Upload />
                         {t("chooseFile")}
@@ -464,6 +459,6 @@ export default function PackageLibrary({
                     </div>
                 </div>
             </div>
-        </section>
+        </div>
     );
 }

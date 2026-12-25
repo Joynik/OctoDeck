@@ -91,6 +91,7 @@ const Console = React.lazy(async () => ({
 }));
 
 const CategoryGrid = React.lazy(() => import("./components/category-grid"));
+
 const Dashboard = React.lazy(() => import("./components/dashboard"));
 const SettingsPage = React.lazy(() => import("./components/settings"));
 const FilterPanel = React.lazy(() => import("./components/brew-filters"));
@@ -684,21 +685,14 @@ function App({
         clearTags(0);
         chooseMode(0);
     }, [restore, tab, clearTags, chooseMode]);
-    const openBrew = useCallback(
-        (destination: "adopt" | "diagnostics" | "clean" | "problems" | "pinned") => {
-            chooseManager("brew");
-            if (destination === "pinned" || destination === "problems") {
-                clearTags(0);
-                navigate(0, true);
-                changeMode({ base: defaultMode, mode: 0 });
-                setStatus(destination === "pinned" ? 2 : 3);
-            } else {
-                navigate(pages.indexOf(destination));
-            }
-        },
-        [chooseManager, navigate, defaultMode, setStatus, clearTags],
+    const adoptApps = useCallback(() => {
+        chooseManager("brew");
+        navigate(pages.indexOf("adopt"));
+    }, [chooseManager, navigate]);
+    const libraryIds = useMemo(
+        () => enabled.flatMap((g) => membersFor(g, availability)),
+        [enabled, availability],
     );
-    const adoptApps = useCallback(() => openBrew("adopt"), [openBrew]);
     const switchTab = useCallback(
         function (e: React.MouseEvent<HTMLButtonElement>) {
             navigate(Number(e.currentTarget.value));
@@ -1188,6 +1182,10 @@ function App({
                     <main className="settings">
                         <React.Suspense fallback={t("loading")}>
                             <SettingsPage
+                                libraryIds={libraryIds}
+                                installed={stale ? null : installed}
+                                submit={submit}
+                                refreshRestored={refreshRestored}
                                 reorder={reorder}
                                 appearance={appearance}
                                 changeSection={changeSection}
@@ -1226,18 +1224,12 @@ function App({
                 {dashboard && !settings && (
                     <React.Suspense fallback={t("loading")}>
                         <Dashboard
-                            stale={stale}
-                            submit={submit}
-                            refresh={refreshRestored}
-                            openBrew={openBrew}
-                            hidden={hidden}
                             lastCheck={lastCheck}
                             lang={lang}
                             enabled={enabled}
                             status={availability}
                             installed={installed}
                             updateCount={updates.length}
-                            choose={switchManager}
                             report={reportUpdates}
                             busy={!!busy}
                             showHistory={toggleHistory}

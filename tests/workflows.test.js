@@ -456,6 +456,11 @@ appTest(
         expect(calls.some(([cmd, args]) => cmd === "disk_usage" && args.refresh)).toBe(false);
         expect(document.querySelector(".disk-summary .usage-ring").textContent).toContain("8 MiB");
         expect(document.querySelectorAll(".dashboard .ecosystem-stats")).toHaveLength(2);
+        expect(document.querySelector(".summary-totals button")).toBeNull();
+        expect(document.querySelector(".dashboard .page-header button")).toBeNull();
+        await click("Detailed");
+        expect(document.querySelector(".ecosystem-stats")).toBeTruthy();
+        await click("Compact");
         await click("Homebrew");
         await waitFor(() => document.querySelector("tbody")?.textContent.includes("Cached Alpha"));
         await click("Updates");

@@ -19,15 +19,7 @@ type Row = {
     outdated: boolean;
 };
 type Request = { id: string; cask: boolean; op: string; host: string };
-export default function Remote({
-    lang,
-    submit,
-    back,
-}: {
-    lang: number;
-    submit: Submit;
-    back: () => void;
-}) {
+export default function Remote({ lang, submit }: { lang: number; submit: Submit }) {
     const t = (key: keyof typeof labels) => labels[key][lang];
     const [profiles, setProfiles] = React.useState(() => saved("remoteHosts"));
     const [host, change] = React.useState(profiles[0] ?? "");
@@ -166,13 +158,9 @@ export default function Remote({
     );
     const rows = items?.filter((p) => p.id.toLowerCase().includes(query.trim().toLowerCase()));
     return (
-        <section className="dashboard">
+        <div className="settings-tool">
             <div className="dashboard-inner">
-                <PageHeader title={t("remote")}>
-                    <Button variant="ghost" onClick={back}>
-                        {t("back")}
-                    </Button>
-                </PageHeader>
+                <PageHeader title={t("remote")}></PageHeader>
                 <p>{t("sshHint")}</p>
                 <div className="bar">
                     <Input
@@ -276,6 +264,6 @@ export default function Remote({
                     </>
                 )}
             </div>
-        </section>
+        </div>
     );
 }

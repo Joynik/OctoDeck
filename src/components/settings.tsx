@@ -51,6 +51,9 @@ import { SettingToggle } from "./setting-toggle";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
+const Remote = React.lazy(() => import("./remote"));
+const PackageLibrary = React.lazy(() => import("./package-library"));
+type LibraryProps = React.ComponentProps<typeof PackageLibrary>;
 const sections = [
     ["managerSections", Boxes, ["checkManagers", "managerOrder"]],
     [
@@ -76,6 +79,8 @@ const sections = [
     ["security", Shield, ["authHint", "quarantine"]],
     ["github", GitBranch, ["githubCli", "ghLogin"]],
     ["updates", RefreshCw, ["appCheck", "catalogCheck", "packageCheck", "caskReinstall"]],
+    ["remote", HardDrive, ["sshHint"]],
+    ["snapshots", Boxes, ["autoSnapshot"]],
     ["history", History, ["historyLimit", "historyDays", "autoSnapshot"]],
     ["localPaths", FolderOpen, ["appFolder"]],
     ["diskAccess", HardDrive, ["diskAuto"]],
@@ -83,12 +88,20 @@ const sections = [
 ] as const;
 type Page = (typeof sections)[number][0];
 type Props = Omit<React.ComponentProps<typeof ManagerSettings>, "lang"> & {
+    libraryIds: LibraryProps["ids"];
+    installed: LibraryProps["installed"];
+    submit: LibraryProps["submit"];
+    refreshRestored: LibraryProps["refresh"];
     pathChanged: React.ComponentProps<typeof LocalPaths>["refresh"];
     changeSection: React.MouseEventHandler<HTMLButtonElement>;
     reorder: (groups: Group[]) => void;
     appearance: ReturnType<typeof useAppearance>;
 };
 export default function Settings({
+    libraryIds,
+    installed,
+    submit,
+    refreshRestored,
     pathChanged,
     appearance,
     changeSection,
@@ -188,6 +201,18 @@ export default function Settings({
                 ))}
             </nav>
             <section key={page} data-page={page}>
+                {page === "remote" && <Remote lang={lang} submit={submit} />}
+                {page === "snapshots" && (
+                    <PackageLibrary
+                        lang={lang}
+                        ids={libraryIds}
+                        installed={installed}
+                        python={managers.python}
+                        submit={submit}
+                        refresh={refreshRestored}
+                        busy={managers.busy}
+                    />
+                )}
                 {!page && <p>{t("empty")}</p>}
                 {page === "appearance" && (
                     <>

@@ -2373,46 +2373,62 @@ main nav [data-slot="button"] {
     column-gap: 30px;
 }
 .summary-totals {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px 32px;
-    margin: 12px 0 16px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 14px 0 18px;
 }
-.summary-totals div {
-    display: flex;
-    align-items: baseline;
-    gap: 9px;
-}
-.summary-totals strong {
-    font-size: 22px;
-}
-.ecosystem-stats {
+.summary-totals div,
+.summary-toolbar,
+.ecosystem-stats,
+.ecosystem-stats span {
     display: flex;
     align-items: center;
-    gap: 6px;
-    height: 40px;
+    gap: 8px;
+}
+.summary-totals div {
+    padding: 12px;
+    background: var(--sub);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+.summary-totals svg,
+.has-updates {
+    color: var(--blue);
+}
+.summary-totals strong {
+    font-size: 21px;
+    margin-left: auto;
+}
+.summary-toolbar {
+    justify-content: space-between;
+    margin-bottom: 5px;
+}
+.ecosystem-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+}
+.ecosystem-stats {
+    min-width: 0;
+    height: 42px;
     border-bottom: 1px solid var(--line);
 }
-.ecosystem-stats button:first-child {
+.ecosystem-stats b {
     flex: 1;
-    justify-content: flex-start;
-    min-width: 0;
-    padding-left: 3px;
-}
-.ecosystem-stats span {
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.ecosystem-stats strong {
-    margin-left: auto;
+.ecosystem-stats span {
+    justify-content: end;
+    min-width: 42px;
+    gap: 5px;
+    font-weight: 550;
 }
-.ecosystem-stats > :last-child {
-    width: 50px;
-    text-align: center;
+.ecosystem-stats span svg {
+    opacity: 0.7;
 }
-.ecosystem-stats button:last-child {
-    color: var(--blue);
-    background: color-mix(in srgb, var(--blue) 10%, var(--bg));
+.settings-tool .dashboard-inner {
+    margin-top: 0;
 }
 .dashboard p,
 .disk-summary > small {
@@ -2432,7 +2448,7 @@ main nav [data-slot="button"] {
 }
 .disk-row {
     display: grid;
-    grid-template-columns: 12px minmax(0, 1fr) 48px auto auto;
+    grid-template-columns: 12px minmax(0, 1fr) auto minmax(62px, auto);
     gap: 8px;
     align-items: center;
     min-height: 29px;
@@ -2441,13 +2457,9 @@ main nav [data-slot="button"] {
     width: 10px;
     height: 10px;
 }
-.disk-row .trend {
-    width: 48px;
-    height: 16px;
-    color: var(--blue);
-}
-.disk-row small:empty {
-    display: none;
+.disk-row small {
+    text-align: right;
+    color: var(--quiet);
 }
 .usage-ring {
     display: grid;
@@ -2471,7 +2483,16 @@ main nav [data-slot="button"] {
     font-size: 1.15rem;
 }
 .summary-history {
-    display: flex;
+    display: grid;
+    grid-template-columns: 18px minmax(60px, auto) minmax(0, 1fr) auto auto;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+}
+.summary-history time {
+    color: var(--quiet);
+    font-size: 0.9rem;
+}
+.summary-history {
     justify-content: space-between;
     padding: 6px 0;
     gap: 18px;

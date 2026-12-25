@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { Box, CircleArrowUp, CircleCheck, CircleX, Clock3, Pin } from "lucide-react";
 import * as React from "react";
 
 import type { Package } from "@/brew-package";
@@ -19,27 +20,18 @@ import {
     managers,
     type ManagerStatus,
     membersFor,
-    type View,
 } from "./managers";
 import { Button } from "./ui/button";
 
 type Summary = { installed: number; pinned: number; updates?: number };
-const Remote = React.lazy(() => import("./remote"));
-const PackageLibrary = React.lazy(() => import("./package-library"));
 type Props = {
-    submit: import("./operation-queue").Submit;
-    refresh: import("@/restore").Refresh;
     lang: number;
     enabled: Group[];
     status: ManagerStatus;
-    stale: boolean;
     installed: Package[];
     lastCheck: number;
-    hidden: string[];
-    openBrew: (destination: "clean" | "diagnostics" | "problems" | "pinned") => void;
     updateCount: number;
     original: boolean;
-    choose: (m: Manager, v: View) => void;
     report: (m: Manager, count: number) => void;
     busy: boolean;
     showHistory: () => void;
@@ -112,14 +104,8 @@ export default function Dashboard({
     enabled,
     status,
     installed,
-    stale,
     updateCount,
     lastCheck,
-    hidden,
-    openBrew,
-    submit,
-    refresh,
-    choose,
     report,
     busy,
     showHistory,
@@ -141,7 +127,7 @@ export default function Dashboard({
         void invoke<Activity>("activity")
             .then((result) => {
                 if (active) {
-                    setHistory(result[0].slice(0, 4));
+                    setHistory(result[0].slice(0, 5));
                 }
                 return undefined;
             })
@@ -150,56 +136,11 @@ export default function Dashboard({
             active = false;
         };
     }, [busy]);
-    const [metric, selectMetric] = React.useState<keyof Summary>();
-    const toggleMetric = React.useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-        const name = e.currentTarget.value as keyof Summary;
-        selectMetric((prev) => (prev === name ? undefined : name));
-    }, []);
-    const visit = React.useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => {
-            const id = e.currentTarget.value as Manager;
-            const destination = e.currentTarget.dataset.view;
-            if (destination === "pinned" && id === "brew") {
-                openBrew("pinned");
-            } else {
-                choose(
-                    id,
-                    destination === "updates" || destination === "pinned"
-                        ? destination
-                        : "installed",
-                );
-            }
-        },
-        [choose, openBrew],
+    const [full, setFull] = React.useState(false);
+    const mode = React.useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => setFull(e.currentTarget.value === "detailed"),
+        [],
     );
-    const handleTool = React.useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) =>
-            openBrew(e.currentTarget.value as Parameters<Props["openBrew"]>[0]),
-        [openBrew],
-    );
-    const [library, display] = React.useState(false);
-    const toggleLibrary = React.useCallback(() => display((prev) => !prev), []);
-    const hasBrew = ids.includes("brew");
-    const issues = React.useMemo(() => installed.filter((p) => p.lifecycle).length, [installed]);
-    const [remote, showRemote] = React.useState(false);
-    const toggleRemote = React.useCallback(() => showRemote((v) => !v), []);
-    if (remote) {
-        return <Remote lang={lang} back={toggleRemote} submit={submit} />;
-    }
-    if (library) {
-        return (
-            <PackageLibrary
-                lang={lang}
-                ids={ids}
-                installed={stale ? null : installed}
-                python={python}
-                submit={submit}
-                refresh={refresh}
-                busy={busy}
-                back={toggleLibrary}
-            />
-        );
-    }
     const rows = ids.map((id) => ({
         id,
         stats:
@@ -223,124 +164,73 @@ export default function Dashboard({
     return (
         <section className="dashboard">
             <div className="dashboard-inner">
-                <PageHeader title={t("dashboard")}>
-                    <Button variant="ghost" size="sm" onClick={toggleRemote}>
-                        {t("remote")}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={toggleLibrary}>
-                        {t("snapshots")}
-                    </Button>
-                    {hasBrew &&
-                        (["diagnostics", "clean"] as const)
-                            .filter((k) => !hidden.includes(k))
-                            .map((k) => (
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    key={k}
-                                    value={k}
-                                    onClick={handleTool}
-                                >
-                                    {t(k)}
-                                </Button>
-                            ))}
-                </PageHeader>
+                <PageHeader title={t("dashboard")} />
                 <div className="summary-totals">
-                    {(["installed", "updates", "pinned"] as const).map((k) => (
-                        <Button
-                            key={k}
-                            variant="ghost"
-                            aria-pressed={metric === k}
-                            onClick={toggleMetric}
-                            value={k}
-                        >
-                            <small>{t(k)}</small>
-                            <strong>{sum(k)}</strong>
-                        </Button>
-                    ))}
-                    {hasBrew && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            value="problems"
-                            title={"Homebrew · " + t("problems")}
-                            onClick={handleTool}
-                        >
-                            {t("problems")} · Homebrew <strong>{lastCheck ? issues : "—"}</strong>
-                        </Button>
-                    )}
+                    {(["installed", "updates", "pinned"] as const).map((k) => {
+                        const Icon = { installed: Box, updates: CircleArrowUp, pinned: Pin }[k];
+                        return (
+                            <div key={k}>
+                                <Icon size={17} />
+                                <span>{t(k)}</span>
+                                <strong>{sum(k)}</strong>
+                            </div>
+                        );
+                    })}
+                </div>
+                <div className="summary-toolbar">
+                    <h2>{t("managerSections")}</h2>
+                    <div className="segments">
+                        {(["compact", "detailed"] as const).map((k) => (
+                            <Button
+                                key={k}
+                                size="sm"
+                                variant="ghost"
+                                onClick={mode}
+                                value={k}
+                                aria-pressed={full === (k === "detailed")}
+                            >
+                                {t(k)}
+                            </Button>
+                        ))}
+                    </div>
                 </div>
                 <div className="ecosystem-grid">
-                    {metric
-                        ? rows
-                              .filter((r) => r.stats?.[metric] !== undefined)
-                              .map(({ id, stats }) => (
-                                  <div key={id} className="ecosystem-stats">
-                                      <Button
-                                          variant="ghost"
-                                          value={id}
-                                          data-view={metric}
-                                          onClick={visit}
-                                      >
-                                          <ManagerIcon manager={id} original={original} />
-                                          <span>{managers[id][0]}</span>
-                                          <strong>{stats?.[metric]}</strong>
-                                      </Button>
-                                  </div>
-                              ))
-                        : ecosystems(enabled).map((group) => {
-                              const members = ecosystemMembers(group, enabled, status);
-                              const selected = rows.filter((row) => members.includes(row.id));
-                              const name = ecosystemName(group);
-                              const first = selected.find((r) => r.stats?.updates);
-
-                              const detail = selected
-                                  .map(
-                                      ({ id, stats }) =>
-                                          managers[id][0] +
-                                          " · " +
-                                          (failed.includes(id)
-                                              ? t("unknown")
-                                              : (stats?.installed ?? "—")),
-                                  )
-                                  .join(", ");
-                              return (
-                                  <div className="ecosystem-stats" key={group}>
-                                      <Button
-                                          variant="ghost"
-                                          title={
-                                              group === "brew" && lastCheck
-                                                  ? detail +
-                                                    " · " +
-                                                    new Date(lastCheck).toLocaleString()
-                                                  : detail
-                                          }
-                                          value={members[0]}
-                                          onClick={visit}
-                                      >
-                                          <ManagerIcon manager={group} original={original} />
-                                          <span>{name}</span>
-                                          <strong>{sum("installed", selected)}</strong>
-                                      </Button>
-                                      {first ? (
-                                          <Button
-                                              variant="secondary"
-                                              size="sm"
-                                              title={name + " · " + t("updates")}
-                                              value={first.id}
-                                              data-view="updates"
-                                              onClick={visit}
-                                          >
-                                              ↑ {sum("updates", selected)}
-                                          </Button>
-                                      ) : (
-                                          <small title={t("updates")}>
-                                              {sum("updates", selected)}
-                                          </small>
-                                      )}
-                                  </div>
-                              );
-                          })}
+                    {(full ? ids : ecosystems(enabled)).map((id) => {
+                        const members = full
+                            ? [id]
+                            : ecosystemMembers(id as Group, enabled, status);
+                        const selected = rows.filter((row) => members.includes(row.id));
+                        const name = full ? managers[id][0] : ecosystemName(id as Group);
+                        return (
+                            <div key={id} className="ecosystem-stats">
+                                <ManagerIcon manager={id} original={original} />
+                                <b title={name}>{name}</b>
+                                {(["installed", "updates", "pinned"] as const).map((k) => {
+                                    const Icon = {
+                                        installed: Box,
+                                        updates: CircleArrowUp,
+                                        pinned: Pin,
+                                    }[k];
+                                    const amount = sum(k, selected);
+                                    return (
+                                        <span
+                                            key={k}
+                                            title={t(k)}
+                                            aria-label={t(k) + " " + amount}
+                                            className={
+                                                k === "updates" && Number(amount) > 0
+                                                    ? "has-updates"
+                                                    : undefined
+                                            }
+                                        >
+                                            <Icon size={13} />
+                                            {amount}
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        );
+                    })}
                 </div>
                 <p className="muted">{busy ? t("checking") : t("partialTotals")}</p>
                 <DiskSummary ids={ids} paused={busy} lang={lang} />
@@ -351,12 +241,37 @@ export default function Dashboard({
                     </Button>
                 </div>
                 {history.length ? (
-                    history.map((h) => (
-                        <div key={h.id} className="summary-history">
-                            <code>{h.command}</code>
-                            <small>{new Date(h.time).toLocaleString()}</small>
-                        </div>
-                    ))
+                    history.map((h) => {
+                        const Icon =
+                            h.state === "done"
+                                ? CircleCheck
+                                : h.state === "running"
+                                  ? Clock3
+                                  : CircleX;
+                        return (
+                            <div key={h.id} className="summary-history">
+                                <Icon
+                                    size={15}
+                                    aria-label={t(h.state)}
+                                    className={
+                                        h.state === "done"
+                                            ? "good"
+                                            : h.state === "running"
+                                              ? "muted"
+                                              : "danger"
+                                    }
+                                />
+                                <strong>{h.command.split(" ")[0]}</strong>
+                                <code title={h.command}>{h.command.replace(/^\S+\s*/u, "")}</code>
+                                <small>
+                                    {typeof h.duration_ms === "number"
+                                        ? (h.duration_ms / 1000).toFixed(1) + " s"
+                                        : "—"}
+                                </small>
+                                <time>{new Date(h.time).toLocaleString()}</time>
+                            </div>
+                        );
+                    })
                 ) : (
                     <small>{t("emptyHistory")}</small>
                 )}

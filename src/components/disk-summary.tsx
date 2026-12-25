@@ -6,7 +6,6 @@ import { InventoryCache } from "@/inventory-cache";
 import { publishIssue } from "@/issues";
 
 import { type Manager, managers } from "./managers";
-import { Trend } from "./ui/trend";
 import { portionColor, UsageRing } from "./ui/usage-ring";
 
 const brew = ["formula", "cask", "brewCache", "brewLogs"] as const;
@@ -160,7 +159,7 @@ export function DiskSummary({
                                     />
                                 </svg>
                                 <span>{label}</span>
-                                <Trend points={row.points} />
+
                                 <strong>{latest ? size(row.amount) : "—"}</strong>
                                 <small>
                                     {usage[k]?.available === false && latest

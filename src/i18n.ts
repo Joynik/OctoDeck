@@ -653,6 +653,7 @@ export const labels = {
     trace: ["Outline", "Контур", "Контур"],
     motion: ["Motion", "Анимация", "Анімація"],
     roomy: ["Spacious", "Свободная", "Вільна"],
+    detailed: ["Detailed", "Подробно", "Докладно"],
     compact: ["Compact", "Компактная", "Компактна"],
     standard: ["Standard", "Стандартная", "Стандартна"],
     fontSize: ["Text size", "Размер текста", "Розмір тексту"],
