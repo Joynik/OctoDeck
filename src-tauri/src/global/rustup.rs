@@ -39,6 +39,21 @@ fn toolchains(text: &str) -> Vec<Item> {
         .collect()
 }
 fn entries(kind: &str, chain: &str, text: &str, search: Option<&str>) -> Vec<Item> {
+    let spec = chain.split_once('-').map_or("", |(_, s)| s);
+    let host = match spec.split_at_checked(11) {
+        Some((date, target))
+            if date.bytes().enumerate().all(|(i, b)| {
+                if matches!(i, 4 | 7 | 10) {
+                    b == b'-'
+                } else {
+                    b.is_ascii_digit()
+                }
+            }) =>
+        {
+            target
+        }
+        _ => spec,
+    };
     text.lines()
         .filter_map(|line| {
             let name = line.split_whitespace().next()?;
@@ -52,7 +67,7 @@ fn entries(kind: &str, chain: &str, text: &str, search: Option<&str>) -> Vec<Ite
             if kind == "component" && name.starts_with("rust-std-") {
                 return None;
             }
-            let host = chain.split_once('-').map_or("", |(_, host)| host);
+
             let protected = if kind == "target" {
                 name == host
             } else {
@@ -190,6 +205,17 @@ mod tests {
             filter_chains(&mut installed, &[name.into()], Some(term));
             assert!(installed.iter().all(|row| !row.current.is_empty()));
         }
+    }
+    #[test]
+    fn dated_toolchain_keeps_only_host_target_protected() {
+        let rows = entries(
+            "target",
+            "nightly-2026-01-01-aarch64-apple-darwin",
+            "aarch64-apple-darwin (installed)\nwasm32-unknown-unknown (installed)",
+            None,
+        );
+        assert!(args("remove", &rows[0].id, &rows).is_err());
+        assert!(args("remove", &rows[1].id, &rows).is_ok());
     }
     #[test]
     fn pins_active_toolchain_and_targets_are_scoped() {
