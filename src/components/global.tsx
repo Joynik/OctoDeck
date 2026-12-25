@@ -811,11 +811,9 @@ export function GlobalPackages({
                                 {message && <pre className="result">{message}</pre>}
                                 {item && (
                                     <>
-                                        <h2>
+                                        <div className="package-heading">
                                             <ManagerIcon manager={manager} original={original} />
-                                            {item.name}
-                                        </h2>
-                                        <div className="batch">
+                                            <h2>{item.name}</h2>
                                             <Button
                                                 size="icon"
                                                 variant="ghost"
@@ -833,21 +831,21 @@ export function GlobalPackages({
                                                 following={following}
                                                 toggle={toggle}
                                             />
+                                            <PackageControls
+                                                entry={item}
+                                                focus={raw?.id ?? item.id}
+                                                manager={manager}
+                                                installed={
+                                                    installedEntries.has(raw) ||
+                                                    installedEntries.has(item)
+                                                }
+                                                disabled={
+                                                    actionsDisabled || reserved.has(jobKey(item.id))
+                                                }
+                                                lang={lang}
+                                                run={run}
+                                            />
                                         </div>
-                                        <PackageControls
-                                            entry={item}
-                                            focus={raw?.id ?? item.id}
-                                            manager={manager}
-                                            installed={
-                                                installedEntries.has(raw) ||
-                                                installedEntries.has(item)
-                                            }
-                                            disabled={
-                                                actionsDisabled || reserved.has(jobKey(item.id))
-                                            }
-                                            lang={lang}
-                                            run={run}
-                                        />
                                         {uvx && item.managed && item.cached && (
                                             <CachedVersions
                                                 item={item}

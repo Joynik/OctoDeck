@@ -2531,6 +2531,41 @@ main nav [data-slot="button"] {
 .page-header > small {
     font-variant-numeric: tabular-nums;
 }
+.package-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+.package-heading h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 1.2rem;
+    line-height: 1.3;
+}
+.package-heading > :first-child {
+    width: 24px;
+    height: 24px;
+}
+.package-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px 9px;
+}
+.package-heading .primary-actions {
+    flex-basis: 100%;
+    margin: 6px 0 0;
+    justify-content: flex-end;
+}
+.tool-info dl {
+    grid-template-columns: fit-content(48%) minmax(0, 1fr);
+}
+.tool-info dt {
+    overflow-wrap: anywhere;
+}
 .package-notes {
     margin-block: 12px;
     overflow-wrap: anywhere;
@@ -2542,7 +2577,15 @@ main nav [data-slot="button"] {
 .package-notes summary svg {
     display: inline;
 }
-.package-notes[open] > * + * {
+details.package-notes {
+    white-space: normal;
+    max-height: none;
+    overflow: visible;
+}
+.package-notes[open] > input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
     margin-top: 8px;
 }
 .location code {

@@ -103,7 +103,7 @@ export function RegistryInfo({ manager, name, version, lang, following, toggle }
     }
     const link = (url: string | undefined, label: string) =>
         url && (
-            <Button variant="ghost" size="sm" value={url} title={url} onClick={visit}>
+            <Button variant="outline" size="sm" value={url} title={url} onClick={visit}>
                 {label}
                 <ExternalLink />
             </Button>
@@ -120,7 +120,7 @@ export function RegistryInfo({ manager, name, version, lang, following, toggle }
     const date = Date.parse(info.date ?? "");
     const repo = info.repo ? "https://github.com/" + info.repo : undefined;
     return (
-        <section className="registry-info">
+        <div className="registry-info">
             {info.deprecated && (
                 <p>
                     {t("deprecated")} · {info.deprecated}
@@ -206,6 +206,6 @@ export function RegistryInfo({ manager, name, version, lang, following, toggle }
                     <pre>{info.versions.join("\n")}</pre>
                 </details>
             )}
-        </section>
+        </div>
     );
 }

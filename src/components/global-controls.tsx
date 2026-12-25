@@ -138,11 +138,12 @@ export function PackageControls({
             </DropdownMenu>
         );
     }
+    if (!actions.length) {
+        return null;
+    }
+    const holdOnly = actions.length === 1 && (actions[0].op === "pin" || actions[0].op === "unpin");
     return (
-        <div className="primary-actions">
-            {!actions.some((a) => a.op !== "pin" && a.op !== "unpin") && (
-                <small>{t("readOnly")}</small>
-            )}
+        <div className={holdOnly ? "hold-action" : "primary-actions"}>
             {actions.map(({ op, label, icon: Icon }) => {
                 const primary = op === "upgrade" || op === "install";
                 return (

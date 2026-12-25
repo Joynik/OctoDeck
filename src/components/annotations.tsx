@@ -172,7 +172,7 @@ export function AnnotationEditor({ lang, id }: Required<Props>) {
     return (
         <React.Fragment key={id}>
             <details className="package-notes">
-                <summary>{labels.notes[lang]}</summary>{" "}
+                <summary>{labels.notes[lang]}</summary>
                 <Input
                     aria-label={labels.notes[lang]}
                     placeholder={labels.notes[lang]}

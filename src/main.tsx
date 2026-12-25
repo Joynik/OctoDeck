@@ -1611,15 +1611,17 @@ function App({
                                             key={tab}
                                         >
                                             {overview ? (
-                                                <CategoryGrid
-                                                    visit={switchTab}
-                                                    hidden={hidden}
-                                                    lang={lang}
-                                                    totals={totals}
-                                                    kind={kind}
-                                                    tab={tab}
-                                                    chooseCategory={chooseCategory}
-                                                />
+                                                <React.Suspense fallback={t("loading")}>
+                                                    <CategoryGrid
+                                                        visit={switchTab}
+                                                        hidden={hidden}
+                                                        lang={lang}
+                                                        totals={totals}
+                                                        kind={kind}
+                                                        tab={tab}
+                                                        chooseCategory={chooseCategory}
+                                                    />
+                                                </React.Suspense>
                                             ) : (
                                                 rows.length > 0 &&
                                                 (layout === 0 ? (
@@ -1752,13 +1754,16 @@ function App({
                                                 />
                                                 <div className="identity">
                                                     <h2 title={item.name}>{item.name}</h2>
-                                                    {badge(item)} <Source item={item} lang={lang} />
-                                                    {item.current && (
-                                                        <UpdateEye
-                                                            excluded={exclusions.has(key(item))}
-                                                            lang={lang}
-                                                        />
-                                                    )}
+                                                    <span className="package-badges">
+                                                        {badge(item)}{" "}
+                                                        <Source item={item} lang={lang} />
+                                                        {item.current && (
+                                                            <UpdateEye
+                                                                excluded={exclusions.has(key(item))}
+                                                                lang={lang}
+                                                            />
+                                                        )}
+                                                    </span>
                                                 </div>
                                                 {star(item)}
                                                 <Watch

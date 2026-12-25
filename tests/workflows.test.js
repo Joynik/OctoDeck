@@ -469,6 +469,7 @@ appTest(
         await click("All packages");
         await click("Mac App Store");
         await waitFor(() => document.querySelector(".global-packages"));
+        expect(document.querySelector("main nav").textContent).not.toContain("Mac apps");
         await click("Settings");
         expect(document.querySelector(".settings")).toBeTruthy();
         await click("Back");
@@ -716,6 +717,19 @@ appTest("sidebar icons match their sections", async () => {
     }
 });
 
+appTest("opening filters keeps the current inventory and expanded notes mounted", async () => {
+    const list = document.querySelector("tbody");
+    await waitFor(() => document.querySelector("aside details.package-notes"));
+    const notes = document.querySelector("aside details.package-notes");
+    notes.open = true;
+    const reads = calls.filter(([cmd]) => cmd === "load").length;
+    await click("Filters");
+    await waitFor(() => document.querySelector(".batch.filters"));
+    await click("Filters");
+    expect(document.querySelector("tbody")).toBe(list);
+    expect(notes.isConnected && notes.open).toBe(true);
+    expect(calls.filter(([cmd]) => cmd === "load")).toHaveLength(reads);
+});
 appTest("Mac apps compares physical copies without offering removal", async () => {
     await click("Mac apps");
     await waitFor(() => document.querySelector("tbody")?.textContent.includes("Intel only"));
@@ -723,6 +737,8 @@ appTest("Mac apps compares physical copies without offering removal", async () =
     expect(body.textContent).toContain("arm64 + Intel");
     expect(body.textContent.match(/Duplicates/gu)).toHaveLength(2);
     expect(body.querySelector("button")).toBeNull();
+    expect(document.querySelector(".page-header").textContent).not.toContain("Adopt apps");
+    expect(document.querySelector("aside").textContent).toContain("Adopt apps");
     await click("Favorites");
 });
 
@@ -973,7 +989,10 @@ appTest("global pip respects protected interpreters and pipx has separate action
     await click("Back");
     await click("Python");
     await waitFor(() => document.querySelector('button[aria-label="Python interpreter"]'));
-    expect(document.querySelector("aside .primary-actions").textContent).toContain("View only");
+    const inspector = document.querySelector("aside");
+    expect(inspector.textContent).toContain("View only");
+    expect(inspector.querySelector(".package-heading [data-op=pin]")).toBeTruthy();
+    expect(inspector.querySelector("[data-op=remove], [data-op=upgrade]")).toBeNull();
     document.querySelector('nav [aria-label="pipx"] button').click();
     await waitFor(() =>
         calls.some(([cmd, a]) => cmd === "inventory_global" && a.manager === "pipx"),

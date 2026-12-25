@@ -105,6 +105,7 @@ export const GlobalMetadata = React.memo(function Metadata({
     const skillId = skills ? identity(manager, item) : "";
     return (
         <>
+            {!store && (!item.managed || bunx) && <small>{t("readOnly")}</small>}
             {item.current &&
                 (item.held ||
                     item.protected ||

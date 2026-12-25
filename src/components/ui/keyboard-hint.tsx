@@ -27,15 +27,15 @@ export function KeyboardHint() {
                 close();
             }
         };
-        const display = (target: HTMLElement) => {
-            if (!target.isConnected || !target.title) {
+        const display = (target: HTMLElement, text = target.title) => {
+            if (!target.isConnected || !text) {
                 return;
             }
             const rect = target.getBoundingClientRect();
             const below = rect.top < 72;
             const half = Math.min(150, window.innerWidth / 2);
             show({
-                title: target.title,
+                title: text,
                 style: {
                     left: Math.min(
                         window.innerWidth - half,
@@ -52,20 +52,24 @@ export function KeyboardHint() {
             }
         };
         const hover = (event: PointerEvent) => {
-            const target =
-                event.target instanceof Element
-                    ? event.target.closest<HTMLElement>("button[title],[role=button][title]")
-                    : null;
-            if (event.pointerType === "touch" || !target || hovered === target) {
+            if (
+                event.pointerType === "touch" ||
+                !(event.target instanceof Element) ||
+                hovered?.contains(event.target)
+            ) {
+                return;
+            }
+            const target = event.target.closest("[title]");
+            if (!(target instanceof HTMLElement)) {
                 return;
             }
             close();
             hovered = target;
+            title = target.title;
+            target.removeAttribute("title");
             timer = window.setTimeout(() => {
                 if (hovered === target && target.isConnected) {
-                    display(target);
-                    title = target.title;
-                    target.removeAttribute("title");
+                    display(target, title);
                 }
             }, 350);
         };
