@@ -428,7 +428,10 @@ appTest(
         expect(facts).toContain("App version2.4");
         expect(facts).toContain("Homebrew1");
         expect(facts).toContain("2401");
-        await click("Update via Homebrew");
+        const action = document.querySelector("aside .primary-actions button");
+        expect(action.textContent).toBe("Update");
+        expect(document.querySelector("aside .primary-actions [title=Open]").textContent).toBe("");
+        action.click();
         await waitFor(() => document.querySelector('[role="dialog"]'));
         expect(calls.some(([cmd]) => cmd === "manage")).toBe(false);
         await click("Reinstall");
@@ -953,7 +956,7 @@ appTest("manager groups keep separate caches and show combined update counts", a
     await checkGroup("JavaScript", "bunx", 2);
     await waitFor(() => document.querySelector("aside")?.textContent.includes("View only"));
     expect(document.querySelector(".global-packages h1").textContent).toBe("Updates");
-    expect(document.querySelector("aside .primary-actions button")).toBeNull();
+    expect(document.querySelector("aside .primary-actions [data-op=remove]")).toBeNull();
     await click("Homebrew");
     await waitFor(() => document.querySelector('nav [aria-current="page"]')?.title === "Installed");
 });

@@ -138,29 +138,31 @@ export function PackageControls({
             </DropdownMenu>
         );
     }
-    const buttons = actions.map(({ op, label, icon: Icon }) => (
-        <Button
-            key={op}
-            data-op={op}
-            value={op}
-            variant={op === "remove" || op === "pin" || op === "unpin" ? "outline" : "default"}
-            onClick={act}
-            disabled={disabled}
-        >
-            <Icon className={op === "remove" ? "danger" : undefined} />
-            {label}
-        </Button>
-    ));
     return (
-        <>
-            <div className="primary-actions">
-                {!actions.some((a) => a.op !== "pin" && a.op !== "unpin") && (
-                    <small>{t("readOnly")}</small>
-                )}
-                {buttons.filter((_, i) => !["pin", "unpin"].includes(actions[i].op))}
-            </div>
-            {buttons.filter((_, i) => ["pin", "unpin"].includes(actions[i].op))}
-        </>
+        <div className="primary-actions">
+            {!actions.some((a) => a.op !== "pin" && a.op !== "unpin") && (
+                <small>{t("readOnly")}</small>
+            )}
+            {actions.map(({ op, label, icon: Icon }) => {
+                const primary = op === "upgrade" || op === "install";
+                return (
+                    <Button
+                        key={op}
+                        data-op={op}
+                        value={op}
+                        size={primary ? "default" : "icon"}
+                        variant={primary ? "default" : "outline"}
+                        title={label}
+                        aria-label={label}
+                        onClick={act}
+                        disabled={disabled}
+                    >
+                        <Icon className={op === "remove" ? "danger" : undefined} />
+                        {primary && label}
+                    </Button>
+                );
+            })}
+        </div>
     );
 }
 export function CachedVersions({

@@ -1086,7 +1086,6 @@ export const labels = {
         "Оновіть список і спробуйте ще раз",
     ],
     possibleUpdate: ["Possible update", "Возможно обновление", "Можливе оновлення"],
-    manualBrewUpdate: ["Update via Homebrew", "Обновить через Homebrew", "Оновити через Homebrew"],
     possibleHint: [
         "Homebrew did not confirm an update. Check the version in the app before updating manually.",
         "Homebrew не подтвердил обновление. Перед ручным обновлением проверьте версию в самом приложении.",

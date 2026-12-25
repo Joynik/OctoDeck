@@ -155,9 +155,9 @@ export function PackageActions({
     return (
         <>
             {manual ? (
-                <Button variant="outline" disabled={!canSubmit} onClick={askReinstall}>
+                <Button disabled={!canSubmit} onClick={askReinstall}>
                     <RefreshCw />
-                    {t("manualBrewUpdate")}
+                    {t("upgrade")}
                 </Button>
             ) : (
                 <DropdownMenu label={t("actions") + " · " + item.name} icon={Ellipsis}>
@@ -208,7 +208,7 @@ export function PackageActions({
                                 <>
                                     <Entry onSelect={askReinstall} disabled={!canSubmit}>
                                         <RefreshCw />
-                                        {t(item.possible_update ? "manualBrewUpdate" : "reinstall")}
+                                        {t(item.possible_update ? "upgrade" : "reinstall")}
                                     </Entry>
                                     <Entry
                                         className="danger"

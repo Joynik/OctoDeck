@@ -1788,7 +1788,6 @@ function App({
                                                     {t("possibleUpdate")}
                                                 </strong>
                                                 <p>{t("possibleHint")}</p>
-                                                {!item.pinned && menu(item, true)}
                                             </div>
                                         )}
                                         <div className={op ? "install-block" : undefined}>
@@ -1829,7 +1828,10 @@ function App({
                                                     </div>
                                                 )}
                                             <div className="primary-actions">
-                                                {!op && !item.path && (
+                                                {item.possible_update &&
+                                                    !item.pinned &&
+                                                    menu(item, true)}
+                                                {!op && !item.path && !item.possible_update && (
                                                     <Button
                                                         variant="outline"
                                                         disabled={
@@ -1873,15 +1875,15 @@ function App({
                                                 )}
                                                 {item.current && item.path && (
                                                     <>
-                                                        {!op && (
-                                                            <Button
-                                                                disabled={blockRead}
-                                                                onClick={showApplication}
-                                                            >
-                                                                <ExternalLink />
-                                                                {t("launchApp")}
-                                                            </Button>
-                                                        )}
+                                                        <Button
+                                                            size="icon"
+                                                            variant="outline"
+                                                            title={t("launchApp")}
+                                                            disabled={blockRead}
+                                                            onClick={showApplication}
+                                                        >
+                                                            <ExternalLink />
+                                                        </Button>
                                                         <Button
                                                             disabled={blockRead}
                                                             size="icon"
