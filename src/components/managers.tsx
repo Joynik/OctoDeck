@@ -285,66 +285,68 @@ export function ManagerRail({
             aria-label={labels.manager[lang]}
         >
             {shortcut("dashboard", LayoutDashboard, dashboard, openDashboard)}
-            {ecosystems(enabled).map((source) => {
-                const members = ecosystemMembers(source, enabled, status);
-                const selected = !dashboard && !shared && members.includes(manager);
-                const running =
-                    active && members.includes(active)
-                        ? managers[active][0] + " · " + labels.running[lang]
-                        : "";
-                const name = ecosystemName(source);
-                const total = members.reduce((sum, m) => sum + (totals[m] ?? 0), 0);
-                const target =
-                    selected && totals[manager] ? manager : members.find((m) => totals[m]);
-                const hint = members
-                    .filter((m) => totals[m])
-                    .map((m) => managers[m][0] + ": " + totals[m])
-                    .join(", ");
-                return (
-                    <div className="manager-item" key={source}>
-                        <Button
-                            variant="ghost"
-                            title={running || name}
-                            aria-busy={!!running}
-                            aria-label={name}
-                            aria-pressed={selected}
-
-                            value={members[0]}
-                            data-view="installed"
-                            onClick={visit}
-                        >
-                            <ManagerIcon manager={source} original={original} />
-                            {showLabels &&
-                                (source === "mas"
-                                    ? "App Store"
-                                    : source === "android"
-                                      ? "Mobile"
-                                      : source === "npm"
-                                        ? "JS"
-                                        : name)}
-                        </Button>
-                        {running && (
-                            <output className="manager-running" aria-label={running}>
-                                <LoaderCircle className="animate-spin" />
-                            </output>
-                        )}
-                        {target && (
+            <div className="manager-scroll">
+                {ecosystems(enabled).map((source) => {
+                    const members = ecosystemMembers(source, enabled, status);
+                    const selected = !dashboard && !shared && members.includes(manager);
+                    const running =
+                        active && members.includes(active)
+                            ? managers[active][0] + " · " + labels.running[lang]
+                            : "";
+                    const name = ecosystemName(source);
+                    const total = members.reduce((sum, m) => sum + (totals[m] ?? 0), 0);
+                    const target =
+                        selected && totals[manager] ? manager : members.find((m) => totals[m]);
+                    const hint = members
+                        .filter((m) => totals[m])
+                        .map((m) => managers[m][0] + ": " + totals[m])
+                        .join(", ");
+                    return (
+                        <div className="manager-item" key={source}>
                             <Button
                                 variant="ghost"
-                                className="manager-count"
+                                title={running || name}
+                                aria-busy={!!running}
+                                aria-label={name}
+                                aria-pressed={selected}
 
-                                title={labels.updates[lang] + " · " + hint}
-                                aria-label={labels.updates[lang] + " · " + hint}
-                                value={target}
-                                data-view="updates"
+                                value={members[0]}
+                                data-view="installed"
                                 onClick={visit}
                             >
-                                {total}
+                                <ManagerIcon manager={source} original={original} />
+                                {showLabels &&
+                                    (source === "mas"
+                                        ? "App Store"
+                                        : source === "android"
+                                          ? "Mobile"
+                                          : source === "npm"
+                                            ? "JS"
+                                            : name)}
                             </Button>
-                        )}
-                    </div>
-                );
-            })}
+                            {running && (
+                                <output className="manager-running" aria-label={running}>
+                                    <LoaderCircle className="animate-spin" />
+                                </output>
+                            )}
+                            {target && (
+                                <Button
+                                    variant="ghost"
+                                    className="manager-count"
+
+                                    title={labels.updates[lang] + " · " + hint}
+                                    aria-label={labels.updates[lang] + " · " + hint}
+                                    value={target}
+                                    data-view="updates"
+                                    onClick={visit}
+                                >
+                                    {total}
+                                </Button>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
             {shortcut("history", History, shared === "history", toggleHistory)}
             {shortcut("sharedStars", Star, shared === "stars", openStars)}
             {shortcut("news", Newspaper, shared === "news", openNews)}

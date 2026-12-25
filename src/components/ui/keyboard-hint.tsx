@@ -1,11 +1,22 @@
 import * as React from "react";
 
-// Native titles cover pointer hover. Share one focus hint across virtualized rows and portals.
+// A single delegated hint works for virtualized rows and portals.
 export function KeyboardHint() {
     const [hint, show] = React.useState<{ title: string; style: React.CSSProperties }>();
     React.useEffect(() => {
         let keyboard = false;
-        const close = () => show(undefined);
+        let timer: number | undefined;
+        let hovered: HTMLElement | undefined;
+        let title = "";
+        const close = () => {
+            window.clearTimeout(timer);
+            if (hovered && title && !hovered.hasAttribute("title")) {
+                hovered.title = title;
+            }
+            hovered = undefined;
+            title = "";
+            show(undefined);
+        };
         const pointer = () => {
             keyboard = false;
             close();
@@ -16,9 +27,8 @@ export function KeyboardHint() {
                 close();
             }
         };
-        const focus = (event: FocusEvent) => {
-            const target = event.target;
-            if (!keyboard || !(target instanceof HTMLElement) || !target.title) {
+        const display = (target: HTMLElement) => {
+            if (!target.isConnected || !target.title) {
                 return;
             }
             const rect = target.getBoundingClientRect();
@@ -36,8 +46,41 @@ export function KeyboardHint() {
                 },
             });
         };
+        const focus = (event: FocusEvent) => {
+            if (keyboard && event.target instanceof HTMLElement) {
+                display(event.target);
+            }
+        };
+        const hover = (event: PointerEvent) => {
+            const target =
+                event.target instanceof Element
+                    ? event.target.closest<HTMLElement>("button[title],[role=button][title]")
+                    : null;
+            if (event.pointerType === "touch" || !target || hovered === target) {
+                return;
+            }
+            close();
+            hovered = target;
+            timer = window.setTimeout(() => {
+                if (hovered === target && target.isConnected) {
+                    display(target);
+                    title = target.title;
+                    target.removeAttribute("title");
+                }
+            }, 350);
+        };
+        const leave = (event: PointerEvent) => {
+            if (
+                hovered &&
+                (!(event.relatedTarget instanceof Node) || !hovered.contains(event.relatedTarget))
+            ) {
+                close();
+            }
+        };
         const events = new AbortController();
         const options = { capture: true, signal: events.signal };
+        document.addEventListener("pointerover", hover, options);
+        document.addEventListener("pointerout", leave, options);
         document.addEventListener("keydown", key, options);
         document.addEventListener("pointerdown", pointer, options);
         document.addEventListener("focusin", focus, options);
@@ -45,7 +88,10 @@ export function KeyboardHint() {
         document.addEventListener("scroll", close, options);
         window.addEventListener("resize", close, options);
         window.addEventListener("blur", close, options);
-        return () => events.abort();
+        return () => {
+            events.abort();
+            close();
+        };
     }, []);
     return hint ? (
         <div className="keyboard-hint" role="tooltip" style={hint.style}>

@@ -2699,7 +2699,17 @@ main .divider-toggle[data-slot="button"][data-size="icon"] {
     width: 25px;
     height: 25px;
 }
-.dark img.manager-logo:is([data-brand="skills"], [data-brand="mise"]) {
+.manager-scroll {
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding: 4px 2px;
+    margin-inline: -2px;
+    min-height: 60px;
+}
+.dark img.manager-logo[data-brand="skills"] {
+    filter: invert(1);
+}
+.dark img.manager-logo[data-brand="mise"] {
     filter: brightness(0) invert(1);
 }
 .library-row {
@@ -2721,4 +2731,18 @@ main .divider-toggle[data-slot="button"][data-size="icon"] {
 }
 .library-row small {
     color: var(--quiet);
+}
+.dark :is(aside, .bar, .page-header, .settings-tool) [data-slot="button"][data-variant="outline"],
+.dark aside [data-slot="button"].website {
+    background: color-mix(in srgb, var(--fg) 8%, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--fg) 18%, var(--bg));
+}
+.dark
+    :is(aside, .bar, .page-header, .settings-tool)
+    [data-slot="button"][data-variant="outline"]:enabled:hover,
+.dark aside [data-slot="button"].website:enabled:hover {
+    background: color-mix(in srgb, var(--fg) 15%, var(--bg));
+}
+.dark aside [data-slot="button"][data-variant="ghost"][data-size="icon"] {
+    background: color-mix(in srgb, var(--fg) 7%, var(--bg));
 }
