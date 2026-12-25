@@ -560,58 +560,64 @@ export function GlobalPackages({
                                 onChange={edit}
                             />
                         </div>
-                        <TagFilter lang={lang} filter={tagFilter} />
-                        {ollama && view === "installed" && (
-                            <Dialog.Root open={adding} onOpenChange={setAdding}>
-                                <Dialog.Trigger asChild>
-                                    <Button>
-                                        <Download />
-                                        {t("downloadModel")}
-                                    </Button>
-                                </Dialog.Trigger>
-                                <Dialog.Portal>
-                                    <Dialog.Overlay className="veil" />
-                                    <Dialog.Content className="confirmation modal">
-                                        <Dialog.Title>{t("downloadModel")}</Dialog.Title>
-                                        <Dialog.Description>{t("modelHint")}</Dialog.Description>
-                                        <form className="bar flex-wrap" onSubmit={download}>
-                                            <Input
-                                                className="flex-1"
-                                                aria-label={t("modelName")}
-                                                placeholder={t("modelName")}
-                                                value={model}
-                                                onChange={editModel}
-                                            />
-                                            <Button
-                                                type="submit"
-                                                disabled={
-                                                    pending ||
-                                                    !model.trim() ||
-                                                    reserved.has(jobKey(model.trim()))
-                                                }
-                                            >
-                                                {t("check")}
-                                            </Button>
-                                            <Dialog.Close asChild>
-                                                <Button variant="outline" type="button">
-                                                    {t("cancel")}
+                        <div className="filter-actions">
+                            <TagFilter lang={lang} filter={tagFilter} />
+                            {ollama && view === "installed" && (
+                                <Dialog.Root open={adding} onOpenChange={setAdding}>
+                                    <Dialog.Trigger asChild>
+                                        <Button>
+                                            <Download />
+                                            {t("downloadModel")}
+                                        </Button>
+                                    </Dialog.Trigger>
+                                    <Dialog.Portal>
+                                        <Dialog.Overlay className="veil" />
+                                        <Dialog.Content className="confirmation modal">
+                                            <Dialog.Title>{t("downloadModel")}</Dialog.Title>
+                                            <Dialog.Description>
+                                                {t("modelHint")}
+                                            </Dialog.Description>
+                                            <form className="bar flex-wrap" onSubmit={download}>
+                                                <Input
+                                                    className="flex-1"
+                                                    aria-label={t("modelName")}
+                                                    placeholder={t("modelName")}
+                                                    value={model}
+                                                    onChange={editModel}
+                                                />
+                                                <Button
+                                                    type="submit"
+                                                    disabled={
+                                                        pending ||
+                                                        !model.trim() ||
+                                                        reserved.has(jobKey(model.trim()))
+                                                    }
+                                                >
+                                                    {t("check")}
                                                 </Button>
-                                            </Dialog.Close>
-                                        </form>
-                                    </Dialog.Content>
-                                </Dialog.Portal>
-                            </Dialog.Root>
-                        )}
+                                                <Dialog.Close asChild>
+                                                    <Button variant="outline" type="button">
+                                                        {t("cancel")}
+                                                    </Button>
+                                                </Dialog.Close>
+                                            </form>
+                                        </Dialog.Content>
+                                    </Dialog.Portal>
+                                </Dialog.Root>
+                            )}
 
-                        {skills && updates && (
-                            <Button
-                                value="check"
-                                onClick={begin}
-                                disabled={actionsDisabled || !data?.items.some((p) => p.managed)}
-                            >
-                                {t("checkGlobal")}
-                            </Button>
-                        )}
+                            {skills && updates && (
+                                <Button
+                                    value="check"
+                                    onClick={begin}
+                                    disabled={
+                                        actionsDisabled || !data?.items.some((p) => p.managed)
+                                    }
+                                >
+                                    {t("checkGlobal")}
+                                </Button>
+                            )}
+                        </div>
                     </div>
                 )}
                 {view === "installed" && !!query.trim() && !!siblings.length && (

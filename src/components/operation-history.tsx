@@ -8,6 +8,7 @@ import { type RecordEntry } from "@/operation-types";
 
 import Choice from "./choice";
 import { CopyButton } from "./ui/copy-button";
+import { DateFilter } from "./ui/date-filter";
 import { Input } from "./ui/input";
 
 export function useHistoryFilter(history: RecordEntry[], lang: number) {
@@ -27,10 +28,6 @@ export function useHistoryFilter(history: RecordEntry[], lang: number) {
         (e: React.ChangeEvent<HTMLInputElement>) => search(e.currentTarget.value),
         [],
     );
-    const changeDate = React.useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => setDate(e.currentTarget.value),
-        [],
-    );
     const changeSource = React.useCallback(
         (i: number) => setSource(i ? sources[i] : ""),
         [sources],
@@ -40,14 +37,14 @@ export function useHistoryFilter(history: RecordEntry[], lang: number) {
         [history, text, status, date, source],
     );
     const report = React.useMemo(() => diagnostic(rows), [rows]);
+    const support = !!report && (
+        <span className="flex items-center gap-1" title={labels.redactedHint[lang]}>
+            {labels.redacted[lang]}
+            <CopyButton text={report} lang={lang} />
+        </span>
+    );
     const controls = history.length > 0 && (
-        <div className="batch flex-wrap">
-            {!!report && (
-                <span className="flex items-center gap-1" title={labels.redactedHint[lang]}>
-                    {labels.redacted[lang]}
-                    <CopyButton text={report} lang={lang} />
-                </span>
-            )}
+        <div className="history-filters">
             <Input
                 type="search"
                 placeholder={labels.historySearch[lang]}
@@ -67,15 +64,15 @@ export function useHistoryFilter(history: RecordEntry[], lang: number) {
                 value={status}
                 change={filter}
             />
-            <Input
-                type="date"
-                aria-label={labels.operationTime[lang]}
+            <DateFilter
                 value={date}
-                onChange={changeDate}
+                lang={lang}
+                label={labels.operationTime[lang]}
+                change={setDate}
             />
         </div>
     );
-    return { rows, controls };
+    return { rows, controls, support };
 }
 
 export function OperationHistory({

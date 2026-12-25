@@ -6,6 +6,7 @@ import { cachedInventory, keyFor } from "@/global-inventory";
 import { labels } from "@/i18n";
 import { saved } from "@/preferences";
 
+import Choice from "./choice";
 import { type Manager, ManagerIcon, managers } from "./managers";
 import { Button } from "./ui/button";
 import { PageHeader } from "./ui/page-header";
@@ -50,10 +51,12 @@ export function Library({
     remove: (id: string) => void;
     python?: string;
 }) {
-    const ids = watch ?? [
-        ...saved("favorites").map((id) => "brew:" + id),
-        ...saved("globalFavorites"),
-    ];
+    const favorites = saved("favorites"),
+        globalFavorites = saved("globalFavorites");
+    const ids = React.useMemo(
+        () => watch ?? [...favorites.map((id) => "brew:" + id), ...globalFavorites],
+        [watch, favorites, globalFavorites],
+    );
     const drop = React.useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => remove(e.currentTarget.value),
         [remove],
@@ -70,7 +73,24 @@ export function Library({
         }
         return rows;
     }, [packages, python]);
-    const list = ids.map((id) => {
+    const [source, setSource] = React.useState("");
+    const sources = React.useMemo(
+        () => [
+            "",
+            ...(Object.keys(managers) as Manager[]).filter((m) =>
+                ids.some((id) => id.startsWith(m + ":")),
+            ),
+        ],
+        [ids],
+    );
+    const options = React.useMemo(
+        () => sources.map((m) => (m ? managers[m as Manager][0] : labels.source[lang])),
+        [sources, lang],
+    );
+    const choose = React.useCallback((i: number) => setSource(sources[i]), [sources]);
+    const selected = Math.max(0, sources.indexOf(source));
+    const visible = selected ? ids.filter((id) => id.startsWith(source + ":")) : ids;
+    const list = visible.map((id) => {
         const m = id.slice(0, id.indexOf(":")) as Manager;
         if (!Object.hasOwn(managers, m)) {
             return null;
@@ -105,7 +125,14 @@ export function Library({
         <>{list}</>
     ) : (
         <section className="news">
-            <PageHeader title={labels.sharedStars[lang]} count={ids.length} />
+            <PageHeader title={labels.sharedStars[lang]} count={visible.length}>
+                <Choice
+                    label={labels.manager[lang]}
+                    options={options}
+                    value={selected}
+                    change={choose}
+                />
+            </PageHeader>
             {ids.length ? list : <p>{labels.empty[lang]}</p>}
         </section>
     );

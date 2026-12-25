@@ -4,7 +4,6 @@ import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import {
     Table,
@@ -18,16 +17,10 @@ import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
 import { Segments } from "./choice";
+import { DateFilter, day } from "./ui/date-filter";
 
 type Entry = { modified: number; name: string; cask: boolean; version: string };
 type Report = { rows: Entry[]; incomplete: boolean };
-function day(date: Date) {
-    return [
-        date.getFullYear(),
-        String(date.getMonth() + 1).padStart(2, "0"),
-        String(date.getDate()).padStart(2, "0"),
-    ].join("-");
-}
 export function ChangeLog({
     lang,
     kind,
@@ -70,14 +63,6 @@ export function ChangeLog({
             active = false;
         };
     }, [report]);
-    const changeStart = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => start(e.target.value),
-        [],
-    );
-    const changeEnd = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => end(e.target.value),
-        [],
-    );
     const now = new Date();
     const last = period ? day(now) : to;
     now.setDate(now.getDate() - period + 1);
@@ -128,14 +113,20 @@ export function ChangeLog({
                 />
                 {!period && (
                     <>
-                        <label>
-                            {t("since")}{" "}
-                            <Input type="date" value={from} max={to} onChange={changeStart} />
-                        </label>
-                        <label>
-                            {t("until")}{" "}
-                            <Input type="date" min={from} value={to} onChange={changeEnd} />
-                        </label>
+                        <DateFilter
+                            lang={lang}
+                            label={t("since")}
+                            value={from}
+                            max={to}
+                            change={start}
+                        />
+                        <DateFilter
+                            lang={lang}
+                            label={t("until")}
+                            value={to}
+                            min={from}
+                            change={end}
+                        />
                     </>
                 )}
             </div>

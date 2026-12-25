@@ -361,7 +361,11 @@ export function Operations({
 
     const service = services.find((s) => s.name === focus) ?? services[0];
 
-    const { rows: filteredHistory, controls: historyControls } = useHistoryFilter(history, lang);
+    const {
+        rows: filteredHistory,
+        controls: historyControls,
+        support,
+    } = useHistoryFilter(history, lang);
     const entry = filteredHistory.find((h) => String(h.id) === focus) ?? filteredHistory[0];
     const tap = taps?.find((x) => x.name === expanded);
     const match = matches.find((x) => JSON.stringify([x.p.id, x.path]) === focus);
@@ -430,6 +434,7 @@ export function Operations({
         <>
             <section className="operations">
                 <PageHeader title={t(page)}>
+                    {page === "history" && support}
                     {page === "services" && (
                         <label className="flex items-center gap-2">
                             <Checkbox checked={!!interval} onCheckedChange={toggleInterval} />

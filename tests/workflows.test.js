@@ -610,6 +610,7 @@ appTest("favorites preserve the package and Formula has no Finder shortcut", asy
     expect(document.querySelector("aside .primary-actions [value=finder]")).toBeNull();
     await click("Shared favorites");
     await waitFor(() => document.querySelector(".library-row")?.textContent.includes("Alpha"));
+    expect(document.querySelector('.news [aria-label="Package manager"]')).toBeTruthy();
     expect(document.querySelector("main nav")).toBeNull();
     await click("Homebrew");
     await click("Favorites");
@@ -870,7 +871,13 @@ appTest("receipt dates include terminal changes and respect package filters", as
     await click("Cask");
     expect(document.querySelector(".changes tbody").textContent).not.toContain("one");
     await click("Date range");
-    expect(document.querySelectorAll(".changes input[type=date]").length).toBe(2);
+    const dates = document.querySelectorAll(".changes .date-filter");
+    expect(dates).toHaveLength(2);
+    dates[0].click();
+    await waitFor(() => document.querySelector(".date-picker [role=grid]"));
+    expect(document.querySelectorAll(".date-picker .rdp-day_button").length).toBeGreaterThan(27);
+    document.querySelector(".date-picker .rdp-selected button").click();
+    await waitFor(() => !document.querySelector(".date-picker"));
     await click("Installed");
 });
 
@@ -982,6 +989,12 @@ appTest("manager groups keep separate caches and show combined update counts", a
     await waitFor(() => document.querySelector('nav [aria-current="page"]')?.title === "Installed");
 });
 
+appTest("App Store only offers an update for a confirmed new version", async () => {
+    await click("Mac App Store");
+    await waitFor(() => document.querySelector("aside .primary-actions [data-op=upgrade]"));
+    expect(document.querySelector("aside .primary-actions [data-op=remove]")).toBeNull();
+    await click("Homebrew");
+});
 appTest("global pip respects protected interpreters and pipx has separate actions", async () => {
     await click("Settings");
     document.querySelector('.manager-options-grid button[value="pip"]').click();
