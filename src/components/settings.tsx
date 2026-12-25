@@ -201,18 +201,20 @@ export default function Settings({
                 ))}
             </nav>
             <section key={page} data-page={page}>
-                {page === "remote" && <Remote lang={lang} submit={submit} />}
-                {page === "snapshots" && (
-                    <PackageLibrary
-                        lang={lang}
-                        ids={libraryIds}
-                        installed={installed}
-                        python={managers.python}
-                        submit={submit}
-                        refresh={refreshRestored}
-                        busy={managers.busy}
-                    />
-                )}
+                <React.Suspense fallback={t("loading")}>
+                    {page === "remote" && <Remote lang={lang} submit={submit} />}
+                    {page === "snapshots" && (
+                        <PackageLibrary
+                            lang={lang}
+                            ids={libraryIds}
+                            installed={installed}
+                            python={managers.python}
+                            submit={submit}
+                            refresh={refreshRestored}
+                            busy={managers.busy}
+                        />
+                    )}
+                </React.Suspense>
                 {!page && <p>{t("empty")}</p>}
                 {page === "appearance" && (
                     <>

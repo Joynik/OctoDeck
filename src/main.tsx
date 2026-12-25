@@ -66,10 +66,14 @@ import { useBrewInventory } from "./brew-inventory";
 import { useBrewNavigation } from "./brew-navigation";
 import { installedVersion, key, type Package } from "./brew-package";
 import { useBrewSources } from "./brew-sources";
+import FilterPanel from "./components/brew-filters";
 import type { FilterChange } from "./components/brew-filters";
 import { BrewSidebar, pages } from "./components/brew-sidebar";
+import Choice from "./components/choice";
+import { Artwork, RowIcon, Source } from "./components/media";
 import { TagFilter } from "./components/tag-filter";
 import { KeyboardHint } from "./components/ui/keyboard-hint";
+import { BatchSummary, UpdateCheck } from "./components/update-selection";
 import { diagnostic } from "./diagnostics";
 import { labels, message } from "./i18n";
 import { useManagerAccess } from "./manager-access";
@@ -83,9 +87,6 @@ const badge = (p: { cask: boolean }) => (
     <span className={p.cask ? "tag cask" : "tag"}>{p.cask ? "Cask" : "Formula"}</span>
 );
 
-const Artwork = React.lazy(async () => ({ default: (await import("./components/media")).Artwork }));
-const RowIcon = React.lazy(async () => ({ default: (await import("./components/media")).RowIcon }));
-const Source = React.lazy(async () => ({ default: (await import("./components/media")).Source }));
 const Console = React.lazy(async () => ({
     default: (await import("./components/console")).Console,
 }));
@@ -94,13 +95,6 @@ const CategoryGrid = React.lazy(() => import("./components/category-grid"));
 
 const Dashboard = React.lazy(() => import("./components/dashboard"));
 const SettingsPage = React.lazy(() => import("./components/settings"));
-const FilterPanel = React.lazy(() => import("./components/brew-filters"));
-const UpdateCheck = React.lazy(async () => ({
-    default: (await import("./components/update-selection")).UpdateCheck,
-}));
-const BatchSummary = React.lazy(async () => ({
-    default: (await import("./components/update-selection")).BatchSummary,
-}));
 const PackageActions = React.lazy(async () => ({
     default: (await import("./components/package-actions")).PackageActions,
 }));
@@ -111,7 +105,6 @@ const Notifications = React.lazy(async () => ({
 const PackagePanels = React.lazy(async () => ({
     default: (await import("./components/package-panels")).PackagePanels,
 }));
-const Choice = React.lazy(() => import("./components/choice"));
 const ChangeLog = React.lazy(async () => ({
     default: (await import("./components/changes")).ChangeLog,
 }));

@@ -3,7 +3,7 @@ import * as React from "react";
 import { labels } from "@/i18n";
 import { save, saved } from "@/preferences";
 
-const Choice = React.lazy(() => import("./choice"));
+import Choice from "./choice";
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {
     listeners.add(listener);

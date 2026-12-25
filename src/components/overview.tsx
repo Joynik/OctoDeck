@@ -98,7 +98,7 @@ export function Overview({
                                 <Button
                                     className="website"
                                     variant="link"
-                                    title={item.homepage}
+                                    aria-label={item.homepage}
                                     onClick={open}
                                 >
                                     <span>{item.homepage.replace(/^https?:\/\//iu, "")}</span>
