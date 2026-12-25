@@ -105,6 +105,26 @@ export const GlobalMetadata = React.memo(function Metadata({
     const skillId = skills ? identity(manager, item) : "";
     return (
         <>
+            {item.current &&
+                (item.held ||
+                    item.protected ||
+                    item.pinned ||
+                    !item.managed ||
+                    !item.upgradable) && (
+                    <p className="muted">
+                        {t(
+                            item.held
+                                ? "heldHint"
+                                : item.protected
+                                  ? "protectedHint"
+                                  : item.pinned
+                                    ? "nativePin"
+                                    : manager === "pip"
+                                      ? "pipReadOnly"
+                                      : "restrictedSource",
+                        )}
+                    </p>
+                )}
             <dl>
                 {!skills && (
                     <>

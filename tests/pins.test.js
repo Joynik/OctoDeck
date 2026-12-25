@@ -18,3 +18,19 @@ test("only an available uvx version suppresses an update, without mutating inven
     expect(applyPins("uvx", [item], ["ruff=4"])[0]).toBe(item);
     expect(applyPins("npm", [item], ["ruff=2"])[0].latest).toBe("3");
 });
+test("local holds are scoped and never remove native protection", async () => {
+    const { holdKey } = await import("../src/global-inventory");
+    const item = { id: "demo", current: "1", latest: "2", managed: true, upgradable: true };
+    const holds = [holdKey("cargo", item)];
+    expect(applyPins("cargo", [item], [], holds)[0]).toMatchObject({
+        held: true,
+        latest: "",
+        upgradable: false,
+    });
+    expect(applyPins("uv", [item], [], holds)[0]).toBe(item);
+    expect(applyPins("rustup", [{ ...item, pinned: true }], [], [])[0]).toMatchObject({
+        protected: true,
+        pinned: false,
+    });
+    expect(item.latest).toBe("2");
+});

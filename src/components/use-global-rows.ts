@@ -5,6 +5,7 @@ import {
     applyPins,
     bookmarked,
     type Entry,
+    holdKey,
     type Inventory,
     keyFor,
     matchesEntry,
@@ -25,6 +26,19 @@ export function useGlobalRows(
     const updates = view === "updates";
     const browse = view === "catalog";
     const [stars, setStars] = useState(() => saved("globalFavorites"));
+    const [holds, setHolds] = useState(() => saved("localHolds"));
+    const toggleHold = useCallback(
+        (entry: Entry, on: boolean) => {
+            const key = holdKey(manager, entry);
+            const next = saved("localHolds").filter((value) => value !== key);
+            if (on) {
+                next.push(key);
+            }
+            save("localHolds", next);
+            setHolds(next);
+        },
+        [manager],
+    );
     const [pins, setPins] = useState(() => saved("uvxPins"));
     const pinVersion = useCallback(
         (id: string, v: string) => {
@@ -42,8 +56,8 @@ export function useGlobalRows(
         if (!items) {
             return [];
         }
-        return applyPins(manager, items, pins);
-    }, [items, pins, manager]);
+        return applyPins(manager, items, pins, holds);
+    }, [items, pins, manager, holds]);
     const installedEntries = React.useMemo(() => new Set(inventory), [inventory]);
     const updateCount = React.useMemo(
         () => inventory.filter((entry) => entry.latest).length,
@@ -62,7 +76,7 @@ export function useGlobalRows(
         }
         return entries;
     }, [favorites, browse, inventory, manager]);
-    const tagFilter = useTagFilter();
+    const tagFilter = useTagFilter(manager + ":" + view);
     const { ids } = tagFilter;
     const term = query.trim().toLowerCase();
     const rows = React.useMemo(
@@ -114,5 +128,15 @@ export function useGlobalRows(
     );
 
     const starred = React.useMemo(() => new Set(stars), [stars]);
-    return { tagFilter, rows, resolve, installedEntries, updateCount, starred, star, pinVersion };
+    return {
+        tagFilter,
+        rows,
+        resolve,
+        installedEntries,
+        updateCount,
+        starred,
+        star,
+        pinVersion,
+        toggleHold,
+    };
 }

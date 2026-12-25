@@ -117,7 +117,9 @@ export async function check(
                 if (ok) {
                     report(
                         m,
-                        applyPins(m, data.items, saved("uvxPins")).filter((p) => p.latest).length,
+                        applyPins(m, data.items, saved("uvxPins"), saved("localHolds")).filter(
+                            (p) => p.latest,
+                        ).length,
                     );
                 }
             }

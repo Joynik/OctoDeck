@@ -272,8 +272,17 @@ export function GlobalPackages({
         },
         [manager, query, pending, reveal],
     );
-    const { tagFilter, rows, resolve, installedEntries, updateCount, starred, star, pinVersion } =
-        useGlobalRows(manager, view, data, catalog, query);
+    const {
+        tagFilter,
+        rows,
+        resolve,
+        installedEntries,
+        updateCount,
+        starred,
+        star,
+        pinVersion,
+        toggleHold,
+    } = useGlobalRows(manager, view, data, catalog, query);
     useEffect(() => {
         if (checked) {
             reportUpdates(manager, updateCount);
@@ -325,6 +334,13 @@ export function GlobalPackages({
             if (op === "details") {
                 return;
             }
+            if (manager !== "npx" && !uvx && (op === "pin" || op === "unpin")) {
+                const entry = data?.items.find((p) => p.id === id);
+                if (entry) {
+                    toggleHold(entry, op === "pin");
+                }
+                return;
+            }
             if (uvx && (op === "pin" || op === "unpin")) {
                 const cached = data?.items.find((p) => p.id === id);
                 if (cached) {
@@ -362,7 +378,7 @@ export function GlobalPackages({
                 wait(false);
             }
         },
-        [manager, reveal, uvx, data, pinVersion, invalidate],
+        [manager, reveal, uvx, data, pinVersion, invalidate, toggleHold],
     );
     const download = useCallback(
         (e: React.FormEvent) => {
@@ -625,10 +641,16 @@ export function GlobalPackages({
                                                     <div className="identity">
                                                         <div>
                                                             <b title={p.name}>{p.name}</b>
-                                                            {p.pinned && (
+                                                            {(p.pinned || p.protected) && (
                                                                 <span className="tag pinned">
                                                                     <Pin />
-                                                                    {t("pinned")}
+                                                                    {t(
+                                                                        p.held
+                                                                            ? "localHold"
+                                                                            : p.protected
+                                                                              ? "protectedTool"
+                                                                              : "pinned",
+                                                                    )}
                                                                 </span>
                                                             )}
                                                         </div>

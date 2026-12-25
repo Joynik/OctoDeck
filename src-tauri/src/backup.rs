@@ -114,6 +114,7 @@ fn portable(data: &Value) -> bool {
                         | "deferredUpdates"
                         | "excluded"
                         | "following"
+                        | "localHolds"
                         | "uvxPins"
                         | "globalFavorites"
                         | "preferredSources"

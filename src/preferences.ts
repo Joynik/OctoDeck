@@ -39,6 +39,7 @@ const defaults = {
     deferredUpdates: [] as string[],
     excluded: [] as string[],
     following: [] as string[],
+    localHolds: [] as string[],
     uvxPins: [] as string[],
     globalFavorites: [] as string[],
     preferredSources: [] as string[],
@@ -59,6 +60,7 @@ export type OptionName = Exclude<
     | "following"
     | "preferredSources"
     | "globalFavorites"
+    | "localHolds"
     | "uvxPins"
 >;
 const names = Object.keys(defaults).filter((name): name is keyof Settings =>

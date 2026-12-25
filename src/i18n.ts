@@ -100,6 +100,35 @@ export const labels = {
     intel: ["Intel only", "Только Intel", "Лише Intel"],
     localPaths: ["Local paths", "Локальные пути", "Локальні шляхи"],
     appFolder: ["Cask application folder", "Папка приложений Cask", "Папка програм Cask"],
+    hold: ["Hold in ToolAtlas", "Закрепить в ToolAtlas", "Закріпити в ToolAtlas"],
+    releaseHold: ["Release in ToolAtlas", "Открепить в ToolAtlas", "Відкріпити в ToolAtlas"],
+    localHold: ["Held · ToolAtlas", "Закреплено · ToolAtlas", "Закріплено · ToolAtlas"],
+    heldHint: [
+        "ToolAtlas skips updates. External commands can still change the version.",
+        "ToolAtlas пропускает обновления. Внешние команды могут изменить версию.",
+        "ToolAtlas пропускає оновлення. Зовнішні команди можуть змінити версію.",
+    ],
+    protectedTool: ["In use", "Используется", "Використовується"],
+    protectedHint: [
+        "Active or default toolchain. Select another before removal.",
+        "Активный или основной набор инструментов. Перед удалением выберите другой.",
+        "Активний або основний набір інструментів. Перед видаленням виберіть інший.",
+    ],
+    nativePin: [
+        "The source fixes the version. Change the installation requirement in the manager.",
+        "Версию задаёт источник установки. Измените требование к версии в менеджере.",
+        "Версію задає джерело встановлення. Змініть вимогу в менеджері.",
+    ],
+    pipReadOnly: [
+        "Only pip-managed registry packages in writable environments can be changed. pip itself is protected.",
+        "Изменять можно только пакеты из реестра, установленные pip в доступное для записи окружение. Сам pip защищён.",
+        "Можна змінювати лише пакунки реєстру, встановлені pip у доступне для запису середовище. Сам pip захищено.",
+    ],
+    restrictedSource: [
+        "This source restricts package changes.",
+        "Источник ограничивает изменение пакета.",
+        "Джерело обмежує зміну пакунка.",
+    ],
     resetFilters: ["Reset filters", "Сбросить фильтры", "Скинути фільтри"],
     resetPath: [
         "Choose another file or reset the path",

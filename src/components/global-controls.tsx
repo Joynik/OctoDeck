@@ -102,7 +102,7 @@ export function PackageControls({
                 icon: pinned ? PinOff : Pin,
             });
         }
-        if (manager !== "rustup" || !pinned) {
+        if (!entry.protected) {
             actions.push({
                 op: "remove",
                 label: t(
@@ -111,6 +111,13 @@ export function PackageControls({
                 icon: Trash2,
             });
         }
+    }
+    if (installed && entry.current && !npx && !uvx && (!pinned || entry.held)) {
+        actions.push({
+            op: entry.held ? "unpin" : "pin",
+            label: t(entry.held ? "releaseHold" : "hold"),
+            icon: entry.held ? PinOff : Pin,
+        });
     }
     if (menu) {
         return (
@@ -147,7 +154,9 @@ export function PackageControls({
     return (
         <>
             <div className="primary-actions">
-                {!actions.length && <small>{t("readOnly")}</small>}
+                {!actions.some((a) => a.op !== "pin" && a.op !== "unpin") && (
+                    <small>{t("readOnly")}</small>
+                )}
                 {buttons.filter((_, i) => !["pin", "unpin"].includes(actions[i].op))}
             </div>
             {buttons.filter((_, i) => ["pin", "unpin"].includes(actions[i].op))}

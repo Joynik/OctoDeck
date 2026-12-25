@@ -46,7 +46,7 @@ type Props = {
     python?: string;
 };
 function summarize(m: Manager, data: Inventory, check: boolean): Summary {
-    const items = applyPins(m, data.items, saved("uvxPins"));
+    const items = applyPins(m, data.items, saved("uvxPins"), saved("localHolds"));
     return {
         installed: items.length,
         pinned: items.filter((p) => p.pinned).length,

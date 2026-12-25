@@ -12,6 +12,8 @@ export type Entry = {
     path: string;
     managed: boolean;
     upgradable: boolean;
+    held?: boolean;
+    protected?: boolean;
     pinned?: boolean;
     origin?: string;
     cached?: string[];
@@ -119,7 +121,30 @@ export function matchesEntry(p: Entry, term: string) {
     return [p.id, p.name, p.detail].join(" ").toLowerCase().includes(term);
 }
 
-export function applyPins(manager: Manager, items: Entry[], pins: string[]) {
+export const holdKey = (manager: Manager, p: Entry) =>
+    JSON.stringify([keyFor(manager, p), manager === "pip" ? p.path : ""]);
+export function applyPins(manager: Manager, items: Entry[], pins: string[], holds: string[] = []) {
+    if (manager !== "uvx" && manager !== "npx") {
+        if (!holds.length && manager !== "rustup") {
+            return items;
+        }
+        const keys = new Set(holds);
+        return items.map((p) => {
+            const held = keys.has(holdKey(manager, p));
+            const protectedTool = manager === "rustup" && !!p.pinned;
+            if (!held && !protectedTool) {
+                return p;
+            }
+            return {
+                ...p,
+                protected: protectedTool,
+                held,
+                pinned: held || (!!p.pinned && !protectedTool),
+                latest: held ? "" : p.latest,
+                upgradable: !held && p.upgradable,
+            };
+        });
+    }
     if (manager !== "uvx" || !pins.length) {
         return items;
     }
