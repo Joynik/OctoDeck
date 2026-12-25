@@ -412,6 +412,25 @@ pub(crate) fn tracked_checked(
     retain_history(&mut log.records, time, limit, days);
     log.active = None;
     log.save();
+    drop(log);
+    use crate::diagnostics::{Event, record};
+    let event = if result.as_ref().is_ok_and(|o| o.status.success()) {
+        Event::Done
+    } else {
+        Event::Failed
+    };
+    record(
+        event,
+        [
+            id,
+            start.elapsed().as_millis() as u64,
+            result
+                .as_ref()
+                .ok()
+                .and_then(|o| o.status.code())
+                .unwrap_or(255) as u64,
+        ],
+    );
     result
 }
 // The window event loop must not wait for the journal to flush to disk.

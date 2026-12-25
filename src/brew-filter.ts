@@ -50,7 +50,7 @@ export function useBrewFilter({
     groupFavorites,
     metadata,
 }: Filter) {
-    const tagFilter = useTagFilter();
+    const tagFilter = useTagFilter(String(tab));
     const { ids } = tagFilter;
     const term = query.trim().toLowerCase();
     const grouped = tab === 11 || (tab === 10 && groupFavorites);
@@ -100,7 +100,7 @@ export function useBrewFilter({
                         problem(p),
                         exclusions.has(key(p)),
                     ][status]) &&
-                (!browsing || !hideInstalled || !p.current) &&
+                (tab === 10 || !browsing || !hideInstalled || !p.current) &&
                 (!kind || kind === (p.cask ? 2 : 1)) &&
                 (!term ||
                     [p.name, p.id, p.description].some((v) => v.toLowerCase().includes(term))),

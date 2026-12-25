@@ -100,6 +100,7 @@ export const labels = {
     intel: ["Intel only", "Только Intel", "Лише Intel"],
     localPaths: ["Local paths", "Локальные пути", "Локальні шляхи"],
     appFolder: ["Cask application folder", "Папка приложений Cask", "Папка програм Cask"],
+    resetFilters: ["Reset filters", "Сбросить фильтры", "Скинути фільтри"],
     resetPath: [
         "Choose another file or reset the path",
         "Выберите другой файл или сбросьте путь",

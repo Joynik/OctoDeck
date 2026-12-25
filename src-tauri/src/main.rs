@@ -4,6 +4,7 @@ compile_error!("ToolAtlas requires Apple Silicon.");
 mod auth;
 mod backup;
 mod brew;
+mod diagnostics;
 mod disk;
 mod github;
 mod global;
@@ -31,6 +32,7 @@ fn main() -> tauri::Result<()> {
             auth::authorize_restore,
             auth::authorize_batch,
             brew::catalog::release_quarantine,
+            diagnostics::diagnostic,
             storage::preferences,
             storage::configure_preferences,
             storage::export_data,

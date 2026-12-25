@@ -21,11 +21,15 @@ export function update(data: ReturnType<typeof current>) {
 export function useAnnotations() {
     return React.useSyncExternalStore(subscribe, current);
 }
-export function useTagFilter() {
+export function useTagFilter(scope = "default") {
     const { tags, entries } = useAnnotations();
-    const [selected, select] = React.useState("");
+    const [selection, select] = React.useState<Record<string, string>>({});
+    const selected = selection[scope] ?? "";
     const index = tags.indexOf(selected) + 1;
-    const change = React.useCallback((n: number) => select(tags[n - 1] ?? ""), [tags]);
+    const change = React.useCallback(
+        (n: number) => select((prev) => ({ ...prev, [scope]: tags[n - 1] ?? "" })),
+        [tags, scope],
+    );
     const ids = React.useMemo(
         () =>
             index

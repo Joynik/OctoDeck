@@ -69,6 +69,7 @@ import type { FilterChange } from "./components/brew-filters";
 import { BrewSidebar, pages } from "./components/brew-sidebar";
 import { TagFilter } from "./components/tag-filter";
 import { KeyboardHint } from "./components/ui/keyboard-hint";
+import { diagnostic } from "./diagnostics";
 import { labels, message } from "./i18n";
 import { useManagerAccess } from "./manager-access";
 import { usePanelLayout, usePanelWidths } from "./panel-layout";
@@ -496,6 +497,16 @@ function App({
         report,
         load,
     );
+    React.useEffect(() => {
+        if (!settings && !dashboard) {
+            diagnostic("page", tab, Number(globalPage), Number(operational));
+        }
+    }, [settings, dashboard, tab, globalPage, operational]);
+    React.useEffect(() => {
+        if (!globalPage && !operational && !dashboard) {
+            diagnostic("inventory", tab, installed.length, filtered.length);
+        }
+    }, [globalPage, operational, dashboard, tab, installed.length, filtered.length]);
     const last = Math.max(0, Math.ceil(filtered.length / pageSize) - 1);
     const index = Math.min(last, page);
     const rows = filtered.slice(index * pageSize, (index + 1) * pageSize);
@@ -657,6 +668,11 @@ function App({
         [load, catalog, invalidateManager],
     );
     const clearTags = tagFilter.change;
+    const resetFilters = useCallback(() => {
+        restore(tab, true);
+        clearTags(0);
+        chooseMode(0);
+    }, [restore, tab, clearTags, chooseMode]);
     const openBrew = useCallback(
         (destination: "adopt" | "diagnostics" | "clean" | "problems" | "pinned") => {
             chooseManager("brew");
@@ -1539,20 +1555,38 @@ function App({
                                                 <Button onClick={bootstrap}>{t("setup")}</Button>
                                             </div>
                                         )}
-                                        {!brewOccupied && !feedState && !error && !rows.length && (
-                                            <p>
-                                                {t(
-                                                    tab === 1 && !updates.length
-                                                        ? "fresh"
-                                                        : "empty",
-                                                )}
-                                            </p>
-                                        )}
+                                        {!brewOccupied &&
+                                            feedState !== "loading" &&
+                                            !rows.length &&
+                                            !overview && (
+                                                <p>
+                                                    {t(
+                                                        tab === 1 && !updates.length
+                                                            ? "fresh"
+                                                            : "empty",
+                                                    )}
+                                                </p>
+                                            )}
+                                        {!rows.length &&
+                                        !overview &&
+                                        (query ||
+                                            kind ||
+                                            status ||
+                                            source ||
+                                            group ||
+                                            tagFilter.index ||
+                                            hideInstalled ||
+                                            (tab === 0 && installMode)) ? (
+                                            <Button variant="outline" onClick={resetFilters}>
+                                                {t("resetFilters")}
+                                            </Button>
+                                        ) : null}
                                         <InventoryScroll
                                             ready={overview || rows.length > 0}
                                             route={"brew:" + tab}
                                             filter={JSON.stringify([
                                                 index,
+                                                tagFilter.index,
                                                 query,
                                                 kind,
                                                 source,

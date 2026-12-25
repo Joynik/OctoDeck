@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
+import { diagnostic } from "./diagnostics";
+
 const listeners = new Set<() => void>();
 const settingsIssues = new Set<string>();
 let issues: Record<string, string> = {};
@@ -23,6 +25,7 @@ export function publishIssue(source: string, text: string, settings = false) {
     issues = { ...issues };
     settingsIssues.delete(source);
     if (text) {
+        diagnostic("issue", Number(settings));
         if (settings) {
             settingsIssues.add(source);
         }

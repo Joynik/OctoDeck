@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { parseTrust } from "./brew-data";
 import { key, type Package, type Tap } from "./brew-package";
+import { diagnostic } from "./diagnostics";
 import { InventoryCache } from "./inventory-cache";
 import { trustTarget } from "./notifications";
 const brewReads = new InventoryCache<[Package[], string, Tap[] | null]>();
@@ -58,6 +59,7 @@ export function useBrewInventory({
                     return setCatalog(includeCatalog);
                 })
                 .catch((e: unknown) => {
+                    diagnostic("loadError", Number(includeCatalog), Number(reuse));
                     setError(String(e) || "error");
                     setCatalog(false);
                     markStale(true);
