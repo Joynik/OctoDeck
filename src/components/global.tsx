@@ -399,7 +399,9 @@ export function GlobalPackages({
                 });
                 if (selected === selection.current) {
                     const reviewed =
-                        op === "upgrade" ? data?.items.find((p) => p.id === id) : undefined;
+                        op === "upgrade" || (manager === "ollama" && op === "remove")
+                            ? data?.items.find((p) => p.id === id)
+                            : undefined;
                     preview({
                         op,
                         id,

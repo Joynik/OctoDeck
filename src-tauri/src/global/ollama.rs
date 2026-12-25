@@ -221,14 +221,15 @@ fn plan(op: &str, id: &str) -> Result<String, String> {
     }
 }
 
-fn unchanged(items: &[Item], id: &str, expected: Option<&str>) -> bool {
-    expected.is_some_and(|hash| {
-        hash.len() == 64
-            && hash.bytes().all(|b| b.is_ascii_hexdigit())
-            && items
-                .iter()
-                .any(|item| item.id == id && item.digest.eq_ignore_ascii_case(hash))
-    })
+fn allowed(op: &str, items: &[Item], id: &str, expected: Option<&str>) -> bool {
+    op == "install"
+        || expected.is_some_and(|hash| {
+            hash.len() == 64
+                && hash.bytes().all(|b| b.is_ascii_hexdigit())
+                && items
+                    .iter()
+                    .any(|item| item.id == id && item.digest.eq_ignore_ascii_case(hash))
+        })
 }
 pub(super) fn action(
     op: &str,
@@ -247,9 +248,8 @@ pub(super) fn action(
         return Err("stale".into());
     }
     let remove = op == "remove";
-    if (remove && !list()?.iter().any(|item| item.id == id))
-        || (op == "upgrade" && !unchanged(&list()?, id, original))
-    {
+    let items = if op == "install" { Vec::new() } else { list()? };
+    if !allowed(op, &items, id, original) {
         return Err("stale".into());
     }
     let mut cmd = request(if remove { "delete" } else { "pull" });
@@ -340,18 +340,23 @@ mod tests {
         assert_eq!(check(&mut rows), Err("modelCheck".into()));
     }
     #[test]
-    fn queued_upgrade_requires_same_local_model() {
+    fn queued_upgrade_and_removal_require_same_local_model() {
         let hash = "a".repeat(64);
         let rows = [Item {
             id: "demo".into(),
             digest: hash.clone(),
             ..Item::default()
         }];
-        assert!(unchanged(&rows, "demo", Some(&hash)));
-        assert!(!unchanged(&rows, "demo", Some(&"b".repeat(64))));
-        assert!(!unchanged(&[], "demo", Some(&hash)));
-        assert!(!unchanged(&rows, "demo", None));
-        assert!(!unchanged(&rows, "other", Some(&hash)));
+        for op in ["upgrade", "remove"] {
+            assert!(allowed(op, &rows, "demo", Some(&hash)));
+            assert!(!allowed(op, &rows, "demo", Some(&"b".repeat(64))));
+            assert!(!allowed(op, &rows, "demo", None));
+        }
+        assert!(allowed("install", &[], "demo", None));
+        assert!(!allowed("remove", &rows, "demo", Some(&"b".repeat(64))));
+        assert!(!allowed("remove", &[], "demo", Some(&hash)));
+        assert!(!allowed("remove", &rows, "demo", None));
+        assert!(!allowed("remove", &rows, "other", Some(&hash)));
     }
     #[test]
     fn stream_requires_final_success() {
