@@ -2,32 +2,35 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-25
+
 ### Added
 
-- Follow active commands in a shared bottom bar and expand their live output.
-- Restore Homebrew tab filters and scroll positions during the session.
-- Render only visible rows and a small buffer in large package tables.
-- Queue package changes, track the active manager, and remove waiting jobs from the toolbar.
-- Keep both navigation columns accessible during installs, updates, and removals.
-- Show local tool versions alongside manager status in Settings.
-- Install missing managers from official Homebrew packages directly in Settings.
-- Check installed managers in Settings, disable missing tools, and offer to start Ollama when
-  stopped.
-- Download Ollama models by name with progress and manage local models.
-- Manage mise tool versions, pnpm global packages, and Android SDK components.
-- Choose visible managers in Settings. Homebrew and Mac App Store are visible by default.
-- Manage Go commands, globally activated Dart tools, global pip packages and pipx tools.
-- Browse the bunx cache under Bun and check for newer npm releases without running cached tools.
-- Switch managers from a persistent sidebar. Open known updates from the count on each logo.
-- Choose original logos or OctoDeck icons and toggle their labels under Settings → Appearance.
+- Start on a dashboard with update counts, disk usage and recent activity for enabled ecosystems.
+- Manage global developer tools across Python, JavaScript, Rust, Go and Dart. Check Android SDK
+  components, manage mise runtimes and download Ollama models by name.
+- Choose which managers appear in the sidebar, reorder them and configure local tool paths.
+- Keep browsing while package changes run. Inspect the queue and follow command output in the bottom
+  bar.
+- Organize packages with tags, notes, shared favorites and release subscriptions.
+- Create collections and snapshots, review restore plans and back up preferences to a private GitHub
+  repository.
+- Configure Touch ID or Mac password checks for sensitive operations. Retry access to external tool
+  folders from Settings.
 
 ### Changed
 
-- Renamed ToolAtlas to OctoDeck. The first launch imports existing preferences and history.
-- Added the octopus icon and a default orange accent. Existing accent selections are preserved.
-- Keep navigation and Settings available during background reads. Reuse pending requests and display
-  cached manager inventories while refreshing.
-- Group uv tool with uvx and npm with npx, keeping separate navigation for each.
+- ToolAtlas is now OctoDeck. The first launch imports existing preferences, security rules and
+  command history while preserving the original files.
+- Use the new octopus icon and orange default accent. Existing accent choices are preserved.
+- Compare installed app versions with Homebrew receipts. Review possible self-updates individually
+  before starting a manual upgrade.
+
+### Fixed
+
+- Refresh open lists after background checks and invalidate stale package data after failed changes.
+- Keep queued pip snapshots tied to the selected interpreter. Recheck Ollama model identity before
+  updates and removals.
 
 ## 0.1.0 — 2026-12-15
 
