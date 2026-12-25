@@ -97,10 +97,11 @@ fn filter_chains(rows: &mut Vec<Item>, names: &[String], search: Option<&str>) {
             .strip_suffix("-aarch64-apple-darwin")
             .or_else(|| term.strip_suffix("-x86_64-apple-darwin"))
             .unwrap_or(term);
+        let native = format!("{term}-{}-apple-darwin", std::env::consts::ARCH);
         if matches!(short, "stable" | "beta" | "nightly")
             && !names
                 .iter()
-                .any(|n| n == term || n.split('-').next() == Some(term))
+                .any(|n| n == term || (term == short && n == &native))
         {
             rows.push(Item {
                 id: format!("toolchain/{term}"),
@@ -192,7 +193,8 @@ mod tests {
     use super::*;
     #[test]
     fn restore_missing_toolchain_by_full_name() {
-        let name = "stable-aarch64-apple-darwin";
+        let host = format!("stable-{}-apple-darwin", std::env::consts::ARCH);
+        let name = host.as_str();
         let id = format!("toolchain/{name}");
         let mut rows = toolchains("no installed toolchains");
         filter_chains(&mut rows, &[], Some(name));
@@ -204,6 +206,20 @@ mod tests {
             let mut installed = toolchains(name);
             filter_chains(&mut installed, &[name.into()], Some(term));
             assert!(installed.iter().all(|row| !row.current.is_empty()));
+        }
+    }
+    #[test]
+    fn rolling_channel_is_available_alongside_dated_and_foreign_builds() {
+        for name in [
+            "nightly-2026-01-01-aarch64-apple-darwin",
+            "nightly-x86_64-unknown-linux-gnu",
+        ] {
+            let mut rows = toolchains(name);
+            filter_chains(&mut rows, &[name.into()], Some("nightly"));
+            assert!(
+                rows.iter()
+                    .any(|p| p.id == "toolchain/nightly" && p.current.is_empty())
+            );
         }
     }
     #[test]
