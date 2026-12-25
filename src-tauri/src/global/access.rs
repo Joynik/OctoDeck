@@ -40,8 +40,73 @@ fn target(m: Manager) -> Result<(&'static str, PathBuf), String> {
     }
     Ok(result)
 }
-fn probe(m: Manager) -> Result<Access, String> {
-    let (name, path) = target(m)?;
+fn marker(m: Manager) -> Result<PathBuf, String> {
+    Ok(storage::root()
+        .map_err(|e| e.to_string())?
+        .join(format!("disk-access/{m:?}.json")))
+}
+fn denied(m: Manager, file: &std::path::Path) -> Result<Option<Access>, String> {
+    let bytes = match fs::read(file) {
+        Ok(v) => v,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+    let path: String = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    Ok(Some(Access {
+        manager: m,
+        name: match m {
+            Manager::Uv => "uv tool",
+            Manager::Uvx => "uvx",
+            Manager::Npx => "npx",
+            Manager::Bunx => "bunx",
+            Manager::Cargo => "Cargo",
+            Manager::Go => "Go",
+            _ => return Err("invalid".into()),
+        },
+        path,
+        state: "denied",
+    }))
+}
+pub(crate) fn blocked(key: &str) -> bool {
+    let m = match key {
+        "uv" => Manager::Uv,
+        "uvx" => Manager::Uvx,
+        "cargo" => Manager::Cargo,
+        "go" => Manager::Go,
+        "npx" => Manager::Npx,
+        "bunx" => Manager::Bunx,
+        _ => return false,
+    };
+    marker(m).is_ok_and(|f| f.exists())
+}
+fn remember(file: &std::path::Path, row: &Access) -> std::io::Result<()> {
+    if row.state == "denied" {
+        storage::write(file, &row.path)
+    } else {
+        match fs::remove_file(file) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            r => r,
+        }
+    }
+}
+fn probe(m: Manager, recheck: bool) -> Result<Access, String> {
+    let file = marker(m)?;
+    if !recheck && let Some(row) = denied(m, &file)? {
+        return Ok(row);
+    }
+    let (name, path) = match target(m) {
+        Err(e) if e == "diskDenied" && m == Manager::Bunx => {
+            let row = Access {
+                manager: m,
+                name: "bunx",
+                path: String::new(),
+                state: "denied",
+            };
+            remember(&file, &row).map_err(|e| e.to_string())?;
+            return Ok(row);
+        }
+        other => other?,
+    };
     let state = match fs::read_dir(&path) {
         Ok(_) => "accessible",
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => "absent",
@@ -54,13 +119,16 @@ fn probe(m: Manager) -> Result<Access, String> {
         path: path.display().to_string(),
         state,
     };
+    if recheck || row.state == "denied" {
+        remember(&file, &row).map_err(|e| e.to_string())?;
+    }
     let mut status = STATUS.lock().map_err(|_| "busy")?;
     status.retain(|v| v.name != name);
     status.push(row.clone());
     Ok(row)
 }
 pub(super) fn directory(m: Manager) -> Result<PathBuf, String> {
-    let access = probe(m)?;
+    let access = probe(m, false)?;
     if access.state == "denied" {
         return Err("diskDenied".into());
     }
@@ -84,32 +152,39 @@ pub(crate) async fn disk_access(
                 }
             })
         };
-        if recheck {
-            for m in [
-                Manager::Uv,
-                Manager::Uvx,
-                Manager::Npx,
-                Manager::Bunx,
-                Manager::Cargo,
-                Manager::Go,
-            ] {
-                if active(m)
-                    && let Err(e) = probe(m)
-                    && !e.starts_with("CLI:")
-                {
-                    return Err(e);
+        let mut result = Vec::new();
+        for m in [
+            Manager::Uv,
+            Manager::Uvx,
+            Manager::Npx,
+            Manager::Bunx,
+            Manager::Cargo,
+            Manager::Go,
+        ] {
+            if !active(m) {
+                continue;
+            }
+            let row = if recheck {
+                match probe(m, true) {
+                    Ok(row) => Some(row),
+                    Err(e) if e.starts_with("CLI:") => None,
+                    Err(e) => return Err(e),
                 }
+            } else {
+                denied(m, &marker(m)?)?.or_else(|| {
+                    STATUS
+                        .lock()
+                        .ok()?
+                        .iter()
+                        .find(|row| row.manager == m)
+                        .cloned()
+                })
+            };
+            if let Some(row) = row {
+                result.push(row);
             }
         }
-        STATUS
-            .lock()
-            .map(|rows| {
-                rows.iter()
-                    .filter(|row| active(row.manager))
-                    .cloned()
-                    .collect()
-            })
-            .map_err(|_| "busy".into())
+        Ok(result)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -129,4 +204,27 @@ pub(crate) async fn disk_settings() -> Result<(), String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn refusal_survives_restart_until_retry() {
+        let file = std::env::temp_dir().join(format!("atlas-access-{}.json", std::process::id()));
+        let mut row = Access {
+            manager: Manager::Cargo,
+            name: "Cargo",
+            path: "/Volumes/mock/cache".into(),
+            state: "denied",
+        };
+        remember(&file, &row).unwrap();
+        assert_eq!(
+            denied(Manager::Cargo, &file).unwrap().unwrap().path,
+            row.path
+        );
+        row.state = "absent";
+        remember(&file, &row).unwrap();
+        assert!(denied(Manager::Cargo, &file).unwrap().is_none());
+    }
 }

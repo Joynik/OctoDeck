@@ -132,6 +132,15 @@ mock.module("@tauri-apps/api/core", () => ({
                 ),
             };
         }
+        if (cmd === "disk_access") {
+            return Promise.resolve([
+                {
+                    name: "Cargo",
+                    path: "/Volumes/Test/cache",
+                    state: args.recheck ? "accessible" : "denied",
+                },
+            ]);
+        }
         if (cmd === "security_rules") {
             if (rejectUnlock && args.unlock) {
                 return Promise.reject(new Error("locked"));
@@ -814,6 +823,20 @@ appTest("pip mutations invalidate both aliases and preserve unrelated interprete
         expect(cachedInventory("pip", "/other")).toBeDefined();
     }
 });
+appTest(
+    "disk access reads cached refusals until an explicit retry",
+    async () => {
+        await click("Settings");
+        await click("Disk access");
+        await waitFor(() => document.body.textContent.includes("/Volumes/Test/cache"));
+        expect(document.body.textContent).toContain("Restricted");
+        expect(calls.some(([cmd, a]) => cmd === "disk_access" && a.recheck)).toBe(false);
+        await click("Request access");
+        await waitFor(() => document.body.textContent.includes("Readable"));
+        expect(calls.filter(([cmd, a]) => cmd === "disk_access" && a.recheck)).toHaveLength(1);
+    },
+    { enabled: ["cargo"] },
+);
 appTest("sidebar icons match their sections", async () => {
     await waitFor(() => document.querySelector("nav [title=Favorites]"));
     for (const [section, icon] of Object.entries({

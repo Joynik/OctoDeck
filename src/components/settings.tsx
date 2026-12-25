@@ -83,7 +83,7 @@ const sections = [
     ["snapshots", Boxes, ["autoSnapshot"]],
     ["history", History, ["historyLimit", "historyDays", "autoSnapshot"]],
     ["localPaths", FolderOpen, ["appFolder"]],
-    ["diskAccess", HardDrive, ["diskAuto"]],
+    ["diskAccess", HardDrive, ["diskAuto", "requestDisk", "diskPrivacy", "filesFolders"]],
     ["aboutApp", Info, ["feedback", "version"]],
 ] as const;
 type Page = (typeof sections)[number][0];

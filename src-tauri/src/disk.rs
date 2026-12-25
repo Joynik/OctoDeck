@@ -137,6 +137,7 @@ pub(crate) async fn disk_usage(
             .unwrap_or_default()
             .as_secs();
         if refresh
+            && !crate::global::access::blocked(&key)
             && !usage
                 .points
                 .last()

@@ -292,20 +292,17 @@ export const labels = {
     openIssues: ["Open issues + PRs", "Открытые Issues и PR", "Відкриті Issues і PR"],
 
     diskAccess: ["Disk access", "Доступ к диску", "Доступ до диска"],
-    diskAuto: [
-        "Automatic folder checks",
-        "Автоматическая проверка папок",
-        "Автоматична перевірка папок",
-    ],
+    requestDisk: ["Request access", "Запросить доступ", "Запросити доступ"],
+    diskAuto: ["Manager folders", "Папки менеджеров", "Папки менеджерів"],
     diskHint: [
-        "ToolAtlas checks access when opening a manager. macOS asks for permission if necessary. Refresh checks folders for enabled managers.",
-        "ToolAtlas проверяет папки при открытии менеджера. При необходимости macOS запросит доступ. Кнопка обновления проверяет папки включённых менеджеров.",
-        "ToolAtlas перевіряє папки під час відкриття менеджера. За потреби macOS запитає доступ. Кнопка оновлення перевіряє папки ввімкнених менеджерів.",
+        "Check folders used by enabled managers. macOS may ask for permission. ToolAtlas skips denied folders until you retry.",
+        "Проверьте папки включённых менеджеров. macOS может запросить разрешение. После отказа ToolAtlas пропустит эти папки до повторной проверки.",
+        "Перевірте папки ввімкнених менеджерів. macOS може запитати дозвіл. Після відмови ToolAtlas пропустить ці папки до повторної перевірки.",
     ],
     diskPrivacy: [
-        "For external caches, allow access to removable volumes. macOS may ask again after an ad hoc rebuild.",
-        "Для внешнего кэша разрешите доступ к съёмным томам. После пересборки с подписью ad hoc macOS может спросить снова.",
-        "Для зовнішнього кешу дозвольте доступ до знімних томів. Після повторної збірки з підписом ad hoc macOS може запитати знову.",
+        "For external caches, allow ToolAtlas to access removable volumes in Files and Folders. Then request access again here.",
+        "Для внешнего кеша разрешите ToolAtlas доступ к съёмным томам в разделе «Файлы и папки». Затем повторите запрос здесь.",
+        "Для зовнішнього кешу дозвольте ToolAtlas доступ до знімних томів у розділі «Файли й папки». Потім повторіть запит тут.",
     ],
     filesFolders: ["Files and Folders", "Файлы и папки", "Файли й папки"],
     accessible: ["Readable", "Доступ есть", "Є доступ"],

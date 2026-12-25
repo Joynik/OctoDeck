@@ -14,19 +14,34 @@ const icons = { accessible: CircleCheck, absent: Folder, denied: Lock };
 export function DiskAccess({ lang, enabled }: { lang: number; enabled: Group[] }) {
     const [paths, set] = useState<Access[]>([]);
     const [error, fail] = useState("");
-    const [busy, wait] = useState(false);
+    const [busy, wait] = useState(true);
     const t = (k: keyof typeof labels) => labels[k][lang];
     useSettingsIssue(t("diskAccess"), error);
+    const generation = React.useRef(0);
     const load = useCallback(
-        (recheck: boolean) =>
-            invoke<Access[]>("disk_access", { recheck, enabled })
+        (recheck: boolean) => {
+            const ticket = ++generation.current;
+
+            return invoke<Access[]>("disk_access", { recheck, enabled })
                 .then((result) => {
+                    if (ticket !== generation.current) {
+                        return undefined;
+                    }
                     set(result ?? []);
                     fail("");
                     return undefined;
                 })
-                .catch((err: unknown) => fail(String(err)))
-                .finally(() => wait(false)),
+                .catch((err: unknown) => {
+                    if (ticket === generation.current) {
+                        fail(String(err));
+                    }
+                })
+                .finally(() => {
+                    if (ticket === generation.current) {
+                        wait(false);
+                    }
+                });
+        },
         [enabled],
     );
     useEffect(() => {
@@ -50,7 +65,7 @@ export function DiskAccess({ lang, enabled }: { lang: number; enabled: Group[] }
                 </span>
                 <Button variant="outline" onClick={check} disabled={busy}>
                     <RefreshCw className={busy ? "animate-spin" : ""} />
-                    {t("refresh")}
+                    {t("requestDisk")}
                 </Button>
             </div>
             {paths.map((row) => {
