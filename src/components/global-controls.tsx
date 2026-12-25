@@ -158,7 +158,7 @@ export function PackageControls({
                         disabled={disabled}
                     >
                         <Icon className={op === "remove" ? "danger" : undefined} />
-                        {primary && label}
+                        {primary && (ollama && op === "upgrade" ? t("upgrade") : label)}
                     </Button>
                 );
             })}

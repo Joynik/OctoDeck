@@ -170,16 +170,38 @@ fn remote(id: &str) -> Result<String, String> {
         .ok_or_else(|| "modelCheck".into())
 }
 pub(super) fn check(items: &mut [Item]) -> Result<(), String> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
     let mut missed = false;
-    for row in items
-        .iter_mut()
-        .filter(|p| p.managed && p.origin != "Cloud" && p.digest.len() == 64)
-    {
-        match remote(&row.id) {
-            Ok(hash) if hash != row.digest => row.latest = hash[..12].into(),
-            Ok(_) => (),
-            Err(_) => missed = true,
+    for chunk in items.chunks_mut(4) {
+        if std::time::Instant::now() >= deadline {
+            return Err("modelCheck".into());
         }
+        std::thread::scope(|scope| {
+            let jobs = chunk
+                .iter_mut()
+                .filter(|p| p.origin != "Cloud")
+                .map(|row| {
+                    scope.spawn(move || {
+                        if !row.managed
+                            || row.digest.len() != 64
+                            || !row.digest.bytes().all(|b| b.is_ascii_hexdigit())
+                        {
+                            return false;
+                        }
+                        let Ok(hash) = remote(&row.id) else {
+                            return false;
+                        };
+                        if !hash.eq_ignore_ascii_case(&row.digest) {
+                            row.latest = hash[..12].into();
+                        }
+                        true
+                    })
+                })
+                .collect::<Vec<_>>();
+            for job in jobs {
+                missed |= !job.join().unwrap_or(false);
+            }
+        });
     }
     if missed {
         Err("modelCheck".into())
@@ -294,6 +316,12 @@ mod tests {
         let items =
             parse(br#"{"models":[{"name":"test:cloud","size":2,"remote_model":"x"}]}"#).unwrap();
         assert_eq!(items[0].origin, "Cloud");
+    }
+    #[test]
+    fn incomplete_local_metadata_is_not_a_successful_check() {
+        let mut rows = parse(br#"{"models":[{"name":"test:cloud","size":1},{"name":"demo","size":1,"digest":"short"}]}"#).unwrap();
+        assert!(check(&mut rows[..1]).is_ok());
+        assert_eq!(check(&mut rows), Err("modelCheck".into()));
     }
     #[test]
     fn stream_requires_final_success() {
