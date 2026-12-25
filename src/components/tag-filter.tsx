@@ -27,7 +27,7 @@ export function useTagFilter(scope = "default") {
     const selected = selection[scope] ?? "";
     const index = tags.indexOf(selected) + 1;
     const change = React.useCallback(
-        (n: number) => select((prev) => ({ ...prev, [scope]: tags[n - 1] ?? "" })),
+        (n: number, target = scope) => select((prev) => ({ ...prev, [target]: tags[n - 1] ?? "" })),
         [tags, scope],
     );
     const ids = React.useMemo(

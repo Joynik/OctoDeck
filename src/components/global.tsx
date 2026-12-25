@@ -239,10 +239,16 @@ export function GlobalPackages({
     }, [load, shouldCheck, invalidate, clearSelection, revision]);
     const prefix = "@" + manager + ":";
     const repos = React.useMemo(
-        () => following.filter((id) => id.startsWith(prefix)).map((id) => id.slice(prefix.length)),
+        () =>
+            following
+                .filter((id) => !id.includes(":") || id.startsWith(prefix))
+                .map((id) => (id.startsWith(prefix) ? id.slice(prefix.length) : id)),
         [following, prefix],
     );
-    const followRepo = useCallback((repo: string) => toggle(prefix + repo), [prefix, toggle]);
+    const followRepo = useCallback(
+        (repo: string) => toggle(following.includes(repo) ? repo : prefix + repo),
+        [following, prefix, toggle],
+    );
     const [manualRefresh, refreshing] = useState(false);
     const refresh = useCallback(() => {
         wait(true);
@@ -748,7 +754,10 @@ export function GlobalPackages({
                                                         entry={entry}
                                                         focus={p.id}
                                                         manager={manager}
-                                                        installed={installedEntries.has(entry)}
+                                                        installed={
+                                                            installedEntries.has(p) ||
+                                                            installedEntries.has(entry)
+                                                        }
                                                         disabled={
                                                             actionsDisabled ||
                                                             reserved.has(jobKey(entry.id))
@@ -829,7 +838,10 @@ export function GlobalPackages({
                                             entry={item}
                                             focus={raw?.id ?? item.id}
                                             manager={manager}
-                                            installed={installedEntries.has(item)}
+                                            installed={
+                                                installedEntries.has(raw) ||
+                                                installedEntries.has(item)
+                                            }
                                             disabled={
                                                 actionsDisabled || reserved.has(jobKey(item.id))
                                             }

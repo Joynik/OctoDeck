@@ -251,6 +251,7 @@ function App({
     const operational =
         !!shared || macApps || globalPage || changes || news || (tab >= 3 && tab < 10);
     const browsing = taps || (!macApps && !changes && !news && (tab === 2 || tab >= 10));
+    const catalogFilter = browsing && tab !== 10 ? hideInstalled : undefined;
     const [favorites, saveFavorites] = useState(() => saved("favorites"));
     const { left, hideRight, setRight, drag, collapse, toggleDetails, widths } = usePanelLayout();
 
@@ -844,7 +845,7 @@ function App({
             if (position < 0 || !id) {
                 return;
             }
-            clearTags(0);
+            clearTags(0, "0");
             navigate(0, true);
             changeMode({ base: defaultMode, mode: 0 });
             setPage(Math.floor(position / pageSize));
@@ -1450,7 +1451,7 @@ function App({
                                             >
                                                 <SlidersHorizontal />
                                                 {t("filters")}
-                                                {currentSource || group || status || hideInstalled
+                                                {currentSource || group || status || catalogFilter
                                                     ? " •"
                                                     : ""}
                                             </Button>
@@ -1492,7 +1493,7 @@ function App({
                                                 currentSource={currentSource}
                                                 group={group}
                                                 status={status}
-                                                hideInstalled={browsing ? hideInstalled : undefined}
+                                                hideInstalled={catalogFilter}
                                                 change={changeFilter}
                                             />
                                         )}
@@ -1564,12 +1565,13 @@ function App({
                                             </div>
                                         )}
                                         {!brewOccupied &&
+                                            !error &&
                                             feedState !== "loading" &&
                                             !rows.length &&
                                             !overview && (
                                                 <p>
                                                     {t(
-                                                        tab === 1 && !updates.length
+                                                        tab === 1 && !stale && !updates.length
                                                             ? "fresh"
                                                             : "empty",
                                                     )}
@@ -1583,7 +1585,7 @@ function App({
                                             source ||
                                             group ||
                                             tagFilter.index ||
-                                            hideInstalled ||
+                                            catalogFilter ||
                                             (tab === 0 && installMode)) ? (
                                             <Button variant="outline" onClick={resetFilters}>
                                                 {t("resetFilters")}
