@@ -221,7 +221,21 @@ fn plan(op: &str, id: &str) -> Result<String, String> {
     }
 }
 
-pub(super) fn action(op: &str, id: &str, confirmed: Option<&str>) -> Result<String, String> {
+fn unchanged(items: &[Item], id: &str, expected: Option<&str>) -> bool {
+    expected.is_some_and(|hash| {
+        hash.len() == 64
+            && hash.bytes().all(|b| b.is_ascii_hexdigit())
+            && items
+                .iter()
+                .any(|item| item.id == id && item.digest.eq_ignore_ascii_case(hash))
+    })
+}
+pub(super) fn action(
+    op: &str,
+    id: &str,
+    confirmed: Option<&str>,
+    original: Option<&str>,
+) -> Result<String, String> {
     let display = plan(op, id)?;
     let Some(expected) = confirmed else {
         if op == "install" {
@@ -233,7 +247,9 @@ pub(super) fn action(op: &str, id: &str, confirmed: Option<&str>) -> Result<Stri
         return Err("stale".into());
     }
     let remove = op == "remove";
-    if remove && !list()?.iter().any(|item| item.id == id) {
+    if (remove && !list()?.iter().any(|item| item.id == id))
+        || (op == "upgrade" && !unchanged(&list()?, id, original))
+    {
         return Err("stale".into());
     }
     let mut cmd = request(if remove { "delete" } else { "pull" });
@@ -293,7 +309,7 @@ mod tests {
         ] {
             assert!(plan("install", name).is_err());
         }
-        assert!(action("install", "mistral", Some("ollama pull other")).is_err());
+        assert!(action("install", "mistral", Some("ollama pull other"), None).is_err());
     }
     #[test]
     fn manifest_checks_are_scoped_and_do_not_pull_weights() {
@@ -322,6 +338,20 @@ mod tests {
         let mut rows = parse(br#"{"models":[{"name":"test:cloud","size":1},{"name":"demo","size":1,"digest":"short"}]}"#).unwrap();
         assert!(check(&mut rows[..1]).is_ok());
         assert_eq!(check(&mut rows), Err("modelCheck".into()));
+    }
+    #[test]
+    fn queued_upgrade_requires_same_local_model() {
+        let hash = "a".repeat(64);
+        let rows = [Item {
+            id: "demo".into(),
+            digest: hash.clone(),
+            ..Item::default()
+        }];
+        assert!(unchanged(&rows, "demo", Some(&hash)));
+        assert!(!unchanged(&rows, "demo", Some(&"b".repeat(64))));
+        assert!(!unchanged(&[], "demo", Some(&hash)));
+        assert!(!unchanged(&rows, "demo", None));
+        assert!(!unchanged(&rows, "other", Some(&hash)));
     }
     #[test]
     fn stream_requires_final_success() {

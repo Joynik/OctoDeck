@@ -383,7 +383,10 @@ export function GlobalPackages({
                         op,
                         id,
                         command,
-                        versions: reviewed && [reviewed.current, reviewed.latest],
+                        versions: reviewed && [
+                            reviewed.digest ?? reviewed.current,
+                            reviewed.latest,
+                        ],
                     });
                 }
             } catch (err) {

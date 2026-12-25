@@ -399,7 +399,12 @@ pub(crate) async fn global_action(
             return rustup::action(&op, &id, confirmed);
         }
         if manager == Ollama {
-            return ollama::action(&op, &id, confirmed.as_deref());
+            return ollama::action(
+                &op,
+                &id,
+                confirmed.as_deref(),
+                versions.as_ref().map(|v| v[0].as_str()),
+            );
         }
         if manager == Android {
             return android::action(&op, &id, confirmed.as_deref(), expected);

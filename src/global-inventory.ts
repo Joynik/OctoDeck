@@ -10,6 +10,7 @@ export type Entry = {
     latest: string;
     detail: string;
     summary?: string;
+    digest?: string;
     path: string;
     managed: boolean;
     upgradable: boolean;
