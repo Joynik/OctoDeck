@@ -1,4 +1,4 @@
-# ![ToolAtlas icon](assets/mark.svg) ToolAtlas
+# ![OctoDeck icon](assets/octodeck-64.png) OctoDeck
 
 [![Latest release][release-badge]][releases]
 ![macOS 15 or later][mac-badge]
@@ -8,43 +8,28 @@
 **One place to manage your Mac’s apps, packages, and developer tools.**
 
 [Install](#install) · [Download DMG][releases] · [What’s new](CHANGELOG.md) ·
-[Report an issue](https://github.com/Joynik/ToolAtlas/issues/new)
+[Report an issue](https://github.com/Joynik/OctoDeck/issues/new)
 
-![ToolAtlas in light mode showing installed Homebrew packages and the details of a selected app](screenshots/toolatlas-en-light.png)
+![OctoDeck in light mode showing installed Homebrew packages and the details of a selected app](screenshots/octodeck-en-light.png)
 
 ## Explore your Mac
 
-Switch tabs or open Settings while lists refresh. ToolAtlas displays the last Homebrew inventory at
-startup and keeps other manager lists in memory during the session.
+OctoDeck opens on the Dashboard. Compare installed packages, available updates, pinned versions, and
+disk usage by ecosystem. Cached data appears first. Checks run in stages while you navigate.
 
-ToolAtlas checks for installed managers at startup and when you open Settings. Use **Check again**
-to refresh local versions. Android SDK shows the command-line tools revision. The skills.sh entry
-shows the npx version. Missing managers are disabled. Only available tools appear in grouped
-sections.
+Use the left rail to open Dashboard, History, shared favorites, or News. Choose an ecosystem to see
+its managers in the second column. Python includes uv tool, uvx, pip, and pipx. JavaScript includes
+npm, npx, Bun, bunx, and pnpm. Rust includes Cargo and rustup. Mobile Development groups Dart and
+the Android SDK.
 
-Use the **History** icon in the toolbar to open the shared log. Click it again to return. Use the
-**Queue** icon to see active and waiting package operations. Confirm **Add to queue** to schedule
-another change. Jobs run one at a time in submission order. Remove waiting jobs with **×**. The next
-job starts even if the previous job fails. The queue lasts for the current session.
+Open **Settings → Package managers** to check installed versions, enable available tools, or reorder
+visible groups. Homebrew and Mac App Store are enabled by default when available. Hiding a manager
+preserves its packages and favorites. Use **Settings → Appearance** to choose a theme, change the
+default orange accent, and customize icons and labels.
 
-The bottom bar shows the active manager and command across all sections. Click it to expand the
-latest output. Open **Queue** above to inspect waiting jobs. ToolAtlas remembers filters and scroll
-positions for each Homebrew package tab until you quit.
-
-When Homebrew offers a missing tool, click **Install** in Settings. Review the package name, version
-and command before confirming. ToolAtlas checks the installation and unlocks the switch. For
-example, Rust provides Cargo and Flutter provides Dart.
-
-Homebrew and Mac App Store are visible by default when available. Enable other sources in
-**Settings → Package managers**. Keep at least one source visible. Hiding a source keeps its
-packages and favorites.
-
-Forgot whether you installed a command with Homebrew, Cargo, or npm? Switch between managers in the
-left column and select a package to see its source, installed version, and available updates. Select
-**uv** for uv tool and uvx, **npm** for npm and npx, or **Bun** for Bun and bunx. Each has its own
-menu in the second column. Badges count known updates from checks in the current session. Click a
-badge to open updates. Choose original logos or ToolAtlas icons and show or hide their labels in
-**Settings → Interface**.
+Use **Queue** in the toolbar to inspect pending operations. Confirm **Add to queue** to schedule a
+change while another job runs. Jobs run sequentially. A failed job does not block the next one.
+Hover over the output icon at the right end of the bottom bar to inspect the current command.
 
 **Find apps worth keeping.** Browse the Homebrew catalog by category, see what’s popular, or look
 through recent additions. Save an app to Favorites even if you’re not ready to install it. Favorites
@@ -52,7 +37,7 @@ stay on your list after you uninstall an app.
 
 **Review updates at your own pace.** Compare versions, read GitHub release notes, and follow
 projects you care about in News. Update a single Homebrew package or select several at once. If you
-need to stay on a particular version, you can pin it. ToolAtlas only runs while it’s open and never
+need to stay on a particular version, you can pin it. OctoDeck only runs while it’s open and never
 installs updates automatically.
 
 **Understand what depends on what.** Before removing a Homebrew formula, see which installed
@@ -65,7 +50,7 @@ cleanup would remove.
 | --- | --- |
 | **Cargo · npm · Bun · uv tool** | Search registries, manage global tools, and check for updates. |
 | **Go** | Inspect commands in GOBIN. Install by full command path, upgrade, or move verified binaries to Trash. |
-| **Ollama** | List local models, download by name or tag, pull again, and remove models. Use **Start Ollama** to open the app or run a local server on 127.0.0.1:11434. |
+| **Ollama** | Inspect models, check for updates, download by tag, and remove local models. Use **Start Ollama** to open the app or run a local server on 127.0.0.1:11434. |
 | **mise** | Browse the registry and install or remove tool versions. Updates install alongside existing versions and preserve the active configuration. |
 | **pnpm** | Search and manage global packages. Shared installation groups are view-only. |
 | **Android SDK** | Browse, install, update, and remove SDK components with sdkmanager. Requires Java and Android command-line tools. Accept licenses separately. |
@@ -75,7 +60,7 @@ cleanup would remove.
 | **bunx** | View cached tools and check unpinned versions using npm. Cache entries are read-only. |
 | **npx · uvx** | Browse cached tools and compare versions with published releases. |
 | **skills.sh** | Review descriptions and security checks before installing skills globally. |
-| **Mac App Store** | Find apps with mas and open their store pages to install or update them. |
+| **Mac App Store** | Check for updates with mas and open store pages for app details. |
 
 Go accepts a command path such as `golang.org/x/tools/gopls`. Go verifies the path at installation.
 Local builds and replaced modules are view-only. Dart uses the global tool list, including Flutter
@@ -86,30 +71,38 @@ packages and system Python are outside this view. Externally managed installatio
 Install pipx separately to manage isolated tools. The pip catalog accepts exact PyPI names.
 
 You only need the managers you use. Switch between a compact list and cards, choose a light or dark
-theme, and use ToolAtlas in English, Russian, or Ukrainian.
+theme, and use OctoDeck in English, Russian, or Ukrainian.
 
 ## Install
 
-ToolAtlas requires a Mac with Apple silicon running macOS 15 Sequoia or later.
+OctoDeck requires a Mac with Apple silicon running macOS 15 Sequoia or later.
 
 ```sh
-brew install --cask joynik/tap/toolatlas
+brew install --cask joynik/tap/octodeck
 ```
 
-The Homebrew cask removes the macOS quarantine attribute from ToolAtlas.app after installation.
+The cask removes the macOS quarantine attribute after installation. Version 0.1.0 still ships under
+the previous name, ToolAtlas. The screenshot shows the current development build.
 
-You can also [download the DMG](https://github.com/Joynik/ToolAtlas/releases/latest) and drag
-ToolAtlas into Applications. ToolAtlas uses an ad hoc signature and has not been notarized by Apple.
-macOS may ask for confirmation the first time you open it.
+You can also [download the DMG](https://github.com/Joynik/OctoDeck/releases/latest) and drag the app
+into Applications. Public builds use an ad hoc signature and are not notarized. macOS may ask for
+confirmation when you first open the app.
 
 ## Your data
 
-Your settings, favorites, and subscriptions stay on your Mac. To back them up, copy
-`~/.config/toolatlas/settings.json`. When you open a package, ToolAtlas may look up its details in a
-public registry and on GitHub. The screenshot above uses sample data.
+OctoDeck stores preferences in `~/.config/octodeck/settings.json` and command history in
+`~/.config/octodeck/logs/operations.json`. On first launch it imports existing ToolAtlas settings,
+local paths, security rules and history. It leaves the original files in place. You can back up
+portable preferences to a private GitHub repository from Settings.
 
-[releases]: https://github.com/Joynik/ToolAtlas/releases/latest
-[release-badge]: https://img.shields.io/github/v/release/Joynik/ToolAtlas?style=flat-square&label=release&color=6741e8
+For external caches, open **Settings → Disk access**. Choose **Request access** to check supported
+folders. If macOS previously denied access, review **Files and Folders** and retry. The new app
+identifier may require fresh permission.
+
+Package details can use public registries and GitHub. The screenshot uses sample data.
+
+[releases]: https://github.com/Joynik/OctoDeck/releases/latest
+[release-badge]: https://img.shields.io/github/v/release/Joynik/OctoDeck?style=flat-square&label=release&color=c9430b
 [mac-badge]: https://img.shields.io/badge/macOS-15%2B-34343d?style=flat-square&logo=apple
-[chip-badge]: https://img.shields.io/badge/Apple-silicon-6741e8?style=flat-square
+[chip-badge]: https://img.shields.io/badge/Apple-silicon-c9430b?style=flat-square
 [brew-badge]: https://img.shields.io/badge/Homebrew-cask-b45309?style=flat-square&logo=homebrew&logoColor=white

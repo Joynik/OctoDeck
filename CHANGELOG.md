@@ -19,10 +19,12 @@
 - Manage Go commands, globally activated Dart tools, global pip packages and pipx tools.
 - Browse the bunx cache under Bun and check for newer npm releases without running cached tools.
 - Switch managers from a persistent sidebar. Open known updates from the count on each logo.
-- Choose original logos or ToolAtlas icons and toggle their labels under Settings → Interface.
+- Choose original logos or OctoDeck icons and toggle their labels under Settings → Appearance.
 
 ### Changed
 
+- Renamed ToolAtlas to OctoDeck. The first launch imports existing preferences and history.
+- Added the octopus icon and a default orange accent. Existing accent selections are preserved.
 - Keep navigation and Settings available during background reads. Reuse pending requests and display
   cached manager inventories while refreshing.
 - Group uv tool with uvx and npm with npx, keeping separate navigation for each.
@@ -60,7 +62,7 @@
 - Move service details, adoption previews, release notes and tool results into the inspector.
 - Group the target version with its action, open package websites in the default browser and show
   365-day install counts for recent Casks.
-- Store preferences, favorites, subscriptions and exclusions in `~/.config/toolatlas/settings.json`.
+- Store preferences, favorites, subscriptions and exclusions in `~/.config/octodeck/settings.json`.
   Import existing settings on first launch. Keep the operation log and inventory cache separate.
 - Move long versions above action buttons and show installation paths and dependencies in Overview.
 - Use an eye icon for adoption previews.
@@ -74,7 +76,7 @@
 
 ### Added
 
-- Find the installed version and the issue tracker in Settings → About ToolAtlas.
+- Find the installed version and the issue tracker in Settings → About OctoDeck.
 - Show version-specific registry details, download trends and GitHub statistics for npm, npx, Bun,
   Cargo, uv tool and uvx. Share release subscriptions across managers.
 - Browse uvx cache entries, select a cached version and check manager folder access.
