@@ -2,7 +2,7 @@ import * as React from "react";
 export type Portion = { label: string; amount: number };
 export function portionColor(index: number) {
     return [
-        "var(--blue)",
+        "var(--ink)",
         "light-dark(#28877f,#65c9b3)",
         "light-dark(#997333,#e3b56b)",
         "light-dark(#7663ac,#afa1e4)",
