@@ -105,8 +105,12 @@ export const GlobalMetadata = React.memo(function Metadata({
     const skillId = skills ? identity(manager, item) : "";
     return (
         <>
-            {!store && (!item.managed || bunx) && <small>{t("readOnly")}</small>}
-            {item.current &&
+            {skills && item.summary && <p>{item.summary}</p>}
+            {skills && item.path && !item.managed && <p className="muted">{t("localSkill")}</p>}
+            {!skills && !store && (!item.managed || bunx) && <small>{t("readOnly")}</small>}
+            {!store &&
+                !(skills && !item.managed) &&
+                item.current &&
                 (item.held ||
                     item.protected ||
                     item.pinned ||
@@ -126,33 +130,35 @@ export const GlobalMetadata = React.memo(function Metadata({
                         )}
                     </p>
                 )}
-            <dl>
-                {!skills && (
-                    <>
-                        <dt>ID</dt>
-                        <dd>{item.id}</dd>
-                    </>
-                )}
-                {item.origin && (
-                    <>
-                        <dt>{t("downloadSource")}</dt>
-                        <dd>{item.origin}</dd>
-                    </>
-                )}
-                {item.current && (
-                    <>
-                        <dt>{t(ollama ? "modelSize" : "current")}</dt>
-                        <dd>{item.current}</dd>
-                    </>
-                )}
-                {item.latest && !(skills && browse) && (
-                    <>
-                        <dt>{t("latest")}</dt>
-                        <dd>{item.latest}</dd>
-                    </>
-                )}
-            </dl>
-            {(item.current || !registry) && <p>{item.detail}</p>}
+            {(!skills || item.current || item.origin || (item.latest && !browse)) && (
+                <dl>
+                    {!skills && (
+                        <>
+                            <dt>ID</dt>
+                            <dd>{item.id}</dd>
+                        </>
+                    )}
+                    {item.origin && (
+                        <>
+                            <dt>{t("downloadSource")}</dt>
+                            <dd>{item.origin}</dd>
+                        </>
+                    )}
+                    {item.current && (
+                        <>
+                            <dt>{t(ollama ? "modelSize" : "current")}</dt>
+                            <dd>{item.current}</dd>
+                        </>
+                    )}
+                    {item.latest && !(skills && browse) && (
+                        <>
+                            <dt>{t("latest")}</dt>
+                            <dd>{item.latest}</dd>
+                        </>
+                    )}
+                </dl>
+            )}
+            {item.detail && (item.current || !registry) && <p>{item.detail}</p>}
             {registry && publicItem && (
                 <RegistryInfo
                     key={JSON.stringify([registry, item.name, item.current])}

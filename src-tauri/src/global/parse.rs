@@ -18,6 +18,8 @@ pub(crate) struct Item {
     pub(super) origin: String,
     pub(super) latest: String,
     pub(super) detail: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(super) summary: String,
     pub(super) path: String,
     pub managed: bool,
     pub upgradable: bool,
@@ -189,6 +191,37 @@ pub(super) fn skills(home: &Path) -> Result<Vec<Item>, String> {
         .unwrap_or_else(|| base.clone());
     skill_records(&base, &lock)
 }
+// Only inspect a bounded prefix. Never expose the skill instructions.
+fn skill_summary(path: &Path) -> Option<String> {
+    use std::{io::Read, os::unix::fs::OpenOptionsExt};
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    file.take(8192).read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    let mut lines = text.lines();
+    if lines.next()?.trim() != "---" {
+        return None;
+    }
+    let mut header = lines.take_while(|line| line.trim() != "---");
+    let first = header.find_map(|s| s.strip_prefix("description:"))?.trim();
+    let mut summary = String::new();
+    if !first.starts_with(['|', '>']) {
+        summary.push_str(first);
+    }
+    for line in header.take_while(|s| s.is_empty() || s.starts_with(char::is_whitespace)) {
+        summary.push(' ');
+        summary.push_str(line.trim());
+    }
+    let value = summary.trim().trim_matches(['\x27', '"']);
+    Some(value.chars().take(480).collect())
+}
 fn skill_records(base: &Path, lock: &Path) -> Result<Vec<Item>, String> {
     let data = file(&lock.join(".skill-lock.json"))?;
     let mut items = vec![];
@@ -238,6 +271,9 @@ fn skill_records(base: &Path, lock: &Path) -> Result<Vec<Item>, String> {
                 items.len() - 1
             });
             let p = &mut items[index];
+            if p.summary.is_empty() {
+                p.summary = skill_summary(&entry.path().join("SKILL.md")).unwrap_or_default();
+            }
             if !p.path.is_empty() {
                 p.path.push('\n');
             }
@@ -395,7 +431,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("atlas-skill-test-{}", std::process::id()));
         let base = root.join(".agents");
         fs::create_dir_all(base.join("skills/local")).unwrap();
-        fs::write(base.join("skills/local/SKILL.md"), "demo").unwrap();
+        fs::write(base.join("skills/local/SKILL.md"), "---\nname: local\ndescription: >-\n  Local skill\n  description.\nlicense: MIT\n---\nPrivate body").unwrap();
         fs::create_dir_all(base.join("skills/reddit-automation")).unwrap();
         fs::write(base.join("skills/reddit-automation/SKILL.md"), "demo").unwrap();
         fs::write(base.join(".skill-lock.json"),r#"{"skills":{"ghost":{},"reddit-automation":{"source":"flowkit-labs/skills","updatedAt":"2026-10-14T00:00:00Z"}}}"#).unwrap();
@@ -406,11 +442,10 @@ mod tests {
         fs::write(root.join(".codex/skills/only-codex/SKILL.md"), "demo").unwrap();
         let items = skill_records(&base, &base).unwrap();
         assert_eq!(items.len(), 3);
-        assert!(
-            items.iter().any(|p| p.id == "local"
-                && p.path.lines().count() == 2
-                && p.detail.contains("Codex"))
-        );
+        assert!(items.iter().any(|p| p.id == "local"
+            && p.path.lines().count() == 2
+            && p.summary == "Local skill description."
+            && p.detail.contains("Codex")));
         assert!(items.iter().any(|p| p.id == "only-codex" && !p.managed));
         fs::remove_dir_all(root).unwrap();
         assert!(items.iter().any(|p| p.id == "reddit-automation"

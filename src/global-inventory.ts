@@ -9,6 +9,7 @@ export type Entry = {
     current: string;
     latest: string;
     detail: string;
+    summary?: string;
     path: string;
     managed: boolean;
     upgradable: boolean;

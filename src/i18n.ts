@@ -491,6 +491,11 @@ export const labels = {
     originalLogos: ["Original logos", "Оригинальные логотипы", "Оригінальні логотипи"],
     manager: ["Package manager", "Менеджер пакетов", "Менеджер пакунків"],
     globalScope: ["Global packages", "Глобальные пакеты", "Глобальні пакунки"],
+    localSkill: [
+        "This skill is not tracked by skills.sh. Update or remove it in the tool that installed it.",
+        "skills.sh не управляет этим навыком. Обновить или удалить его можно в программе, которая его установила.",
+        "skills.sh не керує цією навичкою. Оновіть або видаліть її у програмі, яка її встановила.",
+    ],
     readOnly: ["View only", "Только просмотр", "Лише перегляд"],
     searchSkills: [
         "Skill name or skills.sh URL",
