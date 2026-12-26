@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-26
+
+### Added
+
+- Manage snapshots and editable collections on separate pages with import, export and deletion.
+- Return from Homebrew categories, dependencies, catalog shortcuts and Mac app adoption.
+- Inspect the last queued operation from the bottom bar.
+
+### Changed
+
+- Rank package names ahead of descriptions, prefer installed catalog entries and keep different
+  sources and package types separate.
+- Use consistent package controls and explain pinned versions and active Rust toolchains.
+- Confirm removal of tags used by packages and remove unused tags immediately.
+
+### Fixed
+
+- Keep package lists in place during checks and keep command output out of package details.
+- Show filled stars in shared favorites and allow another check for Android SDK updates.
+- Label Homebrew reinstalls correctly. Distinguish missing Go tools from a missing workspace and
+  abbreviate home paths in Disk access.
+
 ## 0.3.0 — 2026-12-26
 
 ### Added
