@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-26
+
+### Added
+
+- Review updates across managers, filter by release type and inspect the impact of Homebrew updates.
+- Check manager health, compare duplicate commands and preview disk cleanup from the Dashboard.
+- Review interrupted queue items after restarting and compare package sources when restoring
+  snapshots.
+
+### Changed
+
+- Use the same package tables and selection controls in Update center and collections. Navigate
+  grouped controls with the arrow keys. Open queue recovery from the toolbar.
+- Page update lists, load details on demand, index command providers and retire stale Python data.
+  Save queue progress in small blocks between changes to the plan.
+- Share inventory checks, batch previews, dependency indexes and icon requests. Load screenshots
+  individually and encode images in-process.
+- Limit retained queue errors, cache icons by file revision and render large snapshots in pages.
+
+### Fixed
+
+- Keep update selections when opening Settings. Show hidden packages in the plan and discard
+  outdated previews. Return keyboard focus after closing a review.
+- Preserve partial manager results, distinguish unavailable scans from empty lists and exclude
+  outdated measurements from disk totals. Report one final result after retries.
+- Refresh favorites and watched packages as inventories arrive. Reset inactive history filters.
+- Recheck installations and update targets before applying queued changes. Match Homebrew previews
+  to the commands that run and exclude reserved packages from batch selection.
+- Finish command readers after timeouts, load migrated paths before probing tools and keep settings
+  unchanged when a restore fails.
+- Keep local package details out of automatic public lookups and portable snapshots. Check the
+  original source before restoring Go tools or packages from a Homebrew tap.
+- Keep successful inventories after failed checks, recover interrupted archive preparation and
+  record managers and actions in command history.
+
 ## 0.2.0 — 2026-12-25
 
 ### Added
