@@ -74,7 +74,9 @@ jobs:
                   # bun lint --no-script --format unix --max-warnings 0 .
                   mise run format-check
                   mise run typecheck
-                  mise run test
+                  cargo test --locked --manifest-path src-tauri/Cargo.toml --workspace --all-targets --quiet --message-format short
+                  # Keep Tauri module mocks local to each test file, including on older release tags.
+                  bun test --isolate --pass-with-no-tests --reporter dots
                   mise run check-unused
                   mise run app:build
                   git diff --exit-code -- bun.lock src-tauri/Cargo.lock
