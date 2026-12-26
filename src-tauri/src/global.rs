@@ -205,6 +205,24 @@ fn check(manager: Manager, items: &mut [Item]) -> Result<(), String> {
     parse::updates(manager, items, &output)
 }
 #[tauri::command]
+pub(crate) async fn resident_models() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let out = journal::query(&mut ollama::request("ps"), 4).map_err(|_| "ollamaOffline")?;
+        if !out.status.success() {
+            return Err("ollamaOffline".into());
+        }
+        let data: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|_| "format")?;
+        data["models"]
+            .as_array()
+            .ok_or("format")?
+            .iter()
+            .map(|m| m["name"].as_str().map(str::to_owned).ok_or("format".into()))
+            .collect()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 pub(crate) async fn inventory_global(
     manager: Manager,
     updates: bool,
@@ -234,6 +252,65 @@ pub(crate) async fn inventory_global(
     .await
     .map_err(|e| e.to_string())?
 }
+fn upgrade_previews(
+    manager: Manager,
+    rows: &[Item],
+    python: Option<&str>,
+    targets: &[(String, String, String)],
+) -> Result<Vec<String>, String> {
+    let mut index = std::collections::HashMap::new();
+    for p in rows {
+        index
+            .entry(&p.id)
+            .and_modify(|value| *value = None)
+            .or_insert(Some(p));
+    }
+    targets
+        .iter()
+        .map(|(id, current, latest)| {
+            let item = index.get(id).copied().flatten().ok_or("stale")?;
+            if item.current != *current
+                || current.is_empty()
+                || latest.is_empty()
+                || (manager != Mas && (!item.managed || !item.upgradable))
+                || (matches!(manager, Android | Mise) && item.latest != *latest)
+            {
+                return Err("stale".into());
+            }
+            match manager {
+                Mas => store_plan("upgrade", id, true),
+                Android => Ok(format!("sdkmanager --install \"{id}\"")),
+                Mise => Ok(format!("mise install {}@{}", item.name, item.latest)),
+                Pip => Ok(python::display(
+                    python.ok_or("stale")?,
+                    &python::args("upgrade", id, std::slice::from_ref(item))?,
+                )),
+                Go => Ok(format!("go install {id}@latest")),
+                Uvx => uvx::plan("upgrade", id),
+                Npx => npx::preview_upgrade(item),
+                Rustup => Ok(format!(
+                    "rustup {}",
+                    rustup::args("upgrade", id, std::slice::from_ref(item))?.join(" ")
+                )),
+                Ollama => ollama::plan("upgrade", id),
+                _ => plan(manager, "upgrade", id),
+            }
+        })
+        .collect()
+}
+#[tauri::command]
+pub(crate) async fn preview_global_upgrades(
+    manager: Manager,
+    python: Option<String>,
+    targets: Vec<(String, String, String)>,
+) -> Result<Vec<String>, String> {
+    let data = inventory_global(manager, matches!(manager, Android | Mise), python.clone()).await?;
+    if !data.notice.is_empty() {
+        return Err(data.notice);
+    }
+    upgrade_previews(manager, &data.items, python.as_deref(), &targets)
+}
+
 fn store_plan(op: &str, id: &str, existing: bool) -> Result<String, String> {
     if !numeric(id) || id.starts_with('0') {
         return Err("invalid".into());
@@ -353,6 +430,36 @@ fn verify_upgrade(items: &[Item], id: &str, versions: Option<&[String; 2]>) -> R
     }
 }
 
+struct Review<'a> {
+    versions: &'a [String; 2],
+    location: &'a [String; 3],
+    upgrade: bool,
+}
+impl Review<'_> {
+    fn needs_check(&self) -> bool {
+        self.upgrade && !self.versions[1].is_empty()
+    }
+    fn verify(&self, rows: &[Item], id: &str) -> Result<(), String> {
+        let mut matches = rows.iter().filter(|p| p.id == id);
+        let p = matches.next().ok_or("stale")?;
+        let [path, origin, detail] = self.location;
+        if matches.next().is_some()
+            || p.path != *path
+            || p.origin != *origin
+            || p.detail != *detail
+            || p.current.is_empty()
+            || p.current != self.versions[0]
+        {
+            return Err("stale".into());
+        }
+        if self.upgrade {
+            verify_upgrade(rows, id, Some(self.versions))
+        } else {
+            Ok(())
+        }
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn global_action(
     manager: Manager,
@@ -361,13 +468,20 @@ pub(crate) async fn global_action(
     confirmed: Option<String>,
     python: Option<String>,
     versions: Option<[String; 2]>,
+    location: Option<[String; 3]>,
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let expected = if op == "upgrade"
-            && confirmed.is_some()
-            && matches!(manager, Mas | Android | Pip | Go | Pnpm | Pipx | Dart)
+        let _operation =
+            journal::Operation::begin(&format!("{manager:?}").to_ascii_lowercase(), &op, &id);
+        let expected = if confirmed.is_some()
+            && matches!(op.as_str(), "upgrade" | "remove")
+            && manager != Ollama
         {
-            Some(versions.as_ref().ok_or("stale")?)
+            Some(Review {
+                versions: versions.as_ref().ok_or("stale")?,
+                location: location.as_ref().ok_or("stale")?,
+                upgrade: op == "upgrade",
+            })
         } else {
             None
         };
@@ -379,8 +493,8 @@ pub(crate) async fn global_action(
             let display = store_plan(&op, &id, items.iter().any(|p| p.id == id))?;
             if op == "upgrade" {
                 check(Mas, &mut items)?;
-                if expected.is_some() {
-                    verify_upgrade(&items, &id, expected)?;
+                if let Some(review) = &expected {
+                    review.verify(&items, &id)?;
                 }
                 if !items.iter().any(|p| p.id == id && !p.latest.is_empty()) {
                     return Err("stale".into());
@@ -395,10 +509,31 @@ pub(crate) async fn global_action(
             cmd.args(display.split_ascii_whitespace().skip(1));
             return execute(cmd, display, confirmed);
         }
+        if matches!(manager, Rustup | Mise | Uvx | Npx)
+            && let Some(review) = &expected
+        {
+            let mut rows = list(manager)?;
+            if review.needs_check() {
+                check(manager, &mut rows)?;
+            }
+            review.verify(&rows, &id)?;
+        }
         if manager == Rustup {
             return rustup::action(&op, &id, confirmed);
         }
         if manager == Ollama {
+            if op == "upgrade"
+                && confirmed.is_some()
+                && let Some([_, target]) = &versions
+                && !target.is_empty()
+            {
+                let mut rows = list(Ollama)?;
+                rows.retain(|p| p.id == id);
+                check(Ollama, &mut rows)?;
+                if rows.first().is_none_or(|p| p.latest != *target) {
+                    return Err("stale".into());
+                }
+            }
             return ollama::action(
                 &op,
                 &id,
@@ -464,15 +599,29 @@ pub(crate) async fn global_action(
         let mut cmd = program(args.next().ok_or("invalid")?)?;
         cmd.args(args);
         if op != "install" && op != "check" {
-            let mut item = list(manager)?
-                .into_iter()
-                .find(|p| p.id == id && p.managed && (op != "upgrade" || p.upgradable))
-                .ok_or("stale")?;
-            if let Some(pair) = expected {
-                if !pair[1].is_empty() {
-                    check(manager, std::slice::from_mut(&mut item))?;
+            let mut items = list(manager)?;
+            if let Some(review) = &expected {
+                if review.needs_check() {
+                    items.retain(|p| p.id == id);
+                    if manager == Skills {
+                        // skills check reports availability, not a target revision.
+                        let output = read("npx", &["--yes", "skills@1.11.0", "check", "-g"])?;
+                        if output.contains(&format!("↑ {id} has an update"))
+                            && let Some(item) = items.first_mut()
+                        {
+                            item.latest = "↑".into();
+                        }
+                    } else {
+                        check(manager, &mut items)?;
+                    }
                 }
-                verify_upgrade(&[item], &id, expected)?;
+                review.verify(&items, &id)?;
+            }
+            if !items
+                .iter()
+                .any(|p| p.id == id && p.managed && (op != "upgrade" || p.upgradable))
+            {
+                return Err("stale".into());
             }
         }
         execute(cmd, display, confirmed)
@@ -539,6 +688,50 @@ pub(crate) async fn search_global(manager: Manager, query: String) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reviewed_removals_and_upgrades_reject_replaced_installations() {
+        let versions = ["1".into(), "2".into()];
+        let location = ["/old".into(), "registry".into(), "".into()];
+        let mut rows = [Item {
+            id: "demo".into(),
+            current: "1".into(),
+            latest: "2".into(),
+            path: "/old".into(),
+            origin: "registry".into(),
+            ..Item::default()
+        }];
+        for upgrade in [true, false] {
+            let review = Review {
+                versions: &versions,
+                location: &location,
+                upgrade,
+            };
+            assert!(review.verify(&rows, "demo").is_ok());
+            rows[0].current = "3".into();
+            assert!(review.verify(&rows, "demo").is_err());
+            rows[0].current = "1".into();
+            rows[0].path = "/new".into();
+            assert!(review.verify(&rows, "demo").is_err());
+            rows[0].path = "/old".into();
+            rows[0].latest = "4".into();
+            assert_eq!(review.verify(&rows, "demo").is_err(), upgrade);
+            rows[0].latest = "2".into();
+        }
+    }
+    #[test]
+    fn a_single_inventory_plans_multiple_entries_and_rejects_ambiguous_or_stale_targets() {
+        let mut rows =
+            parse::npm(r#"{"dependencies":{"a":{"version":"1"},"b":{"version":"1"}}}"#).unwrap();
+        let targets = ["b", "a"].map(|id| (id.to_string(), "1".to_string(), "2".to_string()));
+        assert_eq!(
+            upgrade_previews(Npm, &rows, None, &targets).unwrap(),
+            ["npm update -g b", "npm update -g a"]
+        );
+        rows[0].current = "3".into();
+        assert!(upgrade_previews(Npm, &rows, None, &targets).is_err());
+        rows[0].id = "b".into();
+        assert!(upgrade_previews(Npm, &rows, None, &targets[..1]).is_err());
+    }
     #[test]
     fn queued_upgrades_require_the_reviewed_versions() {
         let items = [Item {

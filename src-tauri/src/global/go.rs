@@ -132,7 +132,7 @@ pub(super) fn catalog(id: &str) -> Result<Vec<Item>, String> {
 pub(super) fn action(
     op: &str,
     id: &str,
-    expected: Option<&[String; 2]>,
+    expected: Option<super::Review<'_>>,
 ) -> Result<(String, Command), String> {
     let path = access::directory(Go)?.join(executable(id).ok_or("invalid")?);
     match op {
@@ -142,10 +142,10 @@ pub(super) fn action(
                 .filter(|p| p.id == id && p.managed)
                 .ok_or("stale")?;
             if let Some(pair) = expected {
-                if !pair[1].is_empty() {
+                if pair.needs_check() {
                     item.latest = check(&item)?;
                 }
-                super::verify_upgrade(&[item], id, expected)?;
+                pair.verify(&[item], id)?;
             }
         }
         _ => return Err("stale".into()),

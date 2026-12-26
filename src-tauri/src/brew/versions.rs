@@ -230,9 +230,31 @@ impl Archive {
             if self.file.ancestors().any(Path::is_symlink) {
                 return Err("stale".into());
             }
-            let mut file = fs::File::create_new(&self.file).map_err(|e| e.to_string())?;
-            file.write_all(self.body.as_bytes())
-                .map_err(|e| e.to_string())?;
+        }
+        if !self.file.try_exists().map_err(|e| e.to_string())? {
+            if !root.is_dir() {
+                return Err("stale".into());
+            }
+            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            if self.file.ancestors().any(Path::is_symlink) {
+                return Err("stale".into());
+            }
+            let temp = dir.join(format!(
+                ".octodeck-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|e| e.to_string())?
+                    .as_nanos()
+            ));
+            let mut file = fs::File::create_new(&temp).map_err(|e| e.to_string())?;
+            // Publish only complete data. hard_link cannot overwrite a concurrent file.
+            let result = file
+                .write_all(self.body.as_bytes())
+                .and_then(|()| file.sync_all())
+                .and_then(|()| fs::hard_link(&temp, &self.file));
+            let cleanup = fs::remove_file(&temp);
+            result.and(cleanup).map_err(|e| e.to_string())?;
         }
         if fs::read_to_string(&self.file).map_err(|e| e.to_string())? != self.body {
             return Err("stale".into());
@@ -377,7 +399,12 @@ fn prepare(
                     .collect::<Vec<_>>()
                     .join("\n")
             );
-            if !snapshot.file.exists() {
+            if !snapshot
+                .file
+                .parent()
+                .and_then(Path::parent)
+                .is_some_and(Path::exists)
+            {
                 steps.push(vec![
                     "tap-new".into(),
                     "--no-git".into(),
@@ -582,4 +609,34 @@ mod tests {
             assert!(!numeric(s));
         }
     }
+}
+
+#[test]
+fn archive_retries_missing_files_and_preserves_existing_content() {
+    let root = std::env::temp_dir().canonicalize().unwrap().join(format!(
+        "octodeck-retry-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let dir = root.join("Casks");
+    fs::create_dir_all(&dir).unwrap();
+    let archive = Archive {
+        file: dir.join("demo.rb"),
+        body: "example".into(),
+        tap: "octodeck/archive-demo".into(),
+        sha: "fixture".into(),
+    };
+    let result = archive.prepare();
+    let body = fs::read_to_string(&archive.file);
+    fs::write(&archive.file, "other").unwrap();
+    let conflict = archive.prepare();
+    let preserved = fs::read_to_string(&archive.file).unwrap();
+    fs::remove_dir_all(root).unwrap();
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(body.unwrap(), "example");
+    assert!(conflict.is_err());
+    assert_eq!(preserved, "other");
 }

@@ -178,6 +178,7 @@ pub(crate) async fn remote_action(
             if op == "uninstall" {
                 crate::auth::check("removal")?;
             }
+            let _operation = journal::Operation::begin("ssh", &op, &id);
             let out = journal::tracked(
                 &mut transport(&host, &format!("{op} {flag} {id}"))?,
                 display.clone(),

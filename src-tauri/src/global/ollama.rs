@@ -210,7 +210,7 @@ pub(super) fn check(items: &mut [Item]) -> Result<(), String> {
     }
 }
 
-fn plan(op: &str, id: &str) -> Result<String, String> {
+pub(super) fn plan(op: &str, id: &str) -> Result<String, String> {
     if !valid(id) {
         return Err("invalid".into());
     }

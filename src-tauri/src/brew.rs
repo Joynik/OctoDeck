@@ -47,25 +47,30 @@ impl Store {
     }
 }
 fn run(args: &[&str], warnings: &mut String) -> Result<String, String> {
+    let dir = app_directory(args)?;
+    let mut expanded = args.to_vec();
+    if let Some(ref arg) = dir {
+        expanded.insert(1, arg);
+    }
+    run_exact(&expanded, warnings)
+}
+fn app_directory(args: &[&str]) -> Result<Option<String>, String> {
+    if matches!(args.first(), Some(&("install" | "reinstall")))
+        && args.contains(&"--cask")
+        && !args.iter().any(|v| v.starts_with("--appdir="))
+    {
+        return Ok(
+            crate::local_paths::resolve("appdir")?.map(|dir| format!("--appdir={}", dir.display()))
+        );
+    }
+    Ok(None)
+}
+fn run_exact(args: &[&str], warnings: &mut String) -> Result<String, String> {
     let brew = crate::local_paths::brew()?;
     if !brew.is_file() {
         return Err("missing".into());
     }
     let mut command = Command::new(brew);
-    let appdir;
-    let mut expanded;
-    let args = if matches!(args.first(), Some(&("install" | "reinstall")))
-        && args.contains(&"--cask")
-        && !args.iter().any(|v| v.starts_with("--appdir="))
-        && let Some(dir) = crate::local_paths::resolve("appdir")?
-    {
-        appdir = format!("--appdir={}", dir.display());
-        expanded = args.to_vec();
-        expanded.insert(1, &appdir);
-        &expanded
-    } else {
-        args
-    };
     if args.contains(&"--skip-link") {
         command.env("HOMEBREW_NO_INSTALL_CLEANUP", "1");
     }
@@ -183,7 +188,60 @@ pub(crate) async fn details(
     .map_err(|e| e.to_string())?
 }
 
-fn apply(p: &Package, install: bool, reinstall: bool) -> Result<(), String> {
+fn install_args(p: &Package, reinstall: bool) -> Result<Vec<String>, String> {
+    let verb = p.action().ok_or("stale")?;
+    let verb = if reinstall && p.cask && verb == "upgrade" {
+        "reinstall"
+    } else {
+        verb
+    };
+    let mut args = vec![verb.to_owned()];
+    if let Some(dir) = app_directory(&[verb, p.flag()])? {
+        args.push(dir);
+    }
+    args.push(p.flag().into());
+    if verb == "upgrade" && p.auto_updates {
+        args.push("--greedy-auto-updates".into());
+    }
+    args.push(p.id.clone());
+    Ok(args)
+}
+fn display_plan(args: &[String]) -> String {
+    format!(
+        "brew {}",
+        args.iter()
+            .map(|s| if s.starts_with("--appdir=") {
+                format!("{s:?}")
+            } else {
+                s.clone()
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    )
+}
+#[tauri::command]
+pub(crate) fn preview_brew_upgrades(
+    store: tauri::State<'_, Store>,
+    ids: Vec<UpgradeTarget>,
+    reinstall: bool,
+) -> Result<Vec<String>, String> {
+    let cache = store.0.try_lock().map_err(|_| "busy")?;
+    ids.iter()
+        .map(|(id, cask, current, latest)| {
+            let p = lookup(&cache, id, *cask)?;
+            if p.action() != Some("upgrade") || p.current != *current || p.latest != *latest {
+                return Err("stale".into());
+            }
+            Ok(display_plan(&install_args(&p, reinstall)?))
+        })
+        .collect()
+}
+fn apply(
+    p: &Package,
+    install: bool,
+    reinstall: bool,
+    confirmed: Option<&str>,
+) -> Result<(), String> {
     let verb = p.action().ok_or("stale")?;
     let actual = inspect(p)?;
     if (verb == "install") != install
@@ -194,17 +252,15 @@ fn apply(p: &Package, install: bool, reinstall: bool) -> Result<(), String> {
     {
         return Err("stale".into());
     }
-    let verb = if reinstall && p.cask && verb == "upgrade" {
-        "reinstall"
-    } else {
-        verb
-    };
-    let mut args = vec![verb, p.flag()];
-    if verb == "upgrade" && actual.auto_updates {
-        args.push("--greedy-auto-updates");
+    let args = install_args(&actual, reinstall)?;
+    if confirmed.is_some_and(|line| line != display_plan(&args)) {
+        return Err("stale".into());
     }
-    args.push(&p.id);
-    run(&args, &mut String::new()).map(|_| ())
+    run_exact(
+        &args.iter().map(String::as_str).collect::<Vec<_>>(),
+        &mut String::new(),
+    )
+    .map(|_| ())
 }
 
 type UpgradeTarget = (String, bool, String, String);
@@ -243,12 +299,24 @@ pub(crate) async fn upgrade_selected(
     store: tauri::State<'_, Store>,
     ids: Vec<UpgradeTarget>,
     reinstall: Option<bool>,
+    confirmed: Vec<String>,
 ) -> Result<Outcomes, String> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         crate::auth::check("batch")?;
         let mut cache = store.0.try_lock().map_err(|_| "busy")?;
-        let results = upgrades(&cache, &ids, |p| apply(p, false, reinstall == Some(true)))?;
+        if ids.len() != confirmed.len() {
+            return Err("stale".into());
+        }
+        let mut plans = confirmed.iter();
+        let results = upgrades(&cache, &ids, |p| {
+            apply(
+                p,
+                false,
+                reinstall == Some(true),
+                Some(plans.next().ok_or("stale")?),
+            )
+        })?;
         cache.clear();
         Ok(results)
     })
@@ -278,7 +346,7 @@ pub(crate) async fn change(
         if p.latest.is_empty() {
             p.latest = latest;
         }
-        let result = apply(&p, install, reinstall == Some(true));
+        let result = apply(&p, install, reinstall == Some(true), None);
         cache.clear();
         result
     })

@@ -180,6 +180,15 @@ fn execute(line: &str) -> Result<String, String> {
     }
 }
 
+fn display(source: Option<&Item>, commands: &[String]) -> String {
+    let header = source
+        .map(|p| format!("{} · {}\n{}\n", p.detail, p.current, p.path))
+        .unwrap_or_default();
+    format!("{header}{}", commands.join("\n"))
+}
+pub(super) fn preview_upgrade(p: &Item) -> Result<String, String> {
+    Ok(display(Some(p), &steps("upgrade", p)?.1))
+}
 pub(super) fn action(op: &str, id: &str, confirmed: Option<&str>) -> Result<String, String> {
     let (target, commands, source) = if op == "install" && valid(Npm, id) {
         let spec = format!("{id}@latest");
@@ -195,11 +204,7 @@ pub(super) fn action(op: &str, id: &str, confirmed: Option<&str>) -> Result<Stri
         let (spec, commands) = steps(op, &p)?;
         (spec, commands, Some(p))
     };
-    let header = source
-        .as_ref()
-        .map(|p| format!("{} · {}\n{}\n", p.detail, p.current, p.path))
-        .unwrap_or_default();
-    let display = format!("{header}{}", commands.join("\n"));
+    let display = display(source.as_ref(), &commands);
     let Some(expected) = confirmed else {
         return Ok(display);
     };

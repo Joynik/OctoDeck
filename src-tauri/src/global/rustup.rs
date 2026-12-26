@@ -146,7 +146,7 @@ pub(super) fn check(items: &mut [Item]) -> Result<(), String> {
     }
     Ok(())
 }
-fn args<'a>(op: &str, id: &'a str, rows: &[Item]) -> Result<Vec<&'a str>, String> {
+pub(super) fn args<'a>(op: &str, id: &'a str, rows: &[Item]) -> Result<Vec<&'a str>, String> {
     let item = rows
         .iter()
         .find(|p| p.id == id && p.managed)

@@ -65,7 +65,16 @@ pub(super) fn cargo(home: &Path) -> Result<Vec<Item>, String> {
             continue;
         };
         let mut item = row(Cargo, name, version);
-        item.upgradable &= key.contains("registry+https://github.com/rust-lang/crates.io-index");
+        item.upgradable &= matches!(
+            words.next(),
+            Some(
+                "(registry+https://github.com/rust-lang/crates.io-index)"
+                    | "(sparse+https://index.crates.io/)"
+            )
+        ) && words.next().is_none();
+        if item.upgradable {
+            item.origin = "crates.io".into();
+        }
         item.path = root.join("bin").display().to_string();
         item.detail = v["bins"]
             .as_array()
@@ -134,7 +143,16 @@ pub(super) fn npm(text: &str) -> Result<Vec<Item>, String> {
         .flatten()
         .map(|(id, v)| {
             let mut item = row(Npm, id, field(v, "version"));
-            item.upgradable &= v["link"] != true;
+            let resolved = field(v, "resolved");
+            if resolved.starts_with("file:") || v["link"] == true {
+                item.upgradable = false;
+                item.origin = if resolved.starts_with("file:") {
+                    resolved.into()
+                } else {
+                    "npm link".into()
+                };
+            }
+            item.path = field(v, "path").into();
             item
         })
         .collect())
@@ -426,6 +444,12 @@ pub(super) fn catalog(m: Manager, q: &str) -> Result<Vec<Item>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn linked_npm_installations_preserve_the_original_source_for_review() {
+        let rows = npm(r#"{"dependencies":{"demo":{"version":"1","link":true,"resolved":"file:/Volumes/Tools/demo"}}}"#).unwrap();
+        assert_eq!(rows[0].origin, "file:/Volumes/Tools/demo");
+        assert!(!rows[0].upgradable);
+    }
     #[test]
     fn global_skill_lock_only_allows_tracked_skills() {
         let root = std::env::temp_dir().join(format!("atlas-skill-test-{}", std::process::id()));

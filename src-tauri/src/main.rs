@@ -8,6 +8,7 @@ mod diagnostics;
 mod disk;
 mod github;
 mod global;
+mod insights;
 mod local_paths;
 mod locations;
 mod mac_apps;
@@ -32,6 +33,10 @@ fn main() -> tauri::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             reveal_window,
+            insights::manager_paths,
+            insights::command_conflicts,
+            disk::space_candidates,
+            global::resident_models,
             auth::security_rules,
             brew::remote::remote_inventory,
             brew::remote::remote_action,
@@ -58,6 +63,8 @@ fn main() -> tauri::Result<()> {
             global::access::disk_access,
             global::access::disk_settings,
             global::global_action,
+            global::preview_global_upgrades,
+            brew::preview_brew_upgrades,
             global::store_info,
             global::skill_info::skill_info,
             global::search_global,

@@ -97,7 +97,7 @@ pub(crate) struct App {
     architecture: &'static str,
     receipt: bool,
 }
-fn prefix(path: &Path, limit: u64) -> Option<Vec<u8>> {
+pub(crate) fn prefix(path: &Path, limit: u64) -> Option<Vec<u8>> {
     let meta = path.symlink_metadata().ok()?;
     if !meta.is_file() {
         return None;

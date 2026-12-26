@@ -174,7 +174,7 @@ pub(super) fn check(items: &mut [Item]) -> Result<(), String> {
     Ok(())
 }
 
-fn plan(op: &str, id: &str) -> Result<String, String> {
+pub(super) fn plan(op: &str, id: &str) -> Result<String, String> {
     if !valid(Uvx, id) {
         return Err("invalid".into());
     }

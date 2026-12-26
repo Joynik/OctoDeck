@@ -16,6 +16,16 @@ pub(crate) struct Entry {
     id: u64,
     time: u64,
     command: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    manager: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    operation: String,
+    #[serde(
+        default,
+        rename = "packageId",
+        skip_serializing_if = "String::is_empty"
+    )]
+    package_id: String,
     state: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     duration_ms: Option<u64>,
@@ -246,16 +256,70 @@ fn capture(stream: impl Read, live: Option<bool>, limit: usize) -> std::io::Resu
     }
     Ok(bytes)
 }
+// A service can inherit a write end long after the CLI itself exits.
+// Poll before every blocking read so cancellation never depends on the writer.
+struct Interruptible<T> {
+    input: T,
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+impl<T: Read + std::os::fd::AsRawFd> Read for Interruptible<T> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let mut fd = libc::pollfd {
+            fd: self.input.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        while !self.stop.load(Ordering::Acquire) {
+            // SAFETY: fd refers to our exclusively owned read end, alive throughout poll.
+            let ready = unsafe { libc::poll(&mut fd, 1, 50) };
+            if ready > 0 {
+                return self.input.read(buf);
+            }
+            if ready < 0 {
+                let error = std::io::Error::last_os_error();
+                if error.kind() != std::io::ErrorKind::Interrupted {
+                    return Err(error);
+                }
+            }
+        }
+        Err(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "output capture cancelled",
+        ))
+    }
+}
+struct Pipe {
+    receiver: std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>>,
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+impl Drop for Pipe {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
 fn pipe(
-    input: impl Read + Send + 'static,
+    input: impl Read + std::os::fd::AsRawFd + Send + 'static,
     live: Option<bool>,
     limit: usize,
-) -> std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>> {
+) -> Pipe {
     let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = sender.send(capture(input, live, limit));
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stream = Interruptible {
+        input,
+        stop: stop.clone(),
+    };
+    let worker = std::thread::spawn(move || {
+        let _ = sender.send(capture(stream, live, limit));
     });
-    receiver
+    Pipe {
+        receiver,
+        stop,
+        worker: Some(worker),
+    }
 }
 fn collect(
     command: &mut Command,
@@ -312,8 +376,9 @@ fn collect(
         std::thread::sleep(Duration::from_millis(25));
     };
     let drain_until = Instant::now() + Duration::from_secs(5);
-    let read = |rx: std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>>| {
-        rx.recv_timeout(drain_until.saturating_duration_since(Instant::now()))
+    let read = |pipe: Pipe| {
+        pipe.receiver
+            .recv_timeout(drain_until.saturating_duration_since(Instant::now()))
             .map_err(Error::other)?
     };
     Ok(std::process::Output {
@@ -352,7 +417,30 @@ pub(super) fn execute(
     {
         return query(command, 120);
     }
+    let _operation = Operation::begin(
+        "brew",
+        args.first().copied().unwrap_or_default(),
+        if args.contains(&"--cask") || args.contains(&"--formula") {
+            args.last().copied().unwrap_or_default()
+        } else {
+            ""
+        },
+    );
     tracked(command, format!("brew {}", args.join(" ")))
+}
+#[derive(Default, Clone)]
+pub(crate) struct Operation((String, String, String));
+thread_local! {static OPERATION:std::cell::RefCell<(String,String,String)>=std::cell::RefCell::default();}
+impl Operation {
+    pub(crate) fn begin(manager: &str, op: &str, id: &str) -> Self {
+        Self(OPERATION.replace((manager.into(), op.into(), id.into())))
+    }
+}
+impl Drop for Operation {
+    fn drop(&mut self) {
+        // Each guard restores the context of the previous operation.
+        OPERATION.with(|cell| std::mem::swap(&mut self.0, &mut cell.borrow_mut()));
+    }
 }
 pub(crate) fn tracked(
     command: &mut Command,
@@ -379,7 +467,11 @@ pub(crate) fn tracked_checked(
         }
         log.active = Some(display.clone());
         log.live.clear();
+        let (manager, operation, package_id) = OPERATION.with(|cell| cell.borrow().clone());
         log.records.push_front(Entry {
+            manager,
+            operation,
+            package_id,
             id,
             time,
             command: display,
@@ -483,6 +575,34 @@ mod tests {
                 .unwrap()
                 .ends_with(b"{\"error\":\"offline\"}\n")
         );
+    }
+    #[test]
+    fn dropping_a_pipe_closes_its_reader_even_while_the_writer_lives() {
+        use std::{
+            io::PipeReader,
+            os::fd::{AsRawFd, RawFd},
+            sync::Arc,
+        };
+        // A concurrent process spawn can briefly inherit the fd even after a direct
+        // close. Observe the actual reader's lifetime instead of probing the writer.
+        struct Observed(Arc<PipeReader>);
+        impl AsRawFd for Observed {
+            fn as_raw_fd(&self) -> RawFd {
+                self.0.as_raw_fd()
+            }
+        }
+        impl Read for Observed {
+            fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+                self.0.as_ref().read(bytes)
+            }
+        }
+        let (input, _writer) = std::io::pipe().unwrap();
+        let reader = Arc::new(input);
+        let lifetime = Arc::downgrade(&reader);
+        let worker = pipe(Observed(reader), None, 10);
+        assert!(lifetime.upgrade().is_some());
+        drop(worker);
+        assert!(lifetime.upgrade().is_none());
     }
     #[test]
     fn stalled_read_times_out() {

@@ -96,6 +96,60 @@ fn previous_versions(cellar: &Path, current: &[PathBuf]) -> HashSet<PathBuf> {
         .filter(|p| !active.contains(p) && p.join("INSTALL_RECEIPT.json").is_file())
         .collect()
 }
+#[derive(Serialize)]
+pub(crate) struct Candidate {
+    source: String,
+    path: PathBuf,
+    bytes: u64,
+}
+
+#[tauri::command]
+pub(crate) async fn space_candidates(
+    store: tauri::State<'_, crate::brew::Store>,
+    enabled: Vec<String>,
+) -> Result<Vec<Candidate>, String> {
+    let inventory = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut rows = Vec::new();
+        let mut add = |source: &str, path: PathBuf| {
+            if let Some((bytes, _)) = measure_roots(std::slice::from_ref(&path), &HashSet::new())
+                && bytes > 0
+            {
+                rows.push(Candidate {
+                    source: source.to_owned(),
+                    path,
+                    bytes,
+                });
+            }
+        };
+        for id in enabled {
+            if crate::global::access::blocked(&id) {
+                continue;
+            }
+            if id == "brew" {
+                if let Some(current) = inventory.installed_locations(false)
+                    && let Some(root) = location("formula")
+                {
+                    for path in previous_versions(&root, &current) {
+                        add("formula", path);
+                    }
+                }
+                if let Some(path) = location("brewCache") {
+                    add("brewCache", path);
+                }
+            }
+            if matches!(id.as_str(), "pip" | "npm" | "uvx" | "npx")
+                && let Some(path) = location(&id)
+            {
+                add(&id, path);
+            }
+        }
+        rows.sort_by_key(|p| std::cmp::Reverse(p.bytes));
+        rows
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
 fn record(points: &mut Vec<(u64, u64)>, now: u64, bytes: u64) {
     points
         .retain(|(time, _)| time / 86400 < now / 86400 && now.saturating_sub(*time) < 365 * 86400);

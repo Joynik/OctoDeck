@@ -63,13 +63,10 @@ pub(super) fn enrich(p: &mut Package, index: &Value) {
     }
 }
 fn bundle(path: &Path, key: &str) -> Option<String> {
-    let out = Command::new("/usr/bin/plutil")
-        .args(["-extract", key, "raw", "-o", "-"])
-        .arg(path.join("Contents/Info.plist"))
-        .output()
-        .ok()?;
-    let value = String::from_utf8(out.stdout).ok()?.trim().to_string();
-    (out.status.success() && !value.is_empty()).then_some(value)
+    let bytes = crate::mac_apps::prefix(&path.join("Contents/Info.plist"), 2_097_152)?;
+    let data: std::collections::HashMap<String, plist::Value> = plist::from_bytes(&bytes).ok()?;
+    let value = data.get(key)?.as_string()?.trim();
+    (!value.is_empty()).then(|| value.to_owned())
 }
 pub(crate) fn roots() -> Vec<PathBuf> {
     let mut roots = vec![PathBuf::from("/Applications")];
@@ -110,17 +107,15 @@ fn image(file: &Path, mime: &str) -> Option<String> {
     if !file.is_file() || file.is_symlink() || file.metadata().ok()?.len() > 5_000_000 {
         return None;
     }
-    let result = Command::new("/usr/bin/base64")
-        .arg("-i")
-        .arg(file)
-        .output()
-        .ok()?;
-    result.status.success().then(|| {
-        format!(
-            "data:image/{mime};base64,{}",
-            String::from_utf8_lossy(&result.stdout).trim()
-        )
-    })
+    use base64::prelude::*;
+    let data = crate::mac_apps::prefix(file, 5_000_001)?;
+    if data.len() > 5_000_000 {
+        return None;
+    }
+    Some(format!(
+        "data:image/{mime};base64,{}",
+        BASE64_STANDARD.encode(data)
+    ))
 }
 fn icon(app: &Path) -> Option<String> {
     if !allowed(app) {
@@ -140,6 +135,17 @@ fn icon(app: &Path) -> Option<String> {
     if !source.is_file() || source.is_symlink() {
         return None;
     }
+    let stamp = source.metadata().ok()?.modified().ok()?;
+    type IconCache = std::collections::VecDeque<(PathBuf, std::time::SystemTime, String)>;
+    static ICONS: std::sync::Mutex<IconCache> = std::sync::Mutex::new(IconCache::new());
+    if let Some((_, _, url)) = ICONS
+        .lock()
+        .ok()?
+        .iter()
+        .find(|(file, time, _)| *file == source && *time == stamp)
+    {
+        return Some(url.clone());
+    }
     let folder = std::env::temp_dir().join(format!(
         "octodeck-{}-{}",
         std::process::id(),
@@ -152,7 +158,7 @@ fn icon(app: &Path) -> Option<String> {
     let dest = folder.join("icon.png");
     let out = Command::new("/usr/bin/sips")
         .args(["-s", "format", "png", "-Z", "144"])
-        .arg(source)
+        .arg(&source)
         .arg("--out")
         .arg(&dest)
         .output();
@@ -163,45 +169,56 @@ fn icon(app: &Path) -> Option<String> {
     };
     let _ = fs::remove_file(dest);
     let _ = fs::remove_dir(folder);
+    if let Some(url) = &result
+        && let Ok(mut cache) = ICONS.lock()
+    {
+        cache.retain(|(p, _, _)| *p != source);
+        cache.push_front((source, stamp, url.clone()));
+        cache.truncate(160);
+    }
     result
 }
 #[tauri::command]
 pub(crate) async fn media(
     id: String,
     cask: bool,
-    path: Option<String>,
-) -> Result<(Option<String>, Vec<String>), String> {
+    index: Option<usize>,
+) -> Result<(usize, Option<String>), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let icon = path
-            .as_deref()
-            .filter(|_| cask)
-            .and_then(|v| icon(Path::new(v)));
-        let mut screenshots = Vec::new();
-        if valid(&id) {
-            let suffix = Path::new(if cask { "cask" } else { "formula" }).join(id);
-            let files = crate::storage::root()
-                .and_then(|dir| fs::read_dir(dir.join("screenshots").join(&suffix)))
-                .or_else(|_| {
-                    fs::read_dir(crate::storage::legacy()?.join("Screenshots").join(&suffix))
-                });
-            if let Ok(files) = files {
-                for entry in files.flatten().take(8) {
-                    let file = entry.path();
-                    let mime = match file.extension().and_then(|s| s.to_str()) {
-                        Some("png") => "png",
-                        Some("jpg" | "jpeg") => "jpeg",
-                        _ => continue,
-                    };
-                    if let Some(url) = image(&file, mime) {
-                        screenshots.push(url)
-                    }
-                }
-            }
+        if !valid(&id) {
+            return Err("invalid".into());
         }
-        (icon, screenshots)
+        let suffix = Path::new(if cask { "cask" } else { "formula" }).join(&id);
+        let files = crate::storage::root()
+            .and_then(|dir| fs::read_dir(dir.join("screenshots").join(&suffix)))
+            .or_else(|_| fs::read_dir(crate::storage::legacy()?.join("Screenshots").join(&suffix)));
+        let mut files = files
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| {
+                let file = entry.path();
+                let mime = match file.extension()?.to_str()? {
+                    "png" => "png",
+                    "jpg" | "jpeg" => "jpeg",
+                    _ => return None,
+                };
+                let info = file.symlink_metadata().ok()?;
+                (info.is_file()
+                    && info.len() <= 5_000_000
+                    && !file.ancestors().any(Path::is_symlink))
+                .then_some((file, mime))
+            })
+            .take(8)
+            .collect::<Vec<_>>();
+        files.sort();
+        let url = index
+            .and_then(|i| files.get(i))
+            .and_then(|(path, mime)| image(path, mime));
+        Ok((files.len(), url))
     })
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?
 }
 
 pub(super) fn adopt(input: &str, confirmed: Option<&str>) -> Result<String, String> {
@@ -703,4 +720,24 @@ mod tests {
             (None, None, None)
         );
     }
+}
+
+#[test]
+fn image_data_is_encoded_without_line_breaks_and_rejects_oversize_files() {
+    let path = std::env::temp_dir().join(format!(
+        "octodeck-image-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let mut f = fs::File::create_new(&path).unwrap();
+    std::io::Write::write_all(&mut f, b"abc").unwrap();
+    let value = image(&path, "png");
+    f.set_len(5_000_001).unwrap();
+    let large = image(&path, "png");
+    fs::remove_file(path).unwrap();
+    assert_eq!(value.as_deref(), Some("data:image/png;base64,YWJj"));
+    assert!(large.is_none());
 }

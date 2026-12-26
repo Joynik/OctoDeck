@@ -162,12 +162,12 @@ pub(super) fn action(
     op: &str,
     id: &str,
     confirmed: Option<&str>,
-    versions: Option<&[String; 2]>,
+    versions: Option<super::Review<'_>>,
 ) -> Result<String, String> {
     let packages = query(op != "remove")?;
     let flag = plan(&packages, op, id)?;
-    if op == "upgrade" && confirmed.is_some() {
-        super::verify_upgrade(&packages.installed, id, versions)?;
+    if let Some(review) = versions {
+        review.verify(&packages.installed, id)?;
     }
     let display = format!("sdkmanager {flag} \"{id}\"");
     let Some(expected) = confirmed else {

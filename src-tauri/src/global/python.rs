@@ -228,7 +228,7 @@ print(json.dumps({
     })
 }
 
-fn args(op: &str, id: &str, rows: &[Item]) -> Result<Vec<String>, String> {
+pub(super) fn args(op: &str, id: &str, rows: &[Item]) -> Result<Vec<String>, String> {
     if !part(id) || normalize(id) != id || id == "pip" {
         return Err("invalid".into());
     }
@@ -245,15 +245,24 @@ fn args(op: &str, id: &str, rows: &[Item]) -> Result<Vec<String>, String> {
     Ok(args)
 }
 
+pub(super) fn display(path: &str, args: &[String]) -> String {
+    format!(
+        "{path:?} -I -B -m pip --isolated --disable-pip-version-check --no-input {}",
+        args.join(" ")
+    )
+}
 pub(super) fn action(
     path: &str,
     op: &str,
     id: &str,
-    expected: Option<&[String; 2]>,
+    expected: Option<super::Review<'_>>,
 ) -> Result<(String, Command), String> {
-    let snapshot = inventory(Some(path), expected.is_some_and(|pair| !pair[1].is_empty()))?;
-    if expected.is_some() {
-        super::verify_upgrade(&snapshot.items, id, expected)?;
+    let snapshot = inventory(
+        Some(path),
+        expected.as_ref().is_some_and(super::Review::needs_check),
+    )?;
+    if let Some(review) = expected {
+        review.verify(&snapshot.items, id)?;
     }
     if !snapshot.notice.is_empty() || !snapshot.python.is_some_and(|p| p.writable) {
         return Err("stale".into());
@@ -261,10 +270,7 @@ pub(super) fn action(
     let args = args(op, id, &snapshot.items)?;
     let mut command = pip(path);
     command.args(&args);
-    let display = format!(
-        "{path:?} -I -B -m pip --isolated --disable-pip-version-check --no-input {}",
-        args.join(" ")
-    );
+    let display = display(path, &args);
     Ok((display, command))
 }
 
