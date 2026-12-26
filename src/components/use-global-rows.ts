@@ -8,8 +8,8 @@ import {
     holdKey,
     type Inventory,
     keyFor,
-    matchesEntry,
 } from "@/global-inventory";
+import { rankedPackages } from "@/package-search";
 import { save, saved } from "@/preferences";
 
 import { type Manager, type View } from "./managers";
@@ -79,37 +79,49 @@ export function useGlobalRows(
     const tagFilter = useTagFilter(manager + ":" + view);
     const { ids } = tagFilter;
     const term = query.trim().toLowerCase();
-    const rows = React.useMemo(
-        () =>
-            (browse
+    const rows = React.useMemo(() => {
+        const scoped = (
+            browse
                 ? ollama
                     ? inventory
                     : (catalog ?? [])
                 : favorites
                   ? bookmarked(manager, stars, indexed)
                   : inventory
-            ).filter(
-                (p) =>
-                    (browse || !ids || ids.has(keyFor(manager, p))) &&
-                    (view !== "pinned" || p.pinned) &&
-                    (!updates || p.latest) &&
-                    (browse || !term || matchesEntry(p, term)),
-            ),
-        [
-            browse,
-            ollama,
-            inventory,
-            catalog,
-            favorites,
-            manager,
-            stars,
-            indexed,
-            view,
-            updates,
-            term,
-            ids,
-        ],
-    );
+        ).filter(
+            (p) =>
+                (browse || !ids || ids.has(keyFor(manager, p))) &&
+                (view !== "pinned" || p.pinned) &&
+                (!updates || p.latest),
+        );
+        if (!browse || ollama) {
+            return rankedPackages(scoped, term);
+        }
+        const seen = new Set<string>();
+        const unique: Entry[] = [];
+        for (const item of scoped) {
+            const key = keyFor(manager, item);
+            if (!seen.has(key)) {
+                seen.add(key);
+                // The Skills catalog uses the version column for registry install counts.
+                unique.push(manager === "skills" ? item : (indexed.get(key) ?? item));
+            }
+        }
+        return rankedPackages(unique, term, true);
+    }, [
+        browse,
+        ollama,
+        inventory,
+        catalog,
+        favorites,
+        manager,
+        stars,
+        indexed,
+        view,
+        updates,
+        term,
+        ids,
+    ]);
     const resolve = (p: Entry) => {
         const entry = browse ? (indexed.get(keyFor(manager, p)) ?? p) : p;
         return manager === "pip" && (!data?.python?.writable || data.notice || entry.id === "pip")

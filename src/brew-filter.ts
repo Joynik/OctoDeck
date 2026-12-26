@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 
-import { key, type Package } from "./brew-package";
+import { feedKey, key, type Package } from "./brew-package";
 import { categories, membership } from "./catalog";
 import { useTagFilter } from "./components/tag-filter";
+import { preferInstalled, rankedPackages } from "./package-search";
 import { installationMatches, problem } from "./package-status";
 type Filter = {
     globalPage: boolean;
@@ -57,6 +58,7 @@ export function useBrewFilter({
     const overview = grouped && !group && (!term || tab === 10);
 
     const starred = useMemo(() => new Set(favorites), [favorites]);
+    const catalogRows = useMemo(() => preferInstalled(packages), [packages]);
     const needGroups = !globalPage && (overview || !!group);
     const memberships = useMemo(
         () =>
@@ -77,13 +79,13 @@ export function useBrewFilter({
                     : tab === 10
                       ? packages.filter((p) => starred.has(key(p)))
                       : tab >= 12
-                        ? packages.filter(
+                        ? catalogRows.filter(
                               (p) =>
-                                  Object.hasOwn(feed, key(p)) &&
+                                  Object.hasOwn(feed, feedKey(p)) &&
                                   p.tap === (p.cask ? "homebrew/cask" : "homebrew/core"),
                           )
                         : browsing
-                          ? packages
+                          ? catalogRows
                           : [];
 
         const matches = scope.filter(
@@ -101,20 +103,23 @@ export function useBrewFilter({
                         exclusions.has(key(p)),
                     ][status]) &&
                 (tab === 10 || !browsing || !hideInstalled || !p.current) &&
-                (!kind || kind === (p.cask ? 2 : 1)) &&
-                (!term ||
-                    [p.name, p.id, p.description].some((v) => v.toLowerCase().includes(term))),
+                (!kind || kind === (p.cask ? 2 : 1)),
         );
-        if (sort === 1) {
-            matches.sort((a, b) => a.name.localeCompare(b.name));
-        } else if (sort === 2) {
-            matches.sort((a, b) => b.name.localeCompare(a.name));
-        } else if (tab === 12) {
-            matches.sort((a, b) => Number(feed[key(b)]) - Number(feed[key(a)]));
-        } else if (tab === 13) {
-            matches.sort((a, b) => feed[key(b)].localeCompare(feed[key(a)]));
-        }
-        return matches;
+
+        const order = (a: Package, b: Package) => {
+            const prior = term ? Number(!!b.current) - Number(!!a.current) : 0;
+            if (sort === 1 || sort === 2) {
+                return (sort === 1 ? 1 : -1) * a.name.localeCompare(b.name) || prior;
+            }
+            if (tab === 12) {
+                return Number(feed[feedKey(b)]) - Number(feed[feedKey(a)]);
+            }
+            if (tab === 13) {
+                return feed[feedKey(b)].localeCompare(feed[feedKey(a)]);
+            }
+            return prior;
+        };
+        return rankedPackages(matches, term, false, term || sort || tab >= 12 ? order : undefined);
     }, [
         globalPage,
         changes,
@@ -123,6 +128,7 @@ export function useBrewFilter({
         installed,
         updates,
         packages,
+        catalogRows,
         starred,
         feed,
         browsing,
@@ -150,5 +156,5 @@ export function useBrewFilter({
         return counts;
     }, [overview, filtered, memberships]);
 
-    return { tagFilter, filtered, grouped, overview, totals };
+    return { tagFilter, filtered, grouped, overview, totals, catalogCount: catalogRows.length };
 }

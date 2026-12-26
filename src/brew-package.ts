@@ -30,6 +30,9 @@ export type Package = {
 export const installedVersion = (p: Package) =>
     p.app_version?.version || p.app_version?.build || p.current;
 export const key = (p: Package) => String(p.cask) + ":" + p.id;
+export const feedToken = (p: Package) =>
+    p.id.startsWith(p.tap + "/") ? p.id.slice(p.tap.length + 1) : p.id;
+export const feedKey = (p: Package) => String(p.cask) + ":" + feedToken(p);
 export type Tap = {
     formulaNames?: string[] | null;
     caskNames?: string[] | null;

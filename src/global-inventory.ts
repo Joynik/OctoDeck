@@ -209,9 +209,7 @@ export function bookmarked(m: Manager, stars: string[], items: Map<string, Entry
             );
         });
 }
-export function matchesEntry(p: Entry, term: string) {
-    return [p.id, p.name, p.detail].join(" ").toLowerCase().includes(term);
-}
+export { packageMatches as matchesEntry } from "./package-search";
 
 function environmentId(path = "") {
     const directory = path.slice(0, path.lastIndexOf("/") + 1);
