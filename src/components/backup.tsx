@@ -3,7 +3,7 @@ import * as React from "react";
 
 import { labels, message } from "@/i18n";
 import { useSettingsIssue } from "@/issues";
-import { persisted, portable, saveSettings } from "@/preferences";
+import { portable, restoreSettings } from "@/preferences";
 
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -53,8 +53,7 @@ export function Backup({ lang, locked }: { lang: number; locked: boolean }) {
                     if (!allowed.current) {
                         throw new Error("busy");
                     }
-                    saveSettings(patch);
-                    await persisted();
+                    await restoreSettings(patch);
                     if (allowed.current) {
                         location.reload();
                     }

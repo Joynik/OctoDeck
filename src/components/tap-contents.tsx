@@ -8,6 +8,7 @@ import { tapPackages } from "@/tap-packages";
 
 import { RowIcon } from "./media";
 import { Button } from "./ui/button";
+import { EmptyState } from "./ui/selection";
 export function TapContents({
     tap,
     packages,
@@ -92,7 +93,7 @@ export function TapContents({
                     </Button>
                 );
             })}
-            {!list.length && <p>{labels.empty[lang]}</p>}
+            {!list.length && <EmptyState>{labels.empty[lang]}</EmptyState>}
             {list.length > limit && (
                 <Button variant="outline" onClick={next}>
                     {labels.next[lang]} · {list.length - limit}

@@ -1,15 +1,17 @@
-import { invoke } from "@tauri-apps/api/core";
 import * as React from "react";
 
-import { type Entry, forgetInventory } from "@/global-inventory";
+import type { Entry } from "@/global-inventory";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
+import { saved } from "@/preferences";
+import { type Preview, previewUpgrades, upgradeJobs } from "@/update-plans";
 
 import type { Manager } from "./managers";
+import { managers } from "./managers";
 import type { Submit } from "./operation-queue";
-import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
-type Preview = { item: Entry; command: string };
+import { ReviewDialog } from "./ui/dialog";
+import { PackageLine, PackageTable, PageControls, SelectionBar } from "./ui/selection";
+
 export function GlobalBatch({
     rows,
     resolve,
@@ -57,10 +59,8 @@ export function GlobalBatch({
         pick((prev) => (prev.includes(id) ? prev.filter((k) => k !== id) : [...prev, id]));
         set([]);
     }, []);
-    const selected = React.useMemo(
-        () => eligible.filter((p) => ids.includes(p.id)),
-        [eligible, ids],
-    );
+    const keys = React.useMemo(() => new Set(ids), [ids]);
+    const selected = React.useMemo(() => eligible.filter((p) => keys.has(p.id)), [eligible, keys]);
     const ready =
         !!plans.length &&
         plans.length === selected.length &&
@@ -70,88 +70,120 @@ export function GlobalBatch({
                 item.current === selected[i].current &&
                 item.latest === selected[i].latest,
         );
-    const execute = React.useCallback(
-        async (item: Entry, command: string) => {
-            await invoke("global_action", {
-                manager,
-                python,
-                id: item.id,
-                versions: [item.current, item.latest],
-                op: "upgrade",
-                confirmed: command,
-            }).finally(() => {
-                forgetInventory(manager, manager === "pip" ? python : undefined);
-                invalidate(manager);
-            });
-        },
-        [manager, python, invalidate],
+    const [trigger, anchor] = React.useState<HTMLButtonElement>();
+    const [cursor, move] = React.useState(0);
+    const [expanded, expand] = React.useState(false);
+    const reveal = React.useCallback(
+        (e: React.SyntheticEvent<HTMLDetailsElement>) => expand(e.currentTarget.open),
+        [],
     );
-    const run = React.useCallback(async () => {
-        if (!ready) {
+    const size = 50;
+    const page = Math.min(cursor, Math.max(0, Math.ceil(eligible.length / size) - 1));
+    const visible = eligible.slice(page * size, (page + 1) * size);
+    const cancel = React.useCallback(() => set([]), []);
+    const clear = React.useCallback(() => {
+        pick([]);
+        cancel();
+    }, [cancel]);
+    if (plans.length && !ready) {
+        set([]);
+    }
+    const review = React.useCallback(
+        (event: React.MouseEvent<HTMLButtonElement>) => {
+            anchor(event.currentTarget);
             wait(true);
             fail("");
-            try {
-                const batch: Preview[] = [];
-                for (const item of selected) {
-                    // Build plans serially to avoid competing for the same manager lock.
-                    // eslint-disable-next-line no-await-in-loop
-                    const command = await invoke<string>("global_action", {
-                        manager,
-                        python,
-                        id: item.id,
-                        op: "upgrade",
-                        confirmed: null,
-                    });
-                    batch.push({ item, command });
-                }
-                set(batch);
-            } catch (e) {
-                fail(String(e));
-            } finally {
-                wait(false);
-            }
-            return;
+            void previewUpgrades(manager, python, selected)
+                .then(set)
+                .catch((err) => fail(String(err)))
+                .finally(() => wait(false));
+        },
+        [manager, python, selected],
+    );
+    const run = React.useCallback(() => {
+        if (ready && !disabled) {
+            submit(upgradeJobs(manager, python, plans, invalidate));
+            clear();
         }
-        const group = {};
-        submit(
-            plans.map(({ item, command }) => ({
-                manager,
-                group,
-                snapshotPython: python,
-                guard: "globalBatch" as const,
-                title: command,
-                keys: [jobKey(item.id)],
-                run: () => execute(item, command),
-            })),
-        );
-        set([]);
-        pick([]);
-    }, [ready, selected, manager, python, plans, submit, jobKey, execute]);
+    }, [ready, disabled, clear, manager, python, plans, submit, invalidate]);
+    const all = React.useCallback(() => pick(eligible.map((p) => p.id)), [eligible]);
     if (!eligible.length) {
         return null;
     }
     return (
-        <details className="my-2">
+        <details className="my-2" onToggle={reveal}>
             <summary>
                 {t("upgradeSelected")} · {selected.length}
             </summary>
-            <div className="max-h-48 overflow-auto">
-                {eligible.map((p) => (
-                    <label key={p.id} className="flex items-center gap-3 py-1">
-                        <Checkbox
-                            disabled={busy}
-                            value={p.id}
-                            onClick={toggle}
-                            checked={ids.includes(p.id)}
-                        />
-                        {p.name} · {p.current} → {p.latest}
-                    </label>
-                ))}
-            </div>
-            {ready && <pre>{plans.map((p) => p.command).join("\n")}</pre>}
-            <Button disabled={!selected.length || busy || disabled} onClick={run}>
-                {t(busy ? "checking" : ready ? "confirm" : "preview")}
-            </Button>
+            {expanded && (
+                <>
+                    <PackageTable
+                        lang={lang}
+                        selectLabel={t("pickAll")}
+                        disabled={busy}
+                        checked={
+                            !selected.length
+                                ? false
+                                : selected.length === eligible.length
+                                  ? true
+                                  : "indeterminate"
+                        }
+                        onToggle={selected.length === eligible.length ? clear : all}
+                    >
+                        {visible.map((p) => (
+                            <PackageLine
+                                key={p.id}
+                                id={p.id}
+                                disabled={busy}
+                                onToggle={toggle}
+                                checked={keys.has(p.id)}
+                                name={p.name}
+                                source={managers[manager][0]}
+                                manager={manager}
+                                original={!saved("managerIcons")}
+                                current={p.current}
+                                latest={p.latest}
+                            />
+                        ))}
+                    </PackageTable>
+                    <PageControls
+                        total={eligible.length}
+                        page={page}
+                        change={move}
+                        lang={lang}
+                        size={size}
+                    />
+                    <SelectionBar
+                        count={selected.length}
+                        outside={selected.length - visible.filter((p) => keys.has(p.id)).length}
+                        lang={lang}
+                        disabled={busy || disabled}
+                        clear={clear}
+                        review={review}
+                        action={t(busy ? "checking" : "planCheck")}
+                    />
+                </>
+            )}
+            {ready && (
+                <ReviewDialog
+                    title={t("planCheck") + " · " + selected.length}
+                    description={t("planScope")}
+                    lang={lang}
+                    trigger={trigger}
+                    cancel={cancel}
+                    confirm={run}
+                    disabled={disabled}
+                >
+                    {plans.map((p) => (
+                        <div key={p.item.id}>
+                            <strong>
+                                {p.item.name} · {p.item.current} → {p.item.latest}
+                            </strong>
+                            <pre>{p.command}</pre>
+                        </div>
+                    ))}
+                </ReviewDialog>
+            )}
         </details>
     );
 }

@@ -15,3 +15,14 @@ test("settings keep future fields and reject corrupt annotations", () => {
         }),
     ).toThrow();
 });
+
+const accept = (data) => !data.notice;
+test("a failed check returns its warning but preserves cached data", async () => {
+    const { InventoryCache } = await import("../src/inventory-cache");
+    const cache = new InventoryCache();
+
+    await cache.read("go", async () => ({ latest: "2" }), accept);
+    const failed = await cache.read("go", async () => ({ notice: "offline" }), accept);
+    expect(failed.notice).toBe("offline");
+    expect(cache.get("go")).toEqual({ latest: "2" });
+});

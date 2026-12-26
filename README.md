@@ -17,6 +17,15 @@
 OctoDeck opens on the Dashboard. Compare installed packages, available updates, pinned versions, and
 disk usage by ecosystem. Cached data appears first. Checks run in stages while you navigate.
 
+Open **Update center** to filter updates by release type. **Review plan** shows every selection,
+including packages hidden by filters. Check Homebrew dependencies, services and earlier releases.
+Confirm major changes separately. **Manager health** shows the latest check and duration. If a check
+fails, you can see the last successful read and retry.
+
+Use **Command conflicts** to compare copies of the same command. The first match uses the app’s
+search path, which can differ from your terminal. **Free up space** previews old versions, caches
+and unused dependencies. The scan leaves files in place.
+
 Use the left rail to open Dashboard, History, shared favorites, or News. Choose an ecosystem to see
 its managers in the second column. Python includes uv tool, uvx, pip, and pipx. JavaScript includes
 npm, npx, Bun, bunx, and pnpm. Rust includes Cargo and rustup. Mobile Development groups Dart and
@@ -30,6 +39,11 @@ default orange accent, and customize icons and labels.
 Use **Queue** in the toolbar to inspect pending operations. Confirm **Add to queue** to schedule a
 change while another job runs. Jobs run sequentially. A failed job does not block the next one.
 Hover over the output icon at the right end of the bottom bar to inspect the current command.
+
+After an interruption, open **Recover queue** beside **Queue** in the toolbar. OctoDeck stores
+pending work locally. Review and confirm each supported operation again. Check other tasks in their
+manager. For a saved package snapshot, compare versions and sources before installing missing
+packages. Packages outside the snapshot stay installed.
 
 **Find apps worth keeping.** Browse the Homebrew catalog by category, see what’s popular, or look
 through recent additions. Save an app to Favorites even if you’re not ready to install it. Favorites

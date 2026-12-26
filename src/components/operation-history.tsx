@@ -2,7 +2,7 @@ import { ChevronRight, CircleCheck, CircleX, Clock3, History } from "lucide-reac
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
-import { diagnostic, matchHistory, states } from "@/history";
+import { diagnostic, historyManager, matchHistory, states } from "@/history";
 import { labels } from "@/i18n";
 import { type RecordEntry } from "@/operation-types";
 
@@ -10,6 +10,7 @@ import Choice from "./choice";
 import { CopyButton } from "./ui/copy-button";
 import { DateFilter } from "./ui/date-filter";
 import { Input } from "./ui/input";
+import { EmptyState } from "./ui/selection";
 
 export function useHistoryFilter(history: RecordEntry[], lang: number) {
     const [text, search] = React.useState("");
@@ -17,7 +18,7 @@ export function useHistoryFilter(history: RecordEntry[], lang: number) {
     const [status, filter] = React.useState(0);
     const [source, setSource] = React.useState("");
     const sources = React.useMemo(
-        () => [labels.manager[lang], ...new Set(history.map((r) => r.command.split(" ")[0]))],
+        () => [labels.manager[lang], ...new Set(history.map(historyManager))],
         [history, lang],
     );
     const options = React.useMemo(
@@ -32,6 +33,16 @@ export function useHistoryFilter(history: RecordEntry[], lang: number) {
         (i: number) => setSource(i ? sources[i] : ""),
         [sources],
     );
+    const active = sources.includes(source) ? source : "";
+    if (active !== source) {
+        setSource(active);
+    }
+    const reset = React.useCallback(() => {
+        search("");
+        setDate("");
+        filter(0);
+        setSource("");
+    }, []);
     const rows = React.useMemo(
         () => matchHistory(history, text, status, date, source),
         [history, text, status, date, source],
@@ -72,12 +83,14 @@ export function useHistoryFilter(history: RecordEntry[], lang: number) {
             />
         </div>
     );
-    return { rows, controls, support };
+    return { rows, controls, support, reset };
 }
 
 export function OperationHistory({
     lang,
     loading,
+    filtered,
+    reset,
     history,
     side,
     entry,
@@ -85,6 +98,8 @@ export function OperationHistory({
 }: {
     lang: number;
     loading: boolean;
+    filtered: boolean;
+    reset: () => void;
     history: RecordEntry[];
     side: boolean;
     entry?: RecordEntry;
@@ -93,7 +108,12 @@ export function OperationHistory({
     const t = (k: keyof typeof labels) => labels[k][lang];
     return (
         <>
-            {!loading && !history.length && (
+            {!loading && !history.length && filtered && (
+                <EmptyState reset={reset} label={t("resetFilters")}>
+                    {t("empty")}
+                </EmptyState>
+            )}
+            {!loading && !history.length && !filtered && (
                 <div className="no-history">
                     <History />
                     <h3>{t("emptyHistory")}</h3>

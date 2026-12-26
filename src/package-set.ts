@@ -23,7 +23,7 @@ function text(v: unknown, max = 512) {
     return typeof v === "string" && v.length <= max && !/\p{Cc}/u.test(v);
 }
 export function registrySource(manager: Manager) {
-    return ["pip", "pipx", "dart", "uv", "cargo", "npm", "pnpm"].includes(manager)
+    return ["go", "pip", "pipx", "dart", "uv", "cargo", "npm", "pnpm"].includes(manager)
         ? manager + ":registry"
         : manager;
 }
@@ -55,6 +55,7 @@ function valid(p: Target) {
     if (p.manager === "brew") {
         return (
             /^(?:[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*\/)?[a-z0-9][\w.+@-]*$/iu.test(p.id) &&
+            (!p.id.includes("/") || p.id.startsWith(p.source + "/")) &&
             !p.id.endsWith(".rb") &&
             !p.id.includes("..") &&
             /^[\w.-]+\/[\w.-]+$/u.test(p.source)
@@ -79,6 +80,17 @@ export function parseSet(raw: unknown): PackageSet {
         new Set(set.items.map(targetKey)).size !== set.items.length
     ) {
         throw new Error("OctoDeck JSON");
+    }
+    if (set.items.some((p) => p.manager === "uvx" && p.id.includes(":/"))) {
+        const items = new Map<string, Target>();
+        for (const row of set.items) {
+            const p =
+                row.manager === "uvx" && row.id.includes(":/")
+                    ? { ...row, id: row.id.split(":/")[0] + ":local" }
+                    : row;
+            items.set(targetKey(p), p);
+        }
+        return { ...set, items: [...items.values()] };
     }
     return set;
 }

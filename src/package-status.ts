@@ -16,7 +16,13 @@ export function installationMatches(item: Package, mode: number) {
 }
 
 type Link = { id: string; cask: boolean; depth: number; target?: Package };
-export function relations(item: Package, installed: Package[]) {
+type DependencyIndex = { index: Map<string, Package>; reverse: Map<string, Package[]> };
+const graphs = new WeakMap<Package[], DependencyIndex>();
+export function dependencyIndex(installed: Package[]) {
+    const existing = graphs.get(installed);
+    if (existing) {
+        return existing;
+    }
     const index = new Map(installed.map((p) => [key(p), p]));
     const reverse = new Map<string, Package[]>();
     for (const p of installed) {
@@ -27,6 +33,12 @@ export function relations(item: Package, installed: Package[]) {
             reverse.set(target, linked);
         }
     }
+    const graph = { index, reverse };
+    graphs.set(installed, graph);
+    return graph;
+}
+export function relations(item: Package, installed: Package[]) {
+    const { index, reverse } = dependencyIndex(installed);
     function walk(backward: boolean) {
         const seen = new Set([key(item)]);
         const links: Link[] = [];

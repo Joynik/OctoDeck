@@ -11,10 +11,14 @@ import {
     onBackgroundInventory,
     readInventory,
 } from "@/global-inventory";
+import { historyManager } from "@/history";
 import { labels } from "@/i18n";
 import type { Activity, RecordEntry } from "@/operation-types";
 import { saved } from "@/preferences";
 
+import { Segments } from "./choice";
+import type { Workspace } from "./maintenance-panel";
+const MaintenancePanel = React.lazy(() => import("./maintenance-panel"));
 import { DiskSummary } from "./disk-summary";
 import {
     ecosystemMembers,
@@ -30,7 +34,13 @@ import {
 import { Button } from "./ui/button";
 
 type Summary = { installed: number; pinned: number; updates?: number };
-type Props = {
+export function useDashboardState() {
+    const [page, change] = React.useState(0);
+    const [filter, choose] = React.useState(0);
+    const [selected, pick] = React.useState(new Map<string, string>());
+    return { page, change, filter, choose, selected, pick };
+}
+type Props = Workspace & {
     lang: number;
     enabled: Group[];
     status: ManagerStatus;
@@ -66,7 +76,10 @@ function useSummaries(ids: Manager[], paused: boolean, report: Props["report"], 
     React.useEffect(() => {
         const subscriptions = ids.map((m) =>
             onBackgroundInventory(m, m === "pip" ? python : undefined, (inventory) => {
-                set((prev) => ({ ...prev, [m]: summarize(m, inventory, true) }));
+                set((prev) => ({
+                    ...prev,
+                    [m]: summarize(m, inventory, m !== "skills" && m !== "ollama"),
+                }));
                 fail((prev) => prev.filter((id) => id !== m));
             }),
         );
@@ -118,19 +131,31 @@ function useSummaries(ids: Manager[], paused: boolean, report: Props["report"], 
     return { data, failed };
 }
 
-export default function Dashboard({
-    lang,
-    enabled,
-    status,
-    installed,
-    updateCount,
-    lastCheck,
-    report,
-    busy,
-    showHistory,
-    original,
-    python,
-}: Props) {
+export default function Dashboard(props: Props) {
+    const {
+        lang,
+        enabled,
+        status,
+        installed,
+        updateCount,
+        lastCheck,
+        report,
+        busy,
+        showHistory,
+        original,
+        python,
+    } = props;
+    const { page, change } = props.navigation;
+    const tabs = React.useMemo(
+        () => [
+            labels.dashboard[lang],
+            labels.updateCenter[lang],
+            labels.healthCenter[lang],
+            labels.conflictView[lang],
+            labels.spaceReview[lang],
+        ],
+        [lang],
+    );
     const t = (key: keyof typeof labels) => labels[key][lang];
     const ids = React.useMemo(
         () => enabled.flatMap((g) => membersFor(g, status)),
@@ -156,10 +181,8 @@ export default function Dashboard({
         };
     }, [busy]);
     const [full, setFull] = React.useState(false);
-    const mode = React.useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => setFull(e.currentTarget.value === "detailed"),
-        [],
-    );
+    const mode = React.useCallback((index: number) => setFull(index === 1), []);
+    const modes = React.useMemo(() => [labels.compact[lang], labels.detailed[lang]], [lang]);
     const rows = ids.map((id) => ({
         id,
         stats:
@@ -183,116 +206,133 @@ export default function Dashboard({
     return (
         <section className="dashboard">
             <div className="dashboard-inner">
-                <PageHeader title={t("dashboard")} />
-                <div className="summary-totals">
-                    {(["installed", "updates", "pinned"] as const).map((k) => {
-                        const Icon = { installed: Box, updates: CircleArrowUp, pinned: Pin }[k];
-                        return (
-                            <div key={k}>
-                                <Icon size={17} />
-                                <span>{t(k)}</span>
-                                <strong>{sum(k)}</strong>
-                            </div>
-                        );
-                    })}
+                <PageHeader
+                    title={page === 5 ? t("resumeQueue") : (tabs[page] ?? t("dashboard"))}
+                />
+                <div className="maintenance-nav">
+                    <Segments
+                        navigation
+                        label={t("dashboard")}
+                        options={tabs}
+                        value={page}
+                        change={change}
+                    />
                 </div>
-                <div className="summary-toolbar">
-                    <h2>{t("managerSections")}</h2>
-                    <div className="segments">
-                        {(["compact", "detailed"] as const).map((k) => (
-                            <Button
-                                key={k}
-                                size="sm"
-                                variant="ghost"
-                                onClick={mode}
-                                value={k}
-                                aria-pressed={full === (k === "detailed")}
-                            >
-                                {t(k)}
-                            </Button>
-                        ))}
-                    </div>
-                </div>
-                <div className="ecosystem-grid">
-                    {(full ? ids : ecosystems(enabled)).map((id) => {
-                        const members = full
-                            ? [id]
-                            : ecosystemMembers(id as Group, enabled, status);
-                        const selected = rows.filter((row) => members.includes(row.id));
-                        const name = full ? managers[id][0] : ecosystemName(id as Group);
-                        return (
-                            <div key={id} className="ecosystem-stats">
-                                <ManagerIcon manager={id} original={original} />
-                                <b title={name}>{name}</b>
-                                {(["installed", "updates", "pinned"] as const).map((k) => {
-                                    const Icon = {
-                                        installed: Box,
-                                        updates: CircleArrowUp,
-                                        pinned: Pin,
-                                    }[k];
-                                    const amount = sum(k, selected);
-                                    return (
-                                        <span
-                                            key={k}
-                                            title={t(k)}
-                                            aria-label={t(k) + " " + amount}
-                                            className={
-                                                k === "updates" && Number(amount) > 0
-                                                    ? "has-updates"
-                                                    : undefined
-                                            }
-                                        >
-                                            <Icon size={13} />
-                                            {amount}
-                                        </span>
-                                    );
-                                })}
-                            </div>
-                        );
-                    })}
-                </div>
-                <p className="muted">{busy ? t("checking") : t("partialTotals")}</p>
-                <DiskSummary ids={ids} paused={busy} lang={lang} />
-                <div className="bar">
-                    <h2>{t("history")}</h2>
-                    <Button variant="ghost" onClick={showHistory}>
-                        {t("fullHistory")}
-                    </Button>
-                </div>
-                {history.length ? (
-                    history.map((h) => {
-                        const Icon =
-                            h.state === "done"
-                                ? CircleCheck
-                                : h.state === "running"
-                                  ? Clock3
-                                  : CircleX;
-                        return (
-                            <div key={h.id} className="summary-history">
-                                <Icon
-                                    size={15}
-                                    aria-label={t(h.state)}
-                                    className={
-                                        h.state === "done"
-                                            ? "good"
-                                            : h.state === "running"
-                                              ? "muted"
-                                              : "danger"
-                                    }
-                                />
-                                <strong>{h.command.split(" ")[0]}</strong>
-                                <code title={h.command}>{h.command.replace(/^\S+\s*/u, "")}</code>
-                                <small>
-                                    {typeof h.duration_ms === "number"
-                                        ? (h.duration_ms / 1000).toFixed(1) + " s"
-                                        : "—"}
-                                </small>
-                                <time>{new Date(h.time).toLocaleString()}</time>
-                            </div>
-                        );
-                    })
+                {page !== 0 ? (
+                    <React.Suspense fallback={t("loading")}>
+                        <MaintenancePanel {...props} ids={ids} page={page} change={change} />
+                    </React.Suspense>
                 ) : (
-                    <small>{t("emptyHistory")}</small>
+                    <>
+                        <div className="summary-totals">
+                            {(["installed", "updates", "pinned"] as const).map((k) => {
+                                const Icon = {
+                                    installed: Box,
+                                    updates: CircleArrowUp,
+                                    pinned: Pin,
+                                }[k];
+                                return (
+                                    <div key={k}>
+                                        <Icon size={17} />
+                                        <span>{t(k)}</span>
+                                        <strong>{sum(k)}</strong>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <div className="summary-toolbar">
+                            <h2>{t("managerSections")}</h2>
+                            <Segments
+                                label={t("displayMode")}
+                                options={modes}
+                                value={Number(full)}
+                                change={mode}
+                            />
+                        </div>
+                        <div className="ecosystem-grid">
+                            {(full ? ids : ecosystems(enabled)).map((id) => {
+                                const members = full
+                                    ? [id]
+                                    : ecosystemMembers(id as Group, enabled, status);
+                                const selected = rows.filter((row) => members.includes(row.id));
+                                const name = full ? managers[id][0] : ecosystemName(id as Group);
+                                return (
+                                    <div key={id} className="ecosystem-stats">
+                                        <ManagerIcon manager={id} original={original} />
+                                        <b title={name}>{name}</b>
+                                        {(["installed", "updates", "pinned"] as const).map((k) => {
+                                            const Icon = {
+                                                installed: Box,
+                                                updates: CircleArrowUp,
+                                                pinned: Pin,
+                                            }[k];
+                                            const amount = sum(k, selected);
+                                            return (
+                                                <span
+                                                    key={k}
+                                                    title={t(k)}
+                                                    aria-label={t(k) + " " + amount}
+                                                    className={
+                                                        k === "updates" && Number(amount) > 0
+                                                            ? "has-updates"
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <Icon size={13} />
+                                                    {amount}
+                                                </span>
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <p className="muted">{busy ? t("checking") : t("partialTotals")}</p>
+                        <DiskSummary ids={ids} paused={busy} lang={lang} />
+                        <div className="bar">
+                            <h2>{t("history")}</h2>
+                            <Button variant="ghost" onClick={showHistory}>
+                                {t("fullHistory")}
+                            </Button>
+                        </div>
+                        {history.length ? (
+                            history.map((h) => {
+                                const Icon =
+                                    h.state === "done"
+                                        ? CircleCheck
+                                        : h.state === "running"
+                                          ? Clock3
+                                          : CircleX;
+                                return (
+                                    <div key={h.id} className="summary-history">
+                                        <Icon
+                                            size={15}
+                                            aria-label={t(h.state)}
+                                            className={
+                                                h.state === "done"
+                                                    ? "good"
+                                                    : h.state === "running"
+                                                      ? "muted"
+                                                      : "danger"
+                                            }
+                                        />
+                                        <strong>{historyManager(h)}</strong>
+                                        <code title={h.command}>
+                                            {h.command.replace(/^\S+\s*/u, "")}
+                                        </code>
+                                        <small>
+                                            {typeof h.duration_ms === "number"
+                                                ? (h.duration_ms / 1000).toFixed(1) + " s"
+                                                : "—"}
+                                        </small>
+                                        <time>{new Date(h.time).toLocaleString()}</time>
+                                    </div>
+                                );
+                            })
+                        ) : (
+                            <small>{t("emptyHistory")}</small>
+                        )}
+                    </>
                 )}
             </div>
         </section>

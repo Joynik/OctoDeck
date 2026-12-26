@@ -73,3 +73,31 @@ test("a mixed restore guards the planned Python even when a brew job runs first"
     }));
     expect(data.available.has("pip")).toBe(false);
 });
+
+test("a local Go binary never becomes an install from a public module", () => {
+    const binary = {
+        id: "example.org/local/demo",
+        name: "demo",
+        current: "(devel)",
+        upgradable: false,
+    };
+    expect(compare([snapshotTarget("go", binary)], [], new Set(["go"]))[0].state).toBe(
+        "unsupported",
+    );
+    expect(
+        compare(
+            [snapshotTarget("go", { ...binary, current: "v1.0.0", upgradable: true })],
+            [],
+            new Set(["go"]),
+        )[0].state,
+    ).toBe("absent");
+});
+test("local uvx snapshots and legacy entries omit machine paths", () => {
+    const p = { id: "demo:/Users/me/cache", current: "1", name: "demo", managed: false };
+    const target = snapshotTarget("uvx", p);
+    expect(target.id).not.toContain("/Users/");
+    expect(
+        parseSet(makeSet("work", "snapshot", [{ ...target, id: "demo:/Volumes/SSD/demo" }]))
+            .items[0].id,
+    ).not.toContain("/Volumes/");
+});

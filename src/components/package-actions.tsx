@@ -15,11 +15,13 @@ import { Dialog } from "radix-ui";
 import * as React from "react";
 import { useCallback, useState } from "react";
 
-import { installedVersion, type Package } from "@/brew-package";
+import { installedVersion, key as packageKey, type Package } from "@/brew-package";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
+import { dependencyIndex } from "@/package-status";
 
 import type { Submit } from "./operation-queue";
+import { DialogSurface } from "./ui/dialog";
 import { DropdownMenu, DropdownMenuItem as Entry, DropdownMenuLabel } from "./ui/dropdown-menu";
 import { UpdateEye } from "./update-eye";
 
@@ -63,10 +65,8 @@ export function PackageActions({
     const [preparing, setPreparing] = useState(false);
     const [confirmReinstall, setConfirmReinstall] = useState(false);
     const t = (key: keyof typeof labels) => labels[key][lang];
-    const { id, cask, pinned, current, name } = item;
-    const dependents = installed.filter((p) =>
-        p.dependencies.some(([dependency, kind]) => kind === cask && dependency === id),
-    );
+    const { id, cask, pinned, current, name, tap } = item;
+    const dependents = dependencyIndex(installed).reverse.get(packageKey(item)) ?? [];
     const cancel = useCallback(() => {
         setPlan(null);
         setConfirmReinstall(false);
@@ -115,6 +115,15 @@ export function PackageActions({
                       : action;
             submit({
                 manager: "brew",
+                intents: [
+                    {
+                        id,
+                        cask,
+                        current,
+                        source: tap,
+                        op: action === "uninstall" ? "remove" : "manual",
+                    },
+                ],
                 guard: action === "uninstall" || action === "purge" ? "removal" : undefined,
                 keys: [String(cask) + ":" + id],
                 title: labels[label][lang] + " · " + name,
@@ -127,7 +136,21 @@ export function PackageActions({
                 },
             });
         },
-        [busy, canSubmit, submit, cancel, cask, catalog, id, current, name, lang, load, setBusy],
+        [
+            busy,
+            canSubmit,
+            submit,
+            cancel,
+            cask,
+            catalog,
+            id,
+            current,
+            name,
+            tap,
+            lang,
+            load,
+            setBusy,
+        ],
     );
     const versions = useCallback(() => choose(item, false), [choose, item]);
     const sources = useCallback(() => choose(item, true), [choose, item]);
@@ -234,60 +257,55 @@ export function PackageActions({
                 </DropdownMenu>
             )}
             <Dialog.Root open={plan !== null || confirmReinstall} onOpenChange={close}>
-                <Dialog.Portal>
-                    <Dialog.Overlay className="veil" />
-                    <Dialog.Content className="confirmation modal">
-                        <Dialog.Title>
-                            {t(confirmReinstall ? "reinstallQuestion" : "removeQuestion")}
-                        </Dialog.Title>
-                        <Dialog.Description>
-                            {id} · {t(cask ? "cask" : "formula")} · {item.current}
-                        </Dialog.Description>
-                        {confirmReinstall ? (
-                            <>
-                                {item.possible_update && (
-                                    <>
-                                        <strong>
-                                            {installedVersion(item)} → {item.latest}
-                                        </strong>
-                                        <p>{t("possibleRisk")}</p>
-                                        <code>brew reinstall --cask {item.id}</code>
-                                    </>
-                                )}
-                                <p>{t("reinstallNote")}</p>
-                            </>
-                        ) : (
-                            <>
-                                {purge && (
-                                    <p className="danger">{t(cask ? "zapNote" : "forceNote")}</p>
-                                )}
-                                <p>{t("removeNote")}</p>
-                                <pre>
-                                    {plan?.text ||
-                                        "brew uninstall " + (cask ? "--cask " : "--formula ") + id}
-                                </pre>
-                            </>
-                        )}
-                        <Button
-                            disabled={!canSubmit}
-                            variant={confirmReinstall ? "default" : "destructive"}
-                            onClick={confirmReinstall ? reinstall : remove}
-                        >
-                            {t(
-                                confirmReinstall
-                                    ? "reinstall"
-                                    : purge
-                                      ? cask
-                                          ? "purgeCask"
-                                          : "purgeFormula"
-                                      : "remove",
+                <DialogSurface>
+                    <Dialog.Title>
+                        {t(confirmReinstall ? "reinstallQuestion" : "removeQuestion")}
+                    </Dialog.Title>
+                    <Dialog.Description>
+                        {id} · {t(cask ? "cask" : "formula")} · {item.current}
+                    </Dialog.Description>
+                    {confirmReinstall ? (
+                        <>
+                            {item.possible_update && (
+                                <>
+                                    <strong>
+                                        {installedVersion(item)} → {item.latest}
+                                    </strong>
+                                    <p>{t("possibleRisk")}</p>
+                                    <code>brew reinstall --cask {item.id}</code>
+                                </>
                             )}
-                        </Button>
-                        <Button variant="outline" onClick={cancel}>
-                            {t("cancel")}
-                        </Button>
-                    </Dialog.Content>
-                </Dialog.Portal>
+                            <p>{t("reinstallNote")}</p>
+                        </>
+                    ) : (
+                        <>
+                            {purge && <p className="danger">{t(cask ? "zapNote" : "forceNote")}</p>}
+                            <p>{t("removeNote")}</p>
+                            <pre>
+                                {plan?.text ||
+                                    "brew uninstall " + (cask ? "--cask " : "--formula ") + id}
+                            </pre>
+                        </>
+                    )}
+                    <Button
+                        disabled={!canSubmit}
+                        variant={confirmReinstall ? "default" : "destructive"}
+                        onClick={confirmReinstall ? reinstall : remove}
+                    >
+                        {t(
+                            confirmReinstall
+                                ? "reinstall"
+                                : purge
+                                  ? cask
+                                      ? "purgeCask"
+                                      : "purgeFormula"
+                                  : "remove",
+                        )}
+                    </Button>
+                    <Button variant="outline" onClick={cancel}>
+                        {t("cancel")}
+                    </Button>
+                </DialogSurface>
             </Dialog.Root>
         </>
     );

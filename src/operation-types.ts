@@ -11,6 +11,9 @@ export type RecordEntry = {
     id: number;
     time: number;
     command: string;
+    manager?: string;
+    operation?: string;
+    packageId?: string;
     duration_ms?: number | null;
     exit_code?: number | null;
     state: "done" | "failed" | "running" | "interrupted";

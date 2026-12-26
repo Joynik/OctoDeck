@@ -9,6 +9,7 @@ import { useIssue } from "@/issues";
 import { otherName, sourceOptions } from "@/source-options";
 
 import { Button } from "./ui/button";
+import { DialogSurface } from "./ui/dialog";
 import { Input } from "./ui/input";
 import {
     Select,
@@ -18,6 +19,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "./ui/select";
+import { EmptyState } from "./ui/selection";
 
 type Revision = { version: string; sha: string };
 export type Selection = { item: Package; source: boolean };
@@ -213,143 +215,135 @@ export function Versions({
     );
     return (
         <Dialog.Root open onOpenChange={dismiss}>
-            <Dialog.Portal>
-                <Dialog.Overlay className="veil" />
-                <Dialog.Content className="confirmation modal version-dialog">
-                    <Dialog.Title>{title}</Dialog.Title>
-                    <Dialog.Description>
-                        {item.name} · {tap}
-                        {current ? " · " + current : ""}
-                    </Dialog.Description>
-                    <Select value={choice} disabled={working || !!plan} onValueChange={change}>
-                        <SelectTrigger aria-label={title}>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent position="popper" className="version-options">
-                            <SelectGroup>
-                                {source ? (
-                                    <SelectItem value="current">
-                                        {tap} · {t("currentSource")}
-                                    </SelectItem>
-                                ) : (
-                                    <SelectItem value="latest">
-                                        {t("latestStable")}
-                                        {latest && !archived ? " · " + latest : ""}
-                                    </SelectItem>
-                                )}
-                                {source && preferred && !options.exact.includes(preferred) && (
-                                    <SelectItem value={"source:" + preferred} disabled>
-                                        {preferred}
-                                    </SelectItem>
-                                )}
-                                {options.exact.map((v) => (
-                                    <SelectItem
-                                        key={v}
-                                        value={(source ? "source:" : "variant:") + v}
-                                    >
-                                        {v}
-                                    </SelectItem>
-                                ))}
-                                {archiveVersions.map((r) => (
-                                    <SelectItem
-                                        key={r.sha}
-                                        value={cask ? "archive:" + r.sha : "formula:" + r.version}
-                                    >
-                                        {r.version} · {t("archive")}
-                                    </SelectItem>
-                                ))}
-                                {!source && !cask && !id.includes("@") && (
-                                    <SelectItem value="custom">{t("enterVersion")}</SelectItem>
-                                )}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                    {kind === "custom" && (
+            <DialogSurface variant="versions">
+                <Dialog.Title>{title}</Dialog.Title>
+                <Dialog.Description>
+                    {item.name} · {tap}
+                    {current ? " · " + current : ""}
+                </Dialog.Description>
+                <Select value={choice} disabled={working || !!plan} onValueChange={change}>
+                    <SelectTrigger aria-label={title}>
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper" className="version-options">
+                        <SelectGroup>
+                            {source ? (
+                                <SelectItem value="current">
+                                    {tap} · {t("currentSource")}
+                                </SelectItem>
+                            ) : (
+                                <SelectItem value="latest">
+                                    {t("latestStable")}
+                                    {latest && !archived ? " · " + latest : ""}
+                                </SelectItem>
+                            )}
+                            {source && preferred && !options.exact.includes(preferred) && (
+                                <SelectItem value={"source:" + preferred} disabled>
+                                    {preferred}
+                                </SelectItem>
+                            )}
+                            {options.exact.map((v) => (
+                                <SelectItem key={v} value={(source ? "source:" : "variant:") + v}>
+                                    {v}
+                                </SelectItem>
+                            ))}
+                            {archiveVersions.map((r) => (
+                                <SelectItem
+                                    key={r.sha}
+                                    value={cask ? "archive:" + r.sha : "formula:" + r.version}
+                                >
+                                    {r.version} · {t("archive")}
+                                </SelectItem>
+                            ))}
+                            {!source && !cask && !id.includes("@") && (
+                                <SelectItem value="custom">{t("enterVersion")}</SelectItem>
+                            )}
+                        </SelectGroup>
+                    </SelectContent>
+                </Select>
+                {kind === "custom" && (
+                    <Input
+                        aria-label={t("version")}
+                        placeholder="1.2.3"
+                        value={typed}
+                        disabled={working || !!plan}
+                        onChange={enter}
+                    />
+                )}
+
+                {waiting && <small>{t("loading")}</small>}
+                {manual && !plan && (
+                    <div className="match-target">
+                        <label htmlFor="formula-search">{t("matchFormula")}</label>
                         <Input
-                            aria-label={t("version")}
-                            placeholder="1.2.3"
-                            value={typed}
-                            disabled={working || !!plan}
-                            onChange={enter}
+                            id="formula-search"
+                            type="search"
+                            value={query}
+                            placeholder={t("searchFormula")}
+                            onChange={filter}
+                            disabled={working}
                         />
-                    )}
-
-                    {waiting && <small>{t("loading")}</small>}
-                    {manual && !plan && (
-                        <div className="match-target">
-                            <label htmlFor="formula-search">{t("matchFormula")}</label>
-                            <Input
-                                id="formula-search"
-                                type="search"
-                                value={query}
-                                placeholder={t("searchFormula")}
-                                onChange={filter}
-                                disabled={working}
-                            />
-                            {(!mapping || query) && (
-                                <div className="match-list">
-                                    {options.matches.map((full) => (
-                                        <Button
-                                            key={full}
-                                            variant="ghost"
-                                            value={full}
-                                            disabled={working}
-                                            onClick={pick}
-                                        >
-                                            <b>{full.split("/").at(-1)}</b>
-                                            <small>{full.slice(0, full.lastIndexOf("/"))}</small>
-                                        </Button>
-                                    ))}
-                                </div>
-                            )}
-                            {query && !waiting && !options.matches.length && (
-                                <small>{t("empty")}</small>
-                            )}
-                        </div>
-                    )}
-                    {source && <p>{t(mapping ? "mappingHint" : "sourceHint")}</p>}
-                    {source && !waiting && !variants.length && <small>{t("noSources")}</small>}
-                    {!source &&
-                        !waiting &&
-                        !historyError &&
-                        !variants.length &&
-                        !archiveVersions.length && <small>{t("noHistory")}</small>}
-                    {kind === "latest" && archived && (
-                        <p className="caution">{t("restoreStable")}</p>
-                    )}
-                    {kind === "archive" && <p className="caution">{t("archiveHint")}</p>}
-                    {kind === "variant" && cask && <p>{t("variantHint")}</p>}
-                    {(kind === "custom" || kind === "formula" || (!cask && kind === "variant")) && (
-                        <p>{t("formulaHint")}</p>
-                    )}
-                    {mapping && item.linked === false && <small>{t("noCommands")}</small>}
-                    {plan && <pre>{plan}</pre>}
-
-                    <div className="batch">
-                        {source && !plan && !query && target !== preferred && (
-                            <Button variant="outline" disabled={working || missing} onClick={save}>
-                                {t("saveSource")}
-                            </Button>
+                        {(!mapping || query) && (
+                            <div className="match-list">
+                                {options.matches.map((full) => (
+                                    <Button
+                                        key={full}
+                                        variant="ghost"
+                                        value={full}
+                                        disabled={working}
+                                        onClick={pick}
+                                    >
+                                        <b>{full.split("/").at(-1)}</b>
+                                        <small>{full.slice(0, full.lastIndexOf("/"))}</small>
+                                    </Button>
+                                ))}
+                            </div>
                         )}
-                        {(!source || kind === "source") && (
-                            <Button
-                                disabled={working || invalid || (mapping && item.linked === false)}
-                                onClick={run}
-                            >
-                                {t(working ? "checking" : plan ? "confirm" : "preview")}
-                            </Button>
+                        {query && !waiting && !options.matches.length && (
+                            <EmptyState>{t("empty")}</EmptyState>
                         )}
-                        {plan && (
-                            <Button variant="outline" disabled={working} onClick={edit}>
-                                {t("back")}
-                            </Button>
-                        )}
-                        <Button variant="ghost" disabled={working} onClick={close}>
-                            {t("cancel")}
-                        </Button>
                     </div>
-                </Dialog.Content>
-            </Dialog.Portal>
+                )}
+                {source && <p>{t(mapping ? "mappingHint" : "sourceHint")}</p>}
+                {source && !waiting && !variants.length && <small>{t("noSources")}</small>}
+                {!source &&
+                    !waiting &&
+                    !historyError &&
+                    !variants.length &&
+                    !archiveVersions.length && <small>{t("noHistory")}</small>}
+                {kind === "latest" && archived && <p className="caution">{t("restoreStable")}</p>}
+                {kind === "archive" && <p className="caution">{t("archiveHint")}</p>}
+                {kind === "variant" && cask && <p>{t("variantHint")}</p>}
+                {(kind === "custom" || kind === "formula" || (!cask && kind === "variant")) && (
+                    <p>{t("formulaHint")}</p>
+                )}
+                {mapping && item.linked === false && <small>{t("noCommands")}</small>}
+                {plan && <pre>{plan}</pre>}
+
+                <div className="batch">
+                    {source && !plan && !query && target !== preferred && (
+                        <Button variant="outline" disabled={working || missing} onClick={save}>
+                            {t("saveSource")}
+                        </Button>
+                    )}
+                    {(!source || kind === "source") && (
+                        <Button
+                            disabled={working || invalid || (mapping && item.linked === false)}
+                            onClick={run}
+                        >
+                            {t(working ? "checking" : plan ? "confirm" : "preview")}
+                        </Button>
+                    )}
+                    {plan && (
+                        <Button variant="outline" disabled={working} onClick={edit}>
+                            {t("back")}
+                        </Button>
+                    )}
+                    <Button variant="ghost" disabled={working} onClick={close}>
+                        {t("cancel")}
+                    </Button>
+                </div>
+            </DialogSurface>
         </Dialog.Root>
     );
 }

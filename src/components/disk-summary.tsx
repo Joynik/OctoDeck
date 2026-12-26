@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import * as React from "react";
 
+import { formatSize } from "@/format-size";
 import { labels } from "@/i18n";
 import { InventoryCache } from "@/inventory-cache";
 import { publishIssue } from "@/issues";
@@ -13,14 +14,6 @@ const maintenance = ["formula", "brewCache", "brewDownloads", "brewLogs", "scree
 type Source = (typeof maintenance)[number] | Manager | (typeof brew)[number];
 type Usage = { older?: number; available: boolean; points: [number, number][] };
 const reads = new InventoryCache<Usage>();
-function size(bytes: number) {
-    const unit = Math.max(0, Math.min(4, Math.floor(Math.log2(bytes || 1) / 10)));
-    return (
-        (bytes / 1024 ** unit).toLocaleString(undefined, { maximumFractionDigits: 1 }) +
-        " " +
-        ["B", "KiB", "MiB", "GiB", "TiB"][unit]
-    );
-}
 export function DiskSummary({
     ids,
     lang,
@@ -32,6 +25,7 @@ export function DiskSummary({
     paused: boolean;
     cleanup?: boolean;
 }) {
+    const size = React.useCallback((n: number) => formatSize(n, lang), [lang]);
     const keys = React.useMemo(
         () =>
             cleanup
@@ -57,6 +51,10 @@ export function DiskSummary({
                 }
             } catch (error) {
                 if (!stopped) {
+                    set((prev) => ({
+                        ...prev,
+                        [key]: { points: [], ...prev[key], available: false },
+                    }));
                     publishIssue(labels.diskUsage[lang], String(error));
                 }
             }
@@ -97,6 +95,7 @@ export function DiskSummary({
             points,
             amount: latest?.[1] ?? 0,
             latest,
+            available: usage[k]?.available !== false,
             delta: latest ? latest[1] - points[0][1] : 0,
         };
     });
@@ -112,7 +111,11 @@ export function DiskSummary({
                                 <dt>{k === "formula" ? labels.olderVersions[lang] : label}</dt>
                                 <dd
                                     title={
-                                        latest ? new Date(latest[0] * 1000).toLocaleString() : "—"
+                                        latest
+                                            ? new Date(latest[0] * 1000).toLocaleString(
+                                                  ["en", "ru", "uk"][lang],
+                                              )
+                                            : "—"
                                     }
                                 >
                                     {amount === undefined || usage[k]?.available === false
@@ -127,7 +130,9 @@ export function DiskSummary({
             </details>
         );
     }
-    const parts = rows.filter((r) => r.latest).toSorted((a, b) => b.amount - a.amount);
+    const parts = rows
+        .filter((r) => r.latest && r.available)
+        .toSorted((a, b) => b.amount - a.amount);
     return (
         <div className="disk-summary">
             <h2>{labels.diskUsage[lang]}</h2>
@@ -142,7 +147,9 @@ export function DiskSummary({
                                 className="disk-row"
                                 title={
                                     latest
-                                        ? new Date(latest[0] * 1000).toLocaleString()
+                                        ? new Date(latest[0] * 1000).toLocaleString(
+                                              ["en", "ru", "uk"][lang],
+                                          )
                                         : labels.unknown[lang]
                                 }
                             >
@@ -152,7 +159,7 @@ export function DiskSummary({
                                         cy="5"
                                         r="4"
                                         fill={
-                                            latest
+                                            latest && row.available
                                                 ? portionColor(parts.indexOf(row))
                                                 : "var(--line)"
                                         }
@@ -163,7 +170,11 @@ export function DiskSummary({
                                 <strong>{latest ? size(row.amount) : "—"}</strong>
                                 <small>
                                     {usage[k]?.available === false && latest
-                                        ? labels.unknown[lang]
+                                        ? labels.lastMeasured[lang] +
+                                          " · " +
+                                          new Date(latest[0] * 1000).toLocaleDateString(
+                                              ["en", "ru", "uk"][lang],
+                                          )
                                         : delta
                                           ? (delta > 0 ? "+" : "−") + size(Math.abs(delta))
                                           : ""}
@@ -173,7 +184,7 @@ export function DiskSummary({
                     })}
                 </div>
             </div>
-            {!!usage.formula?.older && keys.includes("formula") && (
+            {usage.formula?.available && !!usage.formula.older && keys.includes("formula") && (
                 <p>
                     {labels.olderVersions[lang]} · {size(usage.formula.older)}
                 </p>

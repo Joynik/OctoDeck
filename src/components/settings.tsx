@@ -50,6 +50,7 @@ import { settingHints } from "./setting-hints";
 import { SettingToggle } from "./setting-toggle";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { EmptyState } from "./ui/selection";
 
 const Remote = React.lazy(() => import("./remote"));
 const PackageLibrary = React.lazy(() => import("./package-library"));
@@ -88,6 +89,7 @@ const sections = [
 ] as const;
 type Page = (typeof sections)[number][0];
 type Props = Omit<React.ComponentProps<typeof ManagerSettings>, "lang"> & {
+    chooseVersion: LibraryProps["chooseVersion"];
     libraryIds: LibraryProps["ids"];
     installed: LibraryProps["installed"];
     submit: LibraryProps["submit"];
@@ -99,6 +101,7 @@ type Props = Omit<React.ComponentProps<typeof ManagerSettings>, "lang"> & {
 };
 export default function Settings({
     libraryIds,
+    chooseVersion,
     installed,
     submit,
     refreshRestored,
@@ -157,6 +160,7 @@ export default function Settings({
     );
     const [selected, select] = React.useState<Page>("managerSections");
     const [query, search] = React.useState("");
+    const clearSearch = React.useCallback(() => search(""), []);
     const term = query.trim().toLowerCase();
     const matches = sections.filter(([page, , fields]) => {
         if (!term || [page, ...fields].some((k) => t(k).toLowerCase().includes(term))) {
@@ -206,6 +210,7 @@ export default function Settings({
                     {page === "snapshots" && (
                         <PackageLibrary
                             lang={lang}
+                            chooseVersion={chooseVersion}
                             ids={libraryIds}
                             installed={installed}
                             python={managers.python}
@@ -215,7 +220,11 @@ export default function Settings({
                         />
                     )}
                 </React.Suspense>
-                {!page && <p>{t("empty")}</p>}
+                {!page && (
+                    <EmptyState reset={clearSearch} label={t("clearSearch")}>
+                        {t("empty")}
+                    </EmptyState>
+                )}
                 {page === "appearance" && (
                     <>
                         <h2>{t("appearance")}</h2>

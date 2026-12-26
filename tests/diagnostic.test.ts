@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { diagnostic } from "../src/history";
+import { diagnostic, matchHistory } from "../src/history";
 test("support report omits package names, paths, tokens, and untrusted verbs", () => {
     const record = {
         time: 0,
@@ -20,4 +20,17 @@ test("support report omits package names, paths, tokens, and untrusted verbs", (
         ).split("\n"),
     ).toHaveLength(50);
     expect(diagnostic([{ ...record, command: "brew password" }])).not.toContain("password");
+});
+
+test("structured history keeps the manager separate from its executable path", () => {
+    const row = {
+        time: 0,
+        id: 1,
+        command: '"/Some Folder/bin/python3" -m pip install demo',
+        manager: "pip",
+        operation: "install",
+        state: "done" as const,
+    };
+    expect(matchHistory([row], "", 0, "", "pip")).toEqual([row]);
+    expect(diagnostic([row])).toContain("pip install");
 });

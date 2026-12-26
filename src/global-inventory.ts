@@ -2,7 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { useMemo, useSyncExternalStore } from "react";
 
 import type { Manager } from "./components/managers";
+import { monitor, pruneHealth } from "./health";
 import { InventoryCache } from "./inventory-cache";
+import { missingPython, pages, positions } from "./navigation-cache";
 export type Entry = {
     name: string;
     id: string;
@@ -21,6 +23,12 @@ export type Entry = {
     cached?: string[];
     cached_paths?: string[];
 };
+export function reviewedEntry(p: Entry) {
+    return {
+        versions: [p.digest || p.current, p.latest],
+        location: [p.path ?? "", p.origin ?? "", p.detail ?? ""],
+    };
+}
 export type Inventory = {
     items: Entry[];
     notice: string;
@@ -69,6 +77,11 @@ export function useSkillCheck(inventory?: Inventory) {
 // Cache reads only. A late response can populate its own cache entry, never another page.
 
 const inventories = new InventoryCache<Inventory>();
+let discoveredPython: string[] = [];
+let discovery = 0;
+export function useInventoryRevision() {
+    return useSyncExternalStore(inventories.subscribe, inventories.version, inventories.version);
+}
 const idFor = (manager: Manager, python: string | undefined, updates: boolean) =>
     JSON.stringify([manager, python, updates]);
 const backgroundListeners = new Set<(key: string, data: Inventory) => void>();
@@ -92,9 +105,10 @@ export function publishBackgroundInventory(
     manager: Manager,
     python: string | undefined,
     data: Inventory,
+    updates = true,
 ) {
     const key = idFor(manager, python, true);
-    if (data.notice || inventories.get(key) !== data) {
+    if (data.notice || inventories.get(idFor(manager, python, updates)) !== data) {
         return false;
     }
     for (const listener of backgroundListeners) {
@@ -109,9 +123,47 @@ export function cachedInventory(manager: Manager, python?: string) {
     );
 }
 export function readInventory(manager: Manager, python: string | undefined, updates: boolean) {
-    return inventories.read(idFor(manager, python, updates), () =>
-        invoke("inventory_global", { manager, python, updates }),
+    // Notify health subscribers only once the new inventory is visible to them.
+    let complete: ReturnType<typeof monitor> | undefined;
+    let generation = 0;
+    const request = inventories.read(
+        idFor(manager, python, updates),
+        async () => {
+            if (manager === "pip") {
+                generation = ++discovery;
+            }
+            complete = monitor(manager, python);
+            return invoke<Inventory>("inventory_global", { manager, python, updates });
+        },
+        (data) => !data.notice,
     );
+    if (complete) {
+        const finish = complete;
+        void request.then(
+            (data) => {
+                if (
+                    manager === "pip" &&
+                    generation === discovery &&
+                    data.python?.paths &&
+                    inventories.get(idFor(manager, python, updates)) === data
+                ) {
+                    // A custom interpreter may be valid even if automatic discovery never listed it.
+                    const missing = missingPython(discoveredPython, [
+                        ...data.python.paths,
+                        data.python.selected,
+                    ]);
+                    discoveredPython = data.python.paths;
+                    inventories.prune(missing);
+                    positions.prune(missing);
+                    pages.prune(missing);
+                    pruneHealth(missing);
+                }
+                return finish(data.notice);
+            },
+            (error) => finish(String(error)),
+        );
+    }
+    return request;
 }
 export function forgetInventory(manager: Manager, python?: string) {
     if (manager === "skills") {

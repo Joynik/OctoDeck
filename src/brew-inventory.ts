@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { parseTrust } from "./brew-data";
 import { key, type Package, type Tap } from "./brew-package";
 import { diagnostic } from "./diagnostics";
+import { monitor } from "./health";
 import { InventoryCache } from "./inventory-cache";
 import { trustTarget } from "./notifications";
 const brewReads = new InventoryCache<[Package[], string, Tap[] | null]>();
@@ -41,7 +42,20 @@ export function useBrewInventory({
             brewReads
                 .read(
                     JSON.stringify([includeCatalog, reuse]),
-                    () => invoke("load", { catalog: includeCatalog, reuse }),
+                    async () => {
+                        const complete = monitor("brew");
+                        try {
+                            const data = await invoke<[Package[], string, Tap[] | null]>("load", {
+                                catalog: includeCatalog,
+                                reuse,
+                            });
+                            complete();
+                            return data;
+                        } catch (e) {
+                            complete(String(e));
+                            throw e;
+                        }
+                    },
                     false,
                 )
                 .then(([rows, notice, repositories]) => {

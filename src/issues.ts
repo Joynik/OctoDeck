@@ -37,6 +37,29 @@ export function publishIssue(source: string, text: string, settings = false) {
         notify();
     }
 }
+const queuedIssues = new Map<string, string>();
+export function publishQueueIssue(key: string, source: string, text: string) {
+    const previous = queuedIssues.get(key);
+    if (previous) {
+        queuedIssues.delete(key);
+        if (previous !== source || !text) {
+            publishIssue(previous, "");
+        }
+    }
+    if (!text) {
+        return;
+    }
+    if (queuedIssues.size >= 50) {
+        const oldest = queuedIssues.entries().next().value;
+        if (oldest) {
+            queuedIssues.delete(oldest[0]);
+            publishIssue(oldest[1], "");
+        }
+    }
+    const label = source.slice(0, 512);
+    queuedIssues.set(key, label);
+    publishIssue(label, text.slice(-8192));
+}
 export function useIssue(source: string, text: string) {
     useEffect(() => publishIssue(source, text), [source, text]);
 }

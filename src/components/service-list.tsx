@@ -9,6 +9,7 @@ import { publishIssue } from "@/issues";
 
 import { Action, type ToolControls } from "./tool-action";
 import { CopyButton } from "./ui/copy-button";
+import { EmptyState } from "./ui/selection";
 import type { Service } from "./use-tool-rows";
 const statuses: Record<string, keyof typeof labels> = {
     started: "started",
@@ -78,7 +79,7 @@ export function ServiceList({
                     </div>
                 </div>
             ))}
-            {!loading && !services.length && <p>{t("empty")}</p>}
+            {!loading && !services.length && <EmptyState>{t("empty")}</EmptyState>}
         </>
     );
 }

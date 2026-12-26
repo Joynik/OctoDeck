@@ -18,6 +18,7 @@ import { useIssue } from "@/issues";
 
 import { Segments } from "./choice";
 import { DateFilter, day } from "./ui/date-filter";
+import { EmptyState } from "./ui/selection";
 
 type Entry = { modified: number; name: string; cask: boolean; version: string };
 type Report = { rows: Entry[]; incomplete: boolean };
@@ -136,7 +137,7 @@ export function ChangeLog({
             {!report ? (
                 <output>{t("loading")}</output>
             ) : invalid ? null : !rows.length ? (
-                <p>{t("empty")}</p>
+                <EmptyState>{t("empty")}</EmptyState>
             ) : (
                 <div className="scroll">
                     <Table>

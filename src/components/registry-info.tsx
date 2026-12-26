@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { cached } from "@/cached-request";
 import { downloads } from "@/downloads";
+import { formatSize } from "@/format-size";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
 
@@ -171,9 +172,7 @@ export function RegistryInfo({ manager, name, version, lang, following, toggle }
                     info.bytes !== null &&
                     pair(
                         t(manager === "cargo" ? "archiveBytes" : "registryBytes"),
-                        (info.bytes / 1048576).toLocaleString(locale, {
-                            maximumFractionDigits: 2,
-                        }) + " MiB",
+                        formatSize(info.bytes, lang),
                     )}
             </dl>
             {info.repo && (

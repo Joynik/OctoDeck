@@ -2,14 +2,15 @@ import { BellMinus, BellPlus, Star } from "lucide-react";
 import * as React from "react";
 
 import { key, type Package } from "@/brew-package";
-import { cachedInventory, keyFor } from "@/global-inventory";
+import { cachedInventory, keyFor, useInventoryRevision } from "@/global-inventory";
 import { labels } from "@/i18n";
 import { saved } from "@/preferences";
 
 import Choice from "./choice";
-import { type Manager, ManagerIcon, managers } from "./managers";
+import { type Manager, managers } from "./managers";
 import { Button } from "./ui/button";
 import { PageHeader } from "./ui/page-header";
+import { EmptyState, ItemName } from "./ui/selection";
 
 export function Watch({
     id,
@@ -61,18 +62,26 @@ export function Library({
         (e: React.MouseEvent<HTMLButtonElement>) => remove(e.currentTarget.value),
         [remove],
     );
+    const revision = useInventoryRevision();
     const index = React.useMemo(() => {
         const rows = new Map<string, { name: string; current: string; latest: string }>();
+        const wanted = new Set(ids);
         for (const p of packages) {
-            rows.set("brew:" + key(p), p);
+            const id = "brew:" + key(p);
+            if (wanted.has(id)) {
+                rows.set(id, p);
+            }
         }
         for (const m of Object.keys(managers) as Manager[]) {
             for (const p of cachedInventory(m, m === "pip" ? python : undefined)?.items ?? []) {
-                rows.set(keyFor(m, p), p);
+                const id = keyFor(m, p);
+                if (wanted.has(id)) {
+                    rows.set(id, p);
+                }
             }
         }
-        return rows;
-    }, [packages, python]);
+        return { rows, revision };
+    }, [packages, python, revision, ids]);
     const [source, setSource] = React.useState("");
     const sources = React.useMemo(
         () => [
@@ -95,16 +104,17 @@ export function Library({
         if (!Object.hasOwn(managers, m)) {
             return null;
         }
-        const entry = index.get(id);
+        const entry = index.rows.get(id);
         const name = entry?.name ?? id.slice(m.length + 1).replace(/^(true|false):/u, "");
         const label = labels[watch ? "unsubscribe" : "favorites"][lang] + " · " + name;
         return (
             <div className="library-row" key={id}>
-                <ManagerIcon manager={m} original={!saved("managerIcons")} />
-                <div className="row-copy">
-                    <b>{name}</b>
-                    <small>{managers[m][0]}</small>
-                </div>
+                <ItemName
+                    manager={m}
+                    original={!saved("managerIcons")}
+                    name={name}
+                    source={managers[m][0]}
+                />
                 <span>{entry?.current}</span>
                 {entry?.latest && entry.latest !== entry.current && <strong>{entry.latest}</strong>}
                 <Button
@@ -133,7 +143,7 @@ export function Library({
                     change={choose}
                 />
             </PageHeader>
-            {ids.length ? list : <p>{labels.empty[lang]}</p>}
+            {ids.length ? list : <EmptyState>{labels.empty[lang]}</EmptyState>}
         </section>
     );
 }

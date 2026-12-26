@@ -38,7 +38,7 @@ export function snapshotTarget(manager: Manager, p: Entry): Target {
     const registry = canReinstall(manager, p);
     return {
         manager,
-        id: identity(manager, p),
+        id: manager === "uvx" && !p.managed ? p.name + ":local" : identity(manager, p),
         cask: false,
         version: p.current,
         source: registry ? registrySource(manager) : manager,
@@ -169,6 +169,9 @@ export function jobs(plans: Preview[], refresh: Refresh): Job[] {
                     : JSON.stringify([manager, python, id]),
             ],
             guard: "restore",
+            intents: [
+                { op: "install", id, cask, source: item.source, latest: item.version, python },
+            ],
             snapshotPython,
             group,
             title: command,

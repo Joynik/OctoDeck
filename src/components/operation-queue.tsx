@@ -3,20 +3,58 @@ import { Dialog, Popover } from "radix-ui";
 import * as React from "react";
 
 import { labels, message } from "@/i18n";
-import { publishIssue } from "@/issues";
-import { finish, type Job, schedule } from "@/queue";
+import { publishIssue, publishQueueIssue } from "@/issues";
+import { finish, type Job, schedule, shouldRetry } from "@/queue";
+import { type Checkpoint, checkpoint, loadQueue, QueueJournal } from "@/resume";
 
 import { managers } from "./managers";
 import { Button } from "./ui/button";
+import { DialogSurface } from "./ui/dialog";
 
 export type Submit = (job: Job | Job[]) => void;
-type Result = Pick<Job, "manager" | "title"> & { error: string; id: number };
-type State = { running?: Job; jobs: Job[]; prompt?: Job[]; recent: Result[] };
+type Result = Pick<Job, "manager" | "title"> & { key: string; error: string; id: number };
+type State = {
+    running?: Job;
+    jobs: Job[];
+    prompt?: Job[];
+    recent: Result[];
+    results: Checkpoint[];
+};
 export function useOperationQueue(
     held: boolean,
     before: (guard: import("@/queue").Guard, python?: string) => Promise<void>,
+    lang = 0,
 ) {
-    const [state, set] = React.useState<State>({ jobs: [], recent: [] });
+    const [state, set] = React.useState<State>({ jobs: [], recent: [], results: [] });
+    const [recovery, remember] = React.useState(loadQueue);
+    const [journal] = React.useState(() => new QueueJournal());
+    const completed = React.useRef<Checkpoint[]>([]);
+    const discard = React.useCallback(
+        (item?: Checkpoint) => remember((prev) => (item ? prev.filter((row) => row !== item) : [])),
+        [],
+    );
+    const persist = React.useCallback(
+        (write: () => void) => {
+            const source = "OctoDeck · " + labels.operationQueue[lang];
+            try {
+                write();
+                publishIssue(source, "");
+            } catch {
+                publishIssue(source, labels.queueWriteError[lang]);
+            }
+        },
+        [lang],
+    );
+    React.useLayoutEffect(() => {
+        if (!state.jobs.length) {
+            completed.current = [];
+        }
+        persist(() => journal.sync(recovery, state.jobs, completed.current, state.running));
+    }, [state.jobs, state.running, recovery, persist, journal]);
+    const pendingJobs = React.useRef(state.jobs);
+    React.useLayoutEffect(() => {
+        pendingJobs.current = state.jobs;
+    }, [state.jobs]);
     const head = state.jobs[0];
     const started = React.useRef(new WeakSet<Job>());
     const current = held ? state.running : head;
@@ -66,7 +104,9 @@ export function useOperationQueue(
             const { manager, title } = current;
             let error = "";
             let rejected = false;
+            let outcomes: import("@/brew-batch").Outcome[] | undefined;
             try {
+                persist(() => journal.begin(current));
                 set((prev) => ({ ...prev, running: current }));
                 if (current.guard && (!current.group || !authorized.current.has(current.group))) {
                     rejected = true;
@@ -76,23 +116,57 @@ export function useOperationQueue(
                     }
                     rejected = false;
                 }
-                await current.run();
+                await current.run((rows) => {
+                    outcomes = rows;
+                });
             } catch (e) {
                 error = (e instanceof Error ? e.message : String(e)) || "error";
             }
-            const result = { manager, title, id, error };
+            if (
+                current.afterGroup &&
+                (rejected ||
+                    !pendingJobs.current.some(
+                        (job) =>
+                            job !== current &&
+                            job.group === current.group &&
+                            job.manager === current.manager,
+                    ))
+            ) {
+                current.afterGroup();
+            }
+            error = error.slice(-8192);
+            const retry = !rejected && shouldRetry(current, error);
+            if (!retry) {
+                const rows = checkpoint(current, error ? "failed" : "done", outcomes);
+                persist(() => journal.complete(rows, pendingJobs.current[1]));
+                completed.current.push(...rows);
+            }
+            const results = completed.current.slice();
+            const result = {
+                manager,
+                title: title.slice(0, 2048),
+                id,
+                error,
+                key: JSON.stringify([
+                    manager,
+                    current.keys.length,
+                    current.keys[0].slice(0, 1024),
+                    title.slice(0, 512),
+                ]),
+            };
             set((prev) => ({
                 ...prev,
                 jobs: rejected
                     ? prev.jobs.slice(1).filter((j) => !current.group || j.group !== current.group)
                     : finish(prev.jobs, error),
                 running: undefined,
+                results,
                 recent: [result, ...prev.recent].slice(0, 10),
             }));
         };
         void execute();
-    }, [current, held, before]);
-    return { state, current, submit, accept, cancel, remove };
+    }, [current, held, before, journal, persist]);
+    return { state, current, submit, accept, cancel, remove, recovery, discard };
 }
 type Queue = ReturnType<typeof useOperationQueue>;
 export function QueueBar({ queue, lang, hidden }: { queue: Queue; lang: number; hidden: boolean }) {
@@ -101,9 +175,13 @@ export function QueueBar({ queue, lang, hidden }: { queue: Queue; lang: number; 
     const last = recent[0];
     const notified = React.useRef(0);
     React.useEffect(() => {
-        if (last?.error && notified.current !== last.id) {
+        if (last && notified.current !== last.id) {
             notified.current = last.id;
-            publishIssue(managers[last.manager][0] + " · " + last.title, message(last.error, lang));
+            publishQueueIssue(
+                last.key,
+                managers[last.manager][0] + " · " + last.title,
+                last.error ? message(last.error, lang) : "",
+            );
         }
     }, [last, lang]);
     return (
@@ -190,21 +268,18 @@ export function QueueBar({ queue, lang, hidden }: { queue: Queue; lang: number; 
                 </Popover.Root>
             )}
             <Dialog.Root open={!!prompt} onOpenChange={queue.cancel}>
-                <Dialog.Portal>
-                    <Dialog.Overlay className="veil" />
-                    <Dialog.Content className="confirmation modal">
-                        <Dialog.Title>{labels.queueQuestion[lang]}</Dialog.Title>
-                        <Dialog.Description>
-                            {prompt && managers[prompt[0].manager][0]} · {prompt?.[0].title}{" "}
-                            {prompt && prompt.length > 1 && " + " + (prompt.length - 1)}
-                        </Dialog.Description>
-                        <p>{labels.queueHint[lang]}</p>
-                        <Button onClick={queue.accept}>{labels.enqueue[lang]}</Button>
-                        <Button variant="outline" onClick={queue.cancel}>
-                            {labels.cancel[lang]}
-                        </Button>
-                    </Dialog.Content>
-                </Dialog.Portal>
+                <DialogSurface>
+                    <Dialog.Title>{labels.queueQuestion[lang]}</Dialog.Title>
+                    <Dialog.Description>
+                        {prompt && managers[prompt[0].manager][0]} · {prompt?.[0].title}{" "}
+                        {prompt && prompt.length > 1 && " + " + (prompt.length - 1)}
+                    </Dialog.Description>
+                    <p>{labels.queueHint[lang]}</p>
+                    <Button onClick={queue.accept}>{labels.enqueue[lang]}</Button>
+                    <Button variant="outline" onClick={queue.cancel}>
+                        {labels.cancel[lang]}
+                    </Button>
+                </DialogSurface>
             </Dialog.Root>
         </>
     );

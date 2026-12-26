@@ -1970,3 +1970,224 @@ appTest(
     },
     { missing: ["pnpm"] },
 );
+
+appTest("preferences migration finishes before the first executable probe", async () => {
+    await waitFor(() => calls.some(([name]) => name === "manager_status"));
+    const names = calls.map(([name]) => name);
+    expect(names.indexOf("preferences")).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf("manager_status")).toBeGreaterThan(names.indexOf("configure_preferences"));
+    expect(names.indexOf("configure_preferences")).toBeGreaterThan(names.indexOf("preferences"));
+});
+
+appTest("select filtered excludes an already queued Homebrew update", async () => {
+    slowInstall = Promise.withResolvers();
+    try {
+        await click("All packages");
+        await waitFor(() => document.querySelector('tr[data-id="true:beta"]'));
+        document.querySelector('tr[data-id="true:beta"]').click();
+        const body = document.body;
+        const primary = () => body.querySelector("aside .primary-actions button");
+        await waitFor(() => primary()?.textContent === "Install" && !primary().disabled);
+        primary().click();
+        await waitFor(() => calls.some(([cmd, a]) => cmd === "change" && a.id === "beta"));
+        await click("Updates");
+        await waitFor(() => primary()?.textContent === "Update" && !primary().disabled);
+        primary().click();
+        await click("Add to queue");
+        await waitFor(() => primary().disabled);
+        expect(button("Select filtered").disabled).toBe(true);
+    } finally {
+        slowInstall.resolve();
+    }
+});
+test("automatic metadata skips local pip installations", async () => {
+    const { createElement } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { GlobalMetadata } = await import("../src/components/global-metadata");
+    const root = createRoot(document.createElement("div"));
+    const entry = {
+        name: "private-demo",
+        id: "private-demo",
+        managed: false,
+        upgradable: false,
+        current: "1",
+        path: "/tmp/demo",
+        detail: "example",
+    };
+    const offset = calls.length;
+    try {
+        root.render(
+            createElement(GlobalMetadata, {
+                manager: "pip",
+                item: entry,
+                lang: 0,
+                following: [],
+                toggle: () => {},
+            }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        expect(
+            calls
+                .slice(offset)
+                .some(([name, args]) => name === "registry_info" && args.name === "private-demo"),
+        ).toBe(false);
+    } finally {
+        root.unmount();
+    }
+});
+
+test("a successful automatic retry clears the queue notification", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { createElement } = await import("react");
+    const { useOperationQueue, QueueBar } = await import("../src/components/operation-queue");
+    const { useIssues } = await import("../src/issues");
+    let queue, issues;
+    function Test() {
+        queue = useOperationQueue(false, async () => {});
+        issues = useIssues();
+        return createElement(QueueBar, { queue, lang: 0, hidden: true });
+    }
+    const root = createRoot(document.createElement("div"));
+    try {
+        root.render(createElement(Test));
+        await waitFor(() => queue);
+        const second = Promise.withResolvers();
+        let attempt = 0;
+        queue.submit({
+            manager: "npm",
+            keys: ["demo-retry"],
+            attempts: 1,
+            title: "demo-retry",
+            run: async () => {
+                if (!attempt++) {
+                    throw Error("offline");
+                }
+                await second.promise;
+            },
+        });
+        await waitFor(() => Object.keys(issues).some((i) => i.includes("demo-retry")));
+        second.resolve();
+        await waitFor(() => queue.state.recent.length === 2);
+        await waitFor(() => !Object.keys(issues).some((i) => i.includes("demo-retry")), 20);
+    } finally {
+        root.unmount();
+    }
+});
+
+appTest(
+    "dashboard maintenance views inspect tools and disk without confirming any changes",
+    async () => {
+        await click("Dashboard");
+        await click("Update center");
+        await waitFor(() => button("Major"));
+        await click("Manager health");
+        await waitFor(() => calls.some(([cmd]) => cmd === "manager_paths"));
+        await click("Command conflicts");
+        await waitFor(() => calls.some(([cmd]) => cmd === "command_conflicts"));
+        await click("Free up space");
+        const start = calls.length;
+        await click("Analyze disk use");
+        await waitFor(() =>
+            calls.slice(start).some(([cmd, args]) => cmd === "tool" && args.tool === "autoremove"),
+        );
+        const requests = calls.slice(start);
+        expect(requests.some(([cmd]) => cmd === "space_candidates")).toBe(true);
+        expect(
+            requests
+                .filter(([cmd]) => cmd === "tool")
+                .map(([, args]) => [args.tool, args.confirmed]),
+        ).toEqual([
+            ["cleanup", null],
+            ["autoremove", null],
+        ]);
+        expect(
+            requests.some(([cmd]) =>
+                ["manage", "change", "upgrade_selected", "global_action"].includes(cmd),
+            ),
+        ).toBe(false);
+    },
+);
+
+appTest("the last manager appears in the update center without switching tabs", async () => {
+    const { forgetInventory } = await import("../src/global-inventory");
+    forgetInventory("mas");
+    await click("Dashboard");
+    await click("Update center");
+    await waitFor(() =>
+        document.querySelector(".maintenance-row button[aria-label='Test package']"),
+    );
+    expect(document.querySelector(".dashboard").textContent).toContain("Mac App Store");
+});
+
+appTest(
+    "dashboard retains the filter and selection across settings and counts hidden items",
+    async () => {
+        await click("Dashboard");
+        await click("Update center");
+        await waitFor(() => document.querySelector('.maintenance-row button[aria-label="Alpha"]'));
+        document.querySelector('.maintenance-row button[aria-label="Alpha"]').click();
+        await click("Major");
+        await waitFor(
+            () =>
+                document.querySelector(".dashboard")?.textContent.includes("Hidden by filter · 1"),
+            20,
+        );
+        await click("Settings");
+        await click("Back");
+        await waitFor(() =>
+            document.querySelector(".dashboard")?.textContent.includes("Hidden by filter · 1"),
+        );
+        expect(button("Major").getAttribute("aria-pressed")).toBe("true");
+        expect(document.querySelector('[role="dialog"]')).toBeNull();
+    },
+);
+test("queue reports a retried installation once", async () => {
+    const { createElement } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { useOperationQueue } = await import("../src/components/operation-queue");
+    let queue;
+    function View() {
+        queue = useOperationQueue(false, async () => {});
+        return null;
+    }
+    const root = createRoot(document.createElement("div"));
+    let runs = 0;
+    try {
+        root.render(createElement(View));
+        await waitFor(() => queue);
+        queue.submit({
+            manager: "npm",
+            keys: ["retry"],
+            attempts: 1,
+            intents: [{ id: "demo", op: "install" }],
+            title: "install demo",
+            run: async () => {
+                if (!runs++) {
+                    throw Error("offline");
+                }
+            },
+        });
+        await waitFor(() => queue.state.recent.length === 2);
+        expect(queue.state.results.map((r) => r.state)).toEqual(["done"]);
+    } finally {
+        root.unmount();
+    }
+});
+test("history distinguishes empty search from empty journal", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { OperationHistory } = await import("../src/components/operation-history");
+    const markup = renderToStaticMarkup(
+        createElement(OperationHistory, {
+            history: [],
+            lang: 0,
+            filtered: true,
+            reset: () => {},
+            side: false,
+            loading: false,
+            pick: () => {},
+        }),
+    );
+    expect(markup).toContain("No matches");
+    expect(markup).not.toContain("No operations yet");
+});

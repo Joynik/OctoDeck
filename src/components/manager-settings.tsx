@@ -22,6 +22,7 @@ import {
 import { StartOllama } from "./start-ollama";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
+import { DialogSurface } from "./ui/dialog";
 function InstallOption({
     offer,
     compact,
@@ -67,22 +68,19 @@ function InstallOption({
                     )}
                 </Button>
             </Dialog.Trigger>
-            <Dialog.Portal>
-                <Dialog.Overlay className="veil" />
-                <Dialog.Content className="confirmation modal">
-                    <Dialog.Title>{labels.installWithBrew[lang]}</Dialog.Title>
-                    <Dialog.Description>
-                        {managers[offer.manager][0]} · {offer.package} {offer.version}
-                    </Dialog.Description>
-                    <pre>{offer.command}</pre>
-                    <Button disabled={busy} onClick={confirm}>
-                        {labels.confirm[lang]}
-                    </Button>
-                    <Dialog.Close asChild>
-                        <Button variant="outline">{labels.cancel[lang]}</Button>
-                    </Dialog.Close>
-                </Dialog.Content>
-            </Dialog.Portal>
+            <DialogSurface>
+                <Dialog.Title>{labels.installWithBrew[lang]}</Dialog.Title>
+                <Dialog.Description>
+                    {managers[offer.manager][0]} · {offer.package} {offer.version}
+                </Dialog.Description>
+                <pre>{offer.command}</pre>
+                <Button disabled={busy} onClick={confirm}>
+                    {labels.confirm[lang]}
+                </Button>
+                <Dialog.Close asChild>
+                    <Button variant="outline">{labels.cancel[lang]}</Button>
+                </Dialog.Close>
+            </DialogSurface>
         </Dialog.Root>
     );
 }

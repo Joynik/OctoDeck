@@ -68,11 +68,12 @@ import { useBrewSources } from "./brew-sources";
 import FilterPanel from "./components/brew-filters";
 import type { FilterChange } from "./components/brew-filters";
 import { BrewSidebar, pages } from "./components/brew-sidebar";
-import Choice from "./components/choice";
-import Dashboard from "./components/dashboard";
+import Choice, { ToggleGroup } from "./components/choice";
+import Dashboard, { useDashboardState } from "./components/dashboard";
 import { Artwork, RowIcon, Source } from "./components/media";
 import { TagFilter } from "./components/tag-filter";
 import { KeyboardHint } from "./components/ui/keyboard-hint";
+import { EmptyState, SelectionBar } from "./components/ui/selection";
 import { BatchSummary, UpdateCheck } from "./components/update-selection";
 import { diagnostic } from "./diagnostics";
 import { labels, message } from "./i18n";
@@ -198,6 +199,7 @@ function App({
     const [screen, setScreen] = useState<
         "startup" | "dashboard" | "workspace" | "news" | "history" | "stars"
     >("startup");
+    const dashboardState = useDashboardState();
     const dashboard = screen === "dashboard" || screen === "startup";
     const shared = dashboard || screen === "workspace" ? "" : screen;
     const previousScreen = React.useRef<"dashboard" | "workspace">("dashboard");
@@ -207,6 +209,11 @@ function App({
         }
     }, [shared, dashboard]);
     const openWorkspace = useCallback(() => setScreen("workspace"), []);
+    const { change: goToDashboardPage } = dashboardState;
+    const recoverQueue = useCallback(() => {
+        setScreen("dashboard");
+        goToDashboardPage(5);
+    }, [goToDashboardPage]);
     const openDashboard = useCallback(() => setScreen("dashboard"), []);
     const [view, setView] = useState<View>("installed");
     const siblings = useMemo(
@@ -294,7 +301,7 @@ function App({
         },
         [enabled, availability, python, lang],
     );
-    const queue = useOperationQueue(!!baseBusy, before);
+    const queue = useOperationQueue(!!baseBusy, before, lang);
     const { submit } = queue;
     const owner = baseBusy === "updating" ? "brew" : (queue.current?.manager ?? null);
     const busy = baseBusy ?? (owner ? "updating" : null);
@@ -315,6 +322,13 @@ function App({
     const brewOccupied = !!baseBusy || queuedBrew;
     const t = (k: Key) => labels[k][lang];
     const [picked, pick] = useState<string[]>([]);
+    const [previousReservations, rememberReservations] = useState(reserved);
+    if (previousReservations !== reserved) {
+        rememberReservations(reserved);
+        if (reserved.size && picked.some((id) => reserved.has(id))) {
+            pick(picked.filter((id) => !reserved.has(id)));
+        }
+    }
     const [outcomes, report] = useState<Outcome[]>([]);
     const togglePackage = useCallback(
         (id: string) =>
@@ -484,19 +498,41 @@ function App({
         },
         [select, setGroupFavorites, changeGroup],
     );
+    const brewUpdates = useMemo(
+        () => (stale ? [] : updates.filter((p) => !preferenceFor(p))),
+        [stale, updates, preferenceFor],
+    );
     const eligible = useMemo(
         () =>
-            tab === 1 ? filtered.filter((p) => p.outdated && !p.pinned && !preferenceFor(p)) : [],
-        [tab, filtered, preferenceFor],
+            tab === 1
+                ? filtered.filter(
+                      (p) => p.outdated && !p.pinned && !preferenceFor(p) && !reserved.has(key(p)),
+                  )
+                : [],
+        [tab, filtered, preferenceFor, reserved],
     );
     const ids = useMemo(() => new Set(picked), [picked]);
     const chosen = useMemo(() => {
         if (!ids.size) {
             return [];
         }
-        return updates.filter((p) => p.outdated && ids.has(key(p)) && !preferenceFor(p));
-    }, [ids, updates, preferenceFor]);
-    const { chooseAll, upgradeSelected } = useBatch(
+        return updates.filter(
+            (p) =>
+                p.outdated &&
+                !p.pinned &&
+                ids.has(key(p)) &&
+                !preferenceFor(p) &&
+                !reserved.has(key(p)),
+        );
+    }, [ids, updates, preferenceFor, reserved]);
+    const hiddenPicked = useMemo(() => {
+        if (!chosen.length) {
+            return 0;
+        }
+        const shown = new Set(filtered.map(key));
+        return chosen.filter((p) => !shown.has(key(p))).length;
+    }, [chosen, filtered]);
+    const { chooseAll, upgradeSelected, lines } = useBatch(
         eligible,
         chosen,
         pick,
@@ -548,6 +584,16 @@ function App({
             const reinstall = !install && target.cask && saved("caskReinstall") === 1;
             submit({
                 manager: "brew",
+                intents: [
+                    {
+                        op: install ? "install" : "upgrade",
+                        id: target.id,
+                        cask: target.cask,
+                        current: target.current,
+                        latest: target.latest,
+                        source: target.tap,
+                    },
+                ],
                 keys: [key(target)],
                 title:
                     labels[install ? "install" : reinstall ? "reinstall" : "upgrade"][lang] +
@@ -796,11 +842,7 @@ function App({
         [lang],
     );
     const kindTabs = (
-        <fieldset
-            className="tabs package-kinds"
-
-            aria-label={t("kind")}
-        >
+        <ToggleGroup className="tabs package-kinds" label={t("kind")}>
             {choices.kinds.map((name, i) => (
                 <Button
                     key={name}
@@ -812,7 +854,7 @@ function App({
                     {name}
                 </Button>
             ))}
-        </fieldset>
+        </ToggleGroup>
     );
     const counts = useMemo(
         () => [
@@ -972,7 +1014,13 @@ function App({
                 <UpdateCheck
                     item={p}
                     disabled={!p.outdated || reserved.has(key(p)) || !!preferenceFor(p)}
-                    checked={p.outdated && !preferenceFor(p) && ids.has(key(p))}
+                    checked={
+                        p.outdated &&
+                        !p.pinned &&
+                        !reserved.has(key(p)) &&
+                        !preferenceFor(p) &&
+                        ids.has(key(p))
+                    }
                     toggle={togglePackage}
                 />
             )}
@@ -1114,6 +1162,11 @@ function App({
                             refresh={applyTrust}
                         />
                     </React.Suspense>
+                    {!!queue.recovery.length && !settings && (
+                        <Button variant="outline" size="sm" onClick={recoverQueue}>
+                            {t("resumeQueue")} · {queue.recovery.length}
+                        </Button>
+                    )}
                     <QueueBar queue={queue} lang={lang} hidden={settings} />
                     {!settings && !dashboard && !operational && (
                         <Button
@@ -1187,6 +1240,7 @@ function App({
                         <React.Suspense fallback={t("loading")}>
                             {ready}
                             <SettingsPage
+                                chooseVersion={chooseVersion}
                                 libraryIds={libraryIds}
                                 installed={stale ? null : installed}
                                 submit={submit}
@@ -1230,6 +1284,15 @@ function App({
                     <React.Suspense fallback={t("loading")}>
                         {ready}
                         <Dashboard
+                            navigation={dashboardState}
+                            submit={submit}
+                            reserved={reserved}
+                            refresh={refreshRestored}
+                            recovery={queue.recovery}
+                            discard={queue.discard}
+                            results={queue.state.results}
+                            brewUpdates={brewUpdates}
+                            stale={stale}
                             lastCheck={lastCheck}
                             lang={lang}
                             enabled={enabled}
@@ -1394,9 +1457,9 @@ function App({
                                             count={filtered.length}
                                         >
                                             {tab === 10 && (
-                                                <fieldset
+                                                <ToggleGroup
                                                     className="tabs package-kinds"
-                                                    aria-label={t("favorites")}
+                                                    label={t("favorites")}
                                                 >
                                                     <Button
                                                         variant="ghost"
@@ -1420,7 +1483,7 @@ function App({
                                                         )}
                                                         {t("byCategory")}
                                                     </Button>
-                                                </fieldset>
+                                                </ToggleGroup>
                                             )}
                                             {tab === 12 && windowDays !== 365 && (
                                                 <Choice
@@ -1506,7 +1569,19 @@ function App({
                                         {tab === 1 && (
                                             <>
                                                 {!!updates.length && (
-                                                    <div className="batch">
+                                                    <SelectionBar
+                                                        lang={lang}
+                                                        count={chosen.length}
+                                                        hidden={hiddenPicked}
+                                                        clear={clearPicked}
+                                                        review={upgradeSelected}
+                                                        disabled={
+                                                            stale ||
+                                                            !lines ||
+                                                            chosen.some((p) => reserved.has(key(p)))
+                                                        }
+                                                        action={t("upgradeSelected")}
+                                                    >
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
@@ -1515,35 +1590,11 @@ function App({
                                                         >
                                                             {t("pickAll")} · {eligible.length}
                                                         </Button>
-                                                        {!!chosen.length && (
-                                                            <>
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="ghost"
-                                                                    onClick={clearPicked}
-                                                                >
-                                                                    {t("clear")}
-                                                                </Button>
-                                                                <Button
-                                                                    size="sm"
-                                                                    disabled={
-                                                                        stale ||
-                                                                        chosen.some((p) =>
-                                                                            reserved.has(key(p)),
-                                                                        )
-                                                                    }
-                                                                    onClick={upgradeSelected}
-                                                                >
-                                                                    {t("upgradeSelected")} ·{" "}
-                                                                    {chosen.length}
-                                                                </Button>
-                                                            </>
-                                                        )}
-                                                    </div>
+                                                    </SelectionBar>
                                                 )}
                                                 <BatchSummary
+                                                    lines={lines}
                                                     chosen={chosen}
-                                                    filtered={filtered}
                                                     outcomes={outcomes}
                                                     lang={lang}
                                                 />
@@ -1575,28 +1626,28 @@ function App({
                                             feedState !== "loading" &&
                                             !rows.length &&
                                             !overview && (
-                                                <p>
+                                                <EmptyState
+                                                    reset={
+                                                        query ||
+                                                        kind ||
+                                                        status ||
+                                                        source ||
+                                                        group ||
+                                                        tagFilter.index ||
+                                                        catalogFilter ||
+                                                        (tab === 0 && installMode)
+                                                            ? resetFilters
+                                                            : undefined
+                                                    }
+                                                    label={t("resetFilters")}
+                                                >
                                                     {t(
                                                         tab === 1 && !stale && !updates.length
                                                             ? "fresh"
                                                             : "empty",
                                                     )}
-                                                </p>
+                                                </EmptyState>
                                             )}
-                                        {!rows.length &&
-                                        !overview &&
-                                        (query ||
-                                            kind ||
-                                            status ||
-                                            source ||
-                                            group ||
-                                            tagFilter.index ||
-                                            catalogFilter ||
-                                            (tab === 0 && installMode)) ? (
-                                            <Button variant="outline" onClick={resetFilters}>
-                                                {t("resetFilters")}
-                                            </Button>
-                                        ) : null}
                                         <InventoryScroll
                                             ready={overview || rows.length > 0}
                                             route={"brew:" + tab}
@@ -2052,12 +2103,14 @@ async function startApp(
         );
         return;
     }
-    // A partial scan only checks local executables. Python and Ollama run after first paint.
-    const startup = Promise.all([
-        inventory(),
-        invoke<ManagerStatus>("manager_status", { startup: [] }).catch(() => null),
-    ]);
+    const snapshotRequest = inventory();
+    let startup: Promise<[Awaited<typeof snapshotRequest>, ManagerStatus | null]>;
     const render = (problem: string) => {
+        // Never resolve native paths before the legacy settings import finishes.
+        startup ??= Promise.all([
+            snapshotRequest,
+            invoke<ManagerStatus>("manager_status", { startup: [] }).catch(() => null),
+        ]);
         void startup.then(([snapshot, initial]) =>
             show(<App ready={ready} initial={initial} snapshot={snapshot} problem={problem} />),
         );

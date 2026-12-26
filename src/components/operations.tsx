@@ -38,6 +38,8 @@ import { TapControls } from "./tap-controls";
 import { Action, commands } from "./tool-action";
 import { ToolConsole } from "./tool-console";
 import { Checkbox } from "./ui/checkbox";
+import { DialogSurface } from "./ui/dialog";
+import { EmptyState } from "./ui/selection";
 import { type Page, request, useToolRows } from "./use-tool-rows";
 
 type Key = keyof typeof labels;
@@ -364,6 +366,7 @@ export function Operations({
     const {
         rows: filteredHistory,
         controls: historyControls,
+        reset: resetHistory,
         support,
     } = useHistoryFilter(history, lang);
     const entry = filteredHistory.find((h) => String(h.id) === focus) ?? filteredHistory[0];
@@ -460,40 +463,35 @@ export function Operations({
                                     {t("manual")}
                                 </Button>
                             </Dialog.Trigger>
-                            <Dialog.Portal>
-                                <Dialog.Overlay className="veil" />
-                                <Dialog.Content className="confirmation modal">
-                                    <Dialog.Title>{t("manual")}</Dialog.Title>
-                                    <Dialog.Description>{t("manualHint")}</Dialog.Description>
-                                    <Input
-                                        value={manualPath}
-                                        onChange={changePath}
-                                        aria-label={t("appPath")}
-                                        placeholder="/Applications/Firefox.app"
-                                    />
-                                    <Input
-                                        value={text}
-                                        onChange={input}
-                                        aria-label="Cask"
-                                        placeholder="firefox"
-                                    />
-                                    <Button
-                                        value={JSON.stringify([text.trim(), manualPath.trim()])}
-                                        onClick={adoptRow}
-                                        disabled={
-                                            locked ||
-                                            !apps.includes(manualPath.trim()) ||
-                                            !text.trim()
-                                        }
-                                    >
-                                        <Eye />
-                                        {t("preview")}
-                                    </Button>
-                                    <Dialog.Close asChild>
-                                        <Button variant="outline">{t("cancel")}</Button>
-                                    </Dialog.Close>
-                                </Dialog.Content>
-                            </Dialog.Portal>
+                            <DialogSurface>
+                                <Dialog.Title>{t("manual")}</Dialog.Title>
+                                <Dialog.Description>{t("manualHint")}</Dialog.Description>
+                                <Input
+                                    value={manualPath}
+                                    onChange={changePath}
+                                    aria-label={t("appPath")}
+                                    placeholder="/Applications/Firefox.app"
+                                />
+                                <Input
+                                    value={text}
+                                    onChange={input}
+                                    aria-label="Cask"
+                                    placeholder="firefox"
+                                />
+                                <Button
+                                    value={JSON.stringify([text.trim(), manualPath.trim()])}
+                                    onClick={adoptRow}
+                                    disabled={
+                                        locked || !apps.includes(manualPath.trim()) || !text.trim()
+                                    }
+                                >
+                                    <Eye />
+                                    {t("preview")}
+                                </Button>
+                                <Dialog.Close asChild>
+                                    <Button variant="outline">{t("cancel")}</Button>
+                                </Dialog.Close>
+                            </DialogSurface>
                         </Dialog.Root>
                     )}
                     {["services", "taps", "adopt", "history"].includes(page) && (
@@ -629,7 +627,7 @@ export function Operations({
                                 <Eye />
                             </Button>
                         ))}
-                        {!matches.length && !busy && <p>{t("empty")}</p>}
+                        {!matches.length && !busy && <EmptyState>{t("empty")}</EmptyState>}
                     </>
                 )}
                 {page === "bundle" && (
@@ -672,6 +670,8 @@ export function Operations({
                         <OperationHistory
                             lang={lang}
                             history={filteredHistory}
+                            filtered={history.length > 0}
+                            reset={resetHistory}
                             loading={loading}
                             side={side}
                             entry={entry}

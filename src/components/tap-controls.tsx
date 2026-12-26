@@ -7,6 +7,7 @@ import { tapName } from "@/tap-packages";
 
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
+import { DialogSurface } from "./ui/dialog";
 import { Input } from "./ui/input";
 export function TapControls({
     lang,
@@ -60,32 +61,29 @@ export function TapControls({
                         {t("tap")}
                     </Button>
                 </Dialog.Trigger>
-                <Dialog.Portal>
-                    <Dialog.Overlay className="veil" />
-                    <Dialog.Content className="confirmation modal">
-                        <Dialog.Title>{t("tap")}</Dialog.Title>
-                        <Dialog.Description>
-                            owner/repo · https://github.com/owner/homebrew-repo
-                        </Dialog.Description>
-                        <Input
-                            value={text}
-                            onChange={input}
-                            aria-label={t("tap")}
-                            placeholder="owner/repo"
-                        />
-                        {name && <pre>brew tap {name}</pre>}
-                        <div className="flex justify-end gap-2">
-                            <Dialog.Close asChild>
-                                <Button variant="outline">{t("cancel")}</Button>
-                            </Dialog.Close>
-                            <Dialog.Close asChild>
-                                <Button disabled={locked || !name} onClick={submit}>
-                                    {t("tap")}
-                                </Button>
-                            </Dialog.Close>
-                        </div>
-                    </Dialog.Content>
-                </Dialog.Portal>
+                <DialogSurface>
+                    <Dialog.Title>{t("tap")}</Dialog.Title>
+                    <Dialog.Description>
+                        owner/repo · https://github.com/owner/homebrew-repo
+                    </Dialog.Description>
+                    <Input
+                        value={text}
+                        onChange={input}
+                        aria-label={t("tap")}
+                        placeholder="owner/repo"
+                    />
+                    {name && <pre>brew tap {name}</pre>}
+                    <div className="flex justify-end gap-2">
+                        <Dialog.Close asChild>
+                            <Button variant="outline">{t("cancel")}</Button>
+                        </Dialog.Close>
+                        <Dialog.Close asChild>
+                            <Button disabled={locked || !name} onClick={submit}>
+                                {t("tap")}
+                            </Button>
+                        </Dialog.Close>
+                    </div>
+                </DialogSurface>
             </Dialog.Root>
         </>
     );

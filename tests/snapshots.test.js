@@ -34,3 +34,12 @@ test("compare by manager, cask kind, version and source; unavailable stays disti
         "differentSource",
     );
 });
+
+test("brew IDs and taps must describe one source", () => {
+    expect(() =>
+        parseSet(makeSet("Mixed", "snapshot", [{ ...item, id: "a/b/cli", source: "c/d" }])),
+    ).toThrow();
+    expect(
+        parseSet(makeSet("OK", "snapshot", [{ ...item, id: "a/b/cli", source: "a/b" }])).items,
+    ).toHaveLength(1);
+});

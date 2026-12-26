@@ -5,6 +5,8 @@ import { Overview } from "@/components/overview";
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
 
+import { ToggleGroup } from "./choice";
+
 const Protection = React.lazy(async () => ({
     default: (await import("./protection")).Protection,
 }));
@@ -42,7 +44,7 @@ export const PackagePanels = React.memo(function Panels({
     return (
         <>
             {((item.current && item.path) || repository) && (
-                <div className="tabs">
+                <ToggleGroup label={t("details")}>
                     {(["overview", "security", "release"] as const).map((k) => {
                         const i = k === "overview" ? 0 : k === "release" ? 3 : 2;
                         if (
@@ -63,7 +65,7 @@ export const PackagePanels = React.memo(function Panels({
                             </Button>
                         );
                     })}
-                </div>
+                </ToggleGroup>
             )}
             <div className="reveal" key={panelIndex}>
                 {panelIndex === 0 ? (

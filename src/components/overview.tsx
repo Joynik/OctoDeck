@@ -125,7 +125,9 @@ export function Overview({
             {location && item.binary && (
                 <Reference lang={lang} text={item.binary} title={t("binaryFolder")} />
             )}
-            {(!item.current || item.outdated) && <Impact item={item} lang={lang} />}
+            {(!item.current || item.outdated) && (
+                <Impact key={item.id} item={item} installed={installed} lang={lang} />
+            )}
             {item.auto_updates && <p>{t("pinScope")}</p>}
             {item.pinned && <p>{t("pinnedHelp")}</p>}
             {item.dependency && <small>{t("dependency")}</small>}

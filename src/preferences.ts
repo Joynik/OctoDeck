@@ -68,6 +68,7 @@ const names = Object.keys(defaults).filter((name): name is keyof Settings =>
 );
 let settings = defaults;
 let writable = false;
+let editRevision = 0;
 let writes = Promise.resolve();
 let failedWrite: string | undefined;
 export async function persisted() {
@@ -173,16 +174,32 @@ export function saved<K extends keyof Settings>(name: K) {
 export function save<K extends keyof Settings>(name: K, data: Settings[K]) {
     saveSettings({ [name]: data });
 }
+// A restore can fail independently of ordinary preference edits.
+export async function restoreSettings(patch: Partial<Settings>) {
+    await persisted();
+    const before = settings;
+    const next = decodeSettings({ ...before, ...patch });
+    const write = writes
+        .then(() => invoke<void>("persist", { settings: next }))
+        .then(() => {
+            // Preserve edits queued while the native write was in flight.
+            const edits = Object.fromEntries(
+                names.filter((k) => settings[k] !== before[k]).map((k) => [k, settings[k]]),
+            );
+            settings = { ...next, ...edits };
+            return undefined;
+        });
+    writes = write.catch(() => {});
+    await write;
+}
 export function saveSettings(patch: Partial<Settings>) {
     settings = { ...settings, ...patch };
     if (!writable) {
         return;
     }
-    const snapshot = settings;
+    const revision = ++editRevision;
     writes = writes
-        .then(() =>
-            snapshot === settings ? invoke<void>("persist", { settings: snapshot }) : undefined,
-        )
+        .then(() => (revision === editRevision ? invoke<void>("persist", { settings }) : undefined))
         .then(() => {
             failedWrite = undefined;
             return report("");
@@ -207,6 +224,8 @@ export async function inventory(): Promise<Inventory> {
     return { time: 0, rows: [] };
 }
 
+// Local uvx IDs include the environment directory, including external volumes.
+const portableKey = (key: string) => !/^uvx:[^:]+:\//u.test(key);
 export function portable(input: unknown = settings) {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
         throw new Error("backupError");
@@ -216,7 +235,24 @@ export function portable(input: unknown = settings) {
             .filter((k) => k !== "remoteHosts" && k !== "githubCli" && Object.hasOwn(input, k))
             .map((k) => [k, Reflect.get(input, k)]),
     );
-    decodeSettings(fields);
+    const decoded = decodeSettings(fields);
+    if (Object.hasOwn(fields, "globalFavorites")) {
+        fields.globalFavorites = decoded.globalFavorites.filter(portableKey);
+    }
+    if (Object.hasOwn(fields, "uvxPins")) {
+        fields.uvxPins = decoded.uvxPins.filter((value) => !value.includes(":/"));
+    }
+    if (Object.hasOwn(fields, "annotations")) {
+        fields.annotations = {
+            ...decoded.annotations,
+            entries: Object.fromEntries(
+                Object.entries(decoded.annotations.entries).filter(([key]) => portableKey(key)),
+            ),
+        };
+    }
+    if (Object.hasOwn(fields, "packageSets")) {
+        fields.packageSets = decoded.packageSets;
+    }
     if (
         /(?:gh[pousr]_|github_pat_|sk-[a-z0-9_-]{16}|BEGIN [^"]*PRIVATE KEY|(?:bearer\s+|(?:password|passwd|token|secret|api[_-]?key)\s*[:=])|https?:\/\/[^/" ]+@|\/Users\/)/iu.test(
             JSON.stringify(fields),

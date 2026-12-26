@@ -1,9 +1,9 @@
 import * as React from "react";
 
-import { TableBody } from "./ui/table";
+import { positions } from "@/navigation-cache";
 
+import { TableBody } from "./ui/table";
 // One position per route. A changed filter or page starts at the top.
-const positions = new Map<string, { filter: string; top: number }>();
 export function InventoryScroll({
     ready,
     route,

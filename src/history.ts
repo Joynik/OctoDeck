@@ -1,5 +1,6 @@
 import type { RecordEntry } from "./operation-types";
 export const states = ["done", "failed", "running", "interrupted"] as const;
+export const historyManager = (row: RecordEntry) => row.manager || row.command.split(" ")[0];
 export function matchHistory(
     rows: RecordEntry[],
     query: string,
@@ -15,7 +16,7 @@ export function matchHistory(
         (row) =>
             (!state || row.state === states[state - 1]) &&
             (!day || (row.time >= start.getTime() && row.time < end.getTime())) &&
-            (!source || row.command.split(" ")[0] === source) &&
+            (!source || historyManager(row) === source) &&
             terms.every((term) => row.command.toLowerCase().includes(term)),
     );
 }
@@ -26,7 +27,8 @@ export function diagnostic(rows: RecordEntry[]) {
     return rows
         .slice(0, 50)
         .map((row) => {
-            const [program, op] = row.command.split(/\s+/u);
+            const program = historyManager(row);
+            const op = row.operation || row.command.split(/\s+/u)[1];
             const tool =
                 /^(brew|mas|cargo|rustup|go|dart|pip|pipx|uv|uvx|npm|npx|pnpm|bun|bunx|mise|ollama|sdkmanager|skills)$/.test(
                     program,

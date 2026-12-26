@@ -4,7 +4,6 @@ import { useCallback, useMemo } from "react";
 import type { Outcome } from "@/brew-batch";
 import { key, type Package } from "@/brew-package";
 import { labels } from "@/i18n";
-import { saved } from "@/preferences";
 
 import { Impact } from "./impact";
 import { Checkbox } from "./ui/checkbox";
@@ -31,44 +30,38 @@ export function UpdateCheck({
     );
 }
 export function BatchSummary({
+    lines,
     chosen,
-    filtered,
     outcomes,
     lang,
 }: {
+    lines?: string[];
     chosen: Package[];
-    filtered: Package[];
     outcomes: Outcome[];
     lang: number;
 }) {
     const t = (k: keyof typeof labels) => labels[k][lang];
     const successes = useMemo(() => outcomes.filter((o) => o[2] === null), [outcomes]);
-    const hiddenCount = useMemo(() => {
-        if (!chosen.length) {
-            return 0;
-        }
-        const visible = new Set(filtered);
-        return chosen.filter((p) => !visible.has(p)).length;
-    }, [chosen, filtered]);
+    const [expanded, set] = React.useState(false);
+    const toggle = React.useCallback(
+        (e: React.SyntheticEvent<HTMLDetailsElement>) => set(e.currentTarget.open),
+        [],
+    );
     return (
         <>
             {!!chosen.length && (
-                <details>
+                <details onToggle={toggle}>
                     <summary>
-                        {t("selected")} · {chosen.length} · {t("hiddenCount")} · {hiddenCount}
+                        {t("preview")} · {chosen.length}
                     </summary>
-                    {chosen.map((p) => (
-                        <div key={key(p)}>
-                            <code>
-                                brew{" "}
-                                {p.cask && saved("caskReinstall") === 1 ? "reinstall" : "upgrade"}{" "}
-                                --
-                                {p.cask ? "cask" : "formula"} {p.id}
-                            </code>
-                            {p.id} · {p.tap} · {p.current} → {p.latest}
-                            <Impact item={p} lang={lang} />
-                        </div>
-                    ))}
+                    {expanded &&
+                        chosen.map((p, i) => (
+                            <div key={key(p)}>
+                                {lines?.[i] && <code>{lines[i]}</code>}
+                                {p.id} · {p.tap} · {p.current} → {p.latest}
+                                <Impact item={p} lang={lang} />
+                            </div>
+                        ))}
                 </details>
             )}
             {successes.length > 0 && (

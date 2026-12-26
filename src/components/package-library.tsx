@@ -29,9 +29,10 @@ import Choice from "./choice";
 import { type Manager, managers } from "./managers";
 import type { Submit } from "./operation-queue";
 import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
+import { ReviewDialog } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { PageHeader } from "./ui/page-header";
+import { EmptyState, PackageLine, PackageTable, PageControls, SelectionBar } from "./ui/selection";
 
 const presets = makeSet(
     "Graphics & Design",
@@ -46,6 +47,7 @@ const presets = makeSet(
 );
 const sources = ["Formula", "Cask", ...Object.keys(managers).filter((k) => k !== "brew")];
 type Props = {
+    chooseVersion?: (item: Package, source: boolean) => void;
     lang: number;
     ids: Manager[];
     installed: Package[] | null;
@@ -80,7 +82,7 @@ function AddTarget({ lang, add }: { lang: number; add: (p: Target) => void }) {
         [add, index, value],
     );
     return (
-        <form className="bar" onSubmit={append}>
+        <form className="setting" onSubmit={append}>
             <Choice
                 options={sources}
                 value={index}
@@ -107,6 +109,7 @@ function AddTarget({ lang, add }: { lang: number; add: (p: Target) => void }) {
     );
 }
 export default function PackageLibrary({
+    chooseVersion,
     lang,
     ids,
     installed,
@@ -131,6 +134,8 @@ export default function PackageLibrary({
         state: Capture;
         collection: PackageSet;
         plans: Preview[];
+        trigger: HTMLButtonElement;
+        selected: string[];
     }>();
 
     const [loading, wait] = React.useState(false);
@@ -140,7 +145,10 @@ export default function PackageLibrary({
     const browse = React.useCallback(() => input.current?.click(), []);
     const current = sets.find((s) => s.name === (active || presets.name)) ?? presets;
     const plans =
-        prepared && prepared.state === state && prepared.collection === current
+        prepared &&
+        prepared.state === state &&
+        prepared.collection === current &&
+        prepared.selected === selected
             ? prepared.plans
             : undefined;
     useSettingsIssue(t("snapshots"), error);
@@ -164,8 +172,13 @@ export default function PackageLibrary({
         () => (state ? compare(current.items, state.items, state.available) : []),
         [current, state],
     );
+    const size = 50;
+    const [cursor, move] = React.useState(0);
+    const page = Math.min(cursor, Math.max(0, Math.ceil(rows.length / size) - 1));
+    const visible = rows.slice(page * size, (page + 1) * size);
     const clear = React.useCallback(() => {
         show(undefined);
+        move(0);
         pick([]);
         ask(false);
         report("");
@@ -269,26 +282,61 @@ export default function PackageLibrary({
             fail(String(e));
         }
     }, [current]);
+    const original = !saved("managerIcons");
+    const missing = React.useMemo(
+        () => rows.filter((r) => r.state === "absent").map((r) => r.item),
+        [rows],
+    );
+    const unselect = React.useCallback(() => pick([]), []);
     const chosen = React.useMemo(() => {
-        const keys = new Set(selected);
-        return current.items.filter((p) => keys.has(targetKey(p)));
-    }, [selected, current.items]);
-    const prepare = React.useCallback(async () => {
-        if (!state) {
-            return;
-        }
-        wait(true);
-        const result = await preview(chosen, state);
-        show({ state, collection: current, plans: result });
-        wait(false);
-    }, [chosen, state, current]);
+        const idsSet = new Set(selected);
+        return missing.filter((item) => idsSet.has(targetKey(item)));
+    }, [missing, selected]);
+    const keys = new Set(chosen.map(targetKey));
+    const hidden = chosen.length - visible.filter((row) => keys.has(targetKey(row.item))).length;
+    const differences = React.useMemo(() => {
+        const wanted = new Set(current.items.map(targetKey));
+        return current.kind === "snapshot"
+            ? (state?.items.filter((p) => !wanted.has(targetKey(p))) ?? [])
+            : [];
+    }, [current, state]);
+    const options = React.useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            const target = rows[Number(e.currentTarget.value)];
+            const item = installed?.find(
+                (p) => p.id === target.item.id && p.cask === target.item.cask,
+            );
+            if (item) {
+                chooseVersion?.(item, target.state === "differentSource");
+            }
+        },
+        [rows, installed, chooseVersion],
+    );
+    const prepare = React.useCallback(
+        async (e: React.MouseEvent<HTMLButtonElement>) => {
+            const trigger = e.currentTarget;
+            if (!state) {
+                return;
+            }
+            wait(true);
+            try {
+                const result = await preview(chosen, state);
+                show({ state, collection: current, plans: result, trigger, selected });
+            } catch (err) {
+                fail(String(err));
+            } finally {
+                wait(false);
+            }
+        },
+        [chosen, state, current, selected],
+    );
     const cancel = React.useCallback(() => show(undefined), []);
     const run = React.useCallback(() => {
-        if (plans?.length) {
+        if (plans?.length && !busy) {
             submit(jobs(plans, refresh));
             clear();
         }
-    }, [plans, refresh, submit, clear]);
+    }, [plans, refresh, submit, clear, busy]);
     return (
         <div className="settings-tool">
             <div className="dashboard-inner">
@@ -371,7 +419,9 @@ export default function PackageLibrary({
                     <div className="min-w-0">
                         <div className="bar flex-wrap">
                             <h2>{current.name}</h2>
-                            <small>{new Date(current.created).toLocaleString()}</small>
+                            <small>
+                                {new Date(current.created).toLocaleString(["en", "ru", "uk"][lang])}
+                            </small>
                             <Button size="icon" variant="ghost" onClick={write} title={t("export")}>
                                 <Download />
                             </Button>
@@ -388,74 +438,179 @@ export default function PackageLibrary({
                             )}
                         </div>
                         {path && <code>{path}</code>}
-                        {plans ? (
-                            <>
-                                <p>{t("restoreHint")}</p>
-                                <pre>{plans.map((p) => p.command).join("\n")}</pre>
-                                <p>
-                                    {t("unsupported")} · {selected.length - plans.length}
-                                </p>
-                                <Button disabled={!plans.length} onClick={run}>
-                                    {t("enqueue")} · {plans.length}
-                                </Button>
-                                <Button variant="outline" onClick={cancel}>
-                                    {t("cancel")}
-                                </Button>
-                            </>
-                        ) : (
-                            <fieldset disabled={loading}>
-                                {current.kind === "collection" && (
-                                    <AddTarget lang={lang} add={add} />
+                        {plans && (
+                            <ReviewDialog
+                                title={t("planCheck") + " · " + plans.length}
+                                description={t("restoreHint")}
+                                lang={lang}
+                                trigger={prepared?.trigger}
+                                cancel={cancel}
+                                confirm={run}
+                                disabled={busy || !plans.length}
+                                action={t("enqueue") + " · " + plans.length}
+                            >
+                                {plans.map((p) => (
+                                    <div key={targetKey(p.item)}>
+                                        <strong>
+                                            {p.item.id} · {p.item.source}
+                                        </strong>
+                                        <pre>{p.command}</pre>
+                                    </div>
+                                ))}
+                                {chosen.length > plans.length && (
+                                    <p>
+                                        {t("unsupported")} · {chosen.length - plans.length}
+                                    </p>
                                 )}
-                                <div className="bar flex-wrap">
-                                    <Button variant="ghost" onClick={all}>
-                                        {t("selectMissing")}
-                                    </Button>
-                                    <Button
-                                        variant="outline"
-                                        onClick={prepare}
-                                        disabled={!selected.length || busy}
-                                    >
-                                        {t("preview")} · {selected.length}
-                                    </Button>
-                                </div>
-                                {rows.map(({ item, local, state: status }) => {
-                                    const key = targetKey(item);
-                                    return (
-                                        <div className="setting gap-2" key={key}>
-                                            <Checkbox
-                                                value={key}
-                                                aria-label={item.id}
-                                                disabled={status !== "absent"}
-                                                checked={selected.includes(key)}
-                                                onClick={toggle}
-                                            />
-                                            <span className="min-w-0 grow break-all">
-                                                {item.id}
-                                                <small>
-                                                    {item.source} · {item.version}{" "}
-                                                    {local &&
-                                                        item.version !== local.version &&
-                                                        " → " + local.version}
-                                                </small>
-                                            </span>
-                                            <small>{t(status)}</small>
-                                            {current.kind === "collection" && (
-                                                <Button
-                                                    value={key}
-                                                    onClick={drop}
-                                                    size="icon"
-                                                    title={t("dropItem")}
-                                                    variant="ghost"
-                                                >
-                                                    <Trash2 />
-                                                </Button>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </fieldset>
+                            </ReviewDialog>
                         )}
+                        <fieldset disabled={loading}>
+                            {state && current.kind === "collection" && (
+                                <AddTarget lang={lang} add={add} />
+                            )}
+                            <div className="work-tools">
+                                <span className="muted">
+                                    {t("shownRows")} · {visible.length} / {rows.length}
+                                </span>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={!missing.length}
+                                    onClick={all}
+                                >
+                                    {t("selectMissing")} · {missing.length}
+                                </Button>
+                            </div>
+                            {!!differences.length && (
+                                <details>
+                                    <summary>
+                                        {t("keepExtra")} · {differences.length}
+                                    </summary>
+                                    <pre>
+                                        {differences
+                                            .map(
+                                                (p) =>
+                                                    managers[p.manager][0] +
+                                                    " · " +
+                                                    p.id +
+                                                    " " +
+                                                    p.version,
+                                            )
+                                            .join("\n")}
+                                    </pre>
+                                </details>
+                            )}
+                            {state && !rows.length && <EmptyState>{t("empty")}</EmptyState>}
+                            {!!rows.length && (
+                                <>
+                                    <PackageTable
+                                        lang={lang}
+                                        selectLabel={t("selectMissing")}
+                                        disabled={!missing.length}
+                                        checked={
+                                            !chosen.length
+                                                ? false
+                                                : chosen.length === missing.length
+                                                  ? true
+                                                  : "indeterminate"
+                                        }
+                                        onToggle={chosen.length === missing.length ? unselect : all}
+                                        target={t("targetVersion")}
+                                        fourth={t("stateLabel")}
+                                        last={t("actionTitle")}
+                                    >
+                                        {visible.map(({ item, local, state: status }, index) => {
+                                            const key = targetKey(item);
+                                            const action = t(
+                                                status === "differentSource"
+                                                    ? "sourceReview"
+                                                    : "reviewOptions",
+                                            );
+                                            const hint =
+                                                status === "unsupported"
+                                                    ? t(
+                                                          state?.available.has(item.manager)
+                                                              ? "localOnly"
+                                                              : "enableFirst",
+                                                      )
+                                                    : status === "absent" && item.version
+                                                      ? t("savedVersion") + " · " + item.version
+                                                      : status === "differentSource"
+                                                        ? local?.source
+                                                        : status === "differentVersion"
+                                                          ? t("keepVersion")
+                                                          : undefined;
+                                            return (
+                                                <PackageLine
+                                                    key={key}
+                                                    id={key}
+                                                    name={item.id}
+                                                    source={item.source}
+                                                    current={local?.version ?? ""}
+                                                    latest={
+                                                        status === "absent"
+                                                            ? t("currentVersion")
+                                                            : item.version || t("currentVersion")
+                                                    }
+                                                    kind={t(status)}
+                                                    hint={hint}
+                                                    manager={item.manager}
+                                                    original={original}
+                                                    disabled={status !== "absent"}
+                                                    checked={keys.has(key)}
+                                                    onToggle={toggle}
+                                                >
+                                                    {item.manager === "brew" &&
+                                                        chooseVersion &&
+                                                        (status === "differentSource" ||
+                                                            status === "differentVersion") && (
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                value={page * size + index}
+                                                                disabled={busy}
+                                                                onClick={options}
+                                                                aria-label={
+                                                                    action + " · " + item.id
+                                                                }
+                                                            >
+                                                                {action}
+                                                            </Button>
+                                                        )}
+                                                    {current.kind === "collection" && (
+                                                        <Button
+                                                            value={key}
+                                                            onClick={drop}
+                                                            size="icon-sm"
+                                                            title={t("dropItem") + " · " + item.id}
+                                                            variant="ghost"
+                                                        >
+                                                            <Trash2 />
+                                                        </Button>
+                                                    )}
+                                                </PackageLine>
+                                            );
+                                        })}
+                                    </PackageTable>
+                                    <PageControls
+                                        lang={lang}
+                                        page={page}
+                                        total={rows.length}
+                                        size={size}
+                                        change={move}
+                                    />
+                                    <SelectionBar
+                                        lang={lang}
+                                        count={chosen.length}
+                                        outside={hidden}
+                                        clear={unselect}
+                                        review={prepare}
+                                        action={t(loading ? "checking" : "planCheck")}
+                                        disabled={busy || loading}
+                                    />
+                                </>
+                            )}
+                        </fieldset>
                     </div>
                 </div>
             </div>

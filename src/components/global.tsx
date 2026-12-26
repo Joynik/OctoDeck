@@ -16,10 +16,12 @@ import {
     onBackgroundInventory,
     readInventory,
     recordSkillCheck,
+    reviewedEntry,
     useSkillCheck,
 } from "@/global-inventory";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
+import { pages } from "@/navigation-cache";
 
 import { GlobalBatch } from "./global-batch";
 import { CachedVersions, type Operation, PackageControls, type RunAction } from "./global-controls";
@@ -31,6 +33,7 @@ import { Side, type SideProps } from "./side";
 import { StartOllama } from "./start-ollama";
 import { TagFilter } from "./tag-filter";
 import { Button } from "./ui/button";
+import { DialogSurface } from "./ui/dialog";
 import { Input } from "./ui/input";
 import {
     Select,
@@ -40,11 +43,17 @@ import {
     SelectTrigger,
     SelectValue,
 } from "./ui/select";
+import { EmptyState } from "./ui/selection";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { useGlobalRows } from "./use-global-rows";
-// Keep navigation state in this window only. Never restore a pending command or confirmation.
-const pages = new Map<string, { query: string; focus: string; catalog?: Entry[] }>();
-type Plan = { versions?: string[]; op: Operation; id: string; command: string };
+
+type Plan = {
+    location?: string[];
+    versions?: string[];
+    op: Operation;
+    id: string;
+    command: string;
+};
 
 type Scope = {
     siblings: Manager[];
@@ -191,30 +200,17 @@ export function GlobalPackages({
             loading.current = true;
             const ticket = ++generation.current;
             try {
-                const first = await readInventory(
-                    manager,
-                    python,
-                    check && (updates || manager === "android"),
-                );
+                if (check) {
+                    markChecking(true);
+                }
+                const first = await readInventory(manager, python, check);
                 if (ticket !== generation.current) {
                     return;
                 }
                 receive(first);
                 verify(true);
                 fail(first.notice);
-                if (check && !updates && manager !== "android" && first.items.length) {
-                    wait(false);
-                    markChecking(true);
-                    const fresh = await readInventory(manager, python, true);
-                    if (ticket !== generation.current) {
-                        return;
-                    }
-                    receive(fresh);
-                    fail(fresh.notice);
-                    setChecked(!fresh.notice);
-                } else {
-                    setChecked(check && !first.notice);
-                }
+                setChecked(check && !first.notice);
             } catch (err) {
                 if (ticket === generation.current) {
                     fail(String(err));
@@ -227,7 +223,7 @@ export function GlobalPackages({
                 }
             }
         },
-        [manager, updates, python],
+        [manager, python],
     );
     useEffect(() => {
         const timer = window.setTimeout(() => {
@@ -399,17 +395,14 @@ export function GlobalPackages({
                 });
                 if (selected === selection.current) {
                     const reviewed =
-                        op === "upgrade" || (manager === "ollama" && op === "remove")
+                        op === "upgrade" || op === "remove"
                             ? data?.items.find((p) => p.id === id)
                             : undefined;
                     preview({
                         op,
                         id,
                         command,
-                        versions: reviewed && [
-                            reviewed.digest ?? reviewed.current,
-                            reviewed.latest,
-                        ],
+                        ...(reviewed && reviewedEntry(reviewed)),
                     });
                 }
             } catch (err) {
@@ -454,6 +447,19 @@ export function GlobalPackages({
         submit({
             manager,
             snapshotPython: data?.python?.selected,
+            intents: [
+                {
+                    id: plan.id,
+                    op:
+                        plan.op === "install" || plan.op === "remove" || plan.op === "upgrade"
+                            ? plan.op
+                            : "manual",
+                    current: plan.versions?.[0],
+                    latest: plan.versions?.[1],
+                    location: plan.location,
+                    python: data?.python?.selected,
+                },
+            ],
             guard: plan.op === "remove" ? "removal" : undefined,
             keys: [jobKey(plan.id)],
             title: plan.command,
@@ -465,6 +471,7 @@ export function GlobalPackages({
                     id: plan.id,
                     confirmed: plan.command,
                     versions: plan.versions,
+                    location: plan.location,
                 }).finally(() => {
                     if (plan.op !== "check") {
                         forgetInventory(manager, data?.python?.selected ?? python);
@@ -599,39 +606,34 @@ export function GlobalPackages({
                                             {t("downloadModel")}
                                         </Button>
                                     </Dialog.Trigger>
-                                    <Dialog.Portal>
-                                        <Dialog.Overlay className="veil" />
-                                        <Dialog.Content className="confirmation modal">
-                                            <Dialog.Title>{t("downloadModel")}</Dialog.Title>
-                                            <Dialog.Description>
-                                                {t("modelHint")}
-                                            </Dialog.Description>
-                                            <form className="bar flex-wrap" onSubmit={download}>
-                                                <Input
-                                                    className="flex-1"
-                                                    aria-label={t("modelName")}
-                                                    placeholder={t("modelName")}
-                                                    value={model}
-                                                    onChange={editModel}
-                                                />
-                                                <Button
-                                                    type="submit"
-                                                    disabled={
-                                                        pending ||
-                                                        !model.trim() ||
-                                                        reserved.has(jobKey(model.trim()))
-                                                    }
-                                                >
-                                                    {t("check")}
+                                    <DialogSurface>
+                                        <Dialog.Title>{t("downloadModel")}</Dialog.Title>
+                                        <Dialog.Description>{t("modelHint")}</Dialog.Description>
+                                        <form className="bar flex-wrap" onSubmit={download}>
+                                            <Input
+                                                className="flex-1"
+                                                aria-label={t("modelName")}
+                                                placeholder={t("modelName")}
+                                                value={model}
+                                                onChange={editModel}
+                                            />
+                                            <Button
+                                                type="submit"
+                                                disabled={
+                                                    pending ||
+                                                    !model.trim() ||
+                                                    reserved.has(jobKey(model.trim()))
+                                                }
+                                            >
+                                                {t("check")}
+                                            </Button>
+                                            <Dialog.Close asChild>
+                                                <Button variant="outline" type="button">
+                                                    {t("cancel")}
                                                 </Button>
-                                                <Dialog.Close asChild>
-                                                    <Button variant="outline" type="button">
-                                                        {t("cancel")}
-                                                    </Button>
-                                                </Dialog.Close>
-                                            </form>
-                                        </Dialog.Content>
-                                    </Dialog.Portal>
+                                            </Dialog.Close>
+                                        </form>
+                                    </DialogSurface>
                                 </Dialog.Root>
                             )}
 
@@ -671,7 +673,12 @@ export function GlobalPackages({
                 {skills && browse && <p>{t("skillHint")}</p>}
                 {updates && !bunx && !ollama && (
                     <GlobalBatch
-                        key={query + ":" + tagFilter.index}
+                        key={JSON.stringify([
+                            manager,
+                            data?.python?.selected,
+                            query,
+                            tagFilter.index,
+                        ])}
                         manager={manager}
                         lang={lang}
                         rows={rows}
@@ -692,7 +699,7 @@ export function GlobalPackages({
                     !error &&
                     (!browse || catalog) &&
                     !(skills && updates && !checked) && (
-                        <p>{t(updates && checked ? "nothing" : "empty")}</p>
+                        <EmptyState>{t(updates && checked ? "nothing" : "empty")}</EmptyState>
                     )}
                 <InventoryScroll ready={rows.length > 0} route={pageKey} filter={query}>
                     {!!rows.length && (

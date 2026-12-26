@@ -3,6 +3,7 @@ import { Info } from "lucide-react";
 import * as React from "react";
 import { useEffect, useState } from "react";
 
+import { formatSize } from "@/format-size";
 import { type Entry, identity, keyFor } from "@/global-inventory";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
@@ -13,6 +14,7 @@ import { type Locale, type Manager } from "./managers";
 import { PackageReference } from "./package-reference";
 import { RegistryInfo } from "./registry-info";
 import { SkillInfo } from "./skill-info";
+import { Button } from "./ui/button";
 
 type Info = {
     developerName?: string;
@@ -49,8 +51,8 @@ function StoreInfo({ id, lang }: { id: string } & Locale) {
                 <dd>{info.minimumOSVersion}</dd>
                 {!!info.fileSizeBytes && (
                     <>
-                        <dt>MiB</dt>
-                        <dd>{(info.fileSizeBytes / 1048576).toFixed(1)}</dd>
+                        <dt>{labels.diskUsage[lang]}</dt>
+                        <dd>{formatSize(info.fileSizeBytes, lang)}</dd>
                     </>
                 )}
             </dl>
@@ -93,15 +95,14 @@ export const GlobalMetadata = React.memo(function Metadata({
               : bunx || npx || manager === "npm" || manager === "pnpm" || manager === "bun"
                 ? "npm"
                 : null;
+    // The installer alone cannot prove that a package came from a public index.
+    const lookup = JSON.stringify([manager, item.id, item.current, item.path, item.origin]);
+    const [approved, allow] = useState("");
+    const approve = React.useCallback(() => allow(lookup), [lookup]);
     const publicItem =
-        !item.current ||
-        (manager === "uv"
-            ? !item.origin || item.origin.startsWith("==")
-            : uvx
-              ? item.managed
-              : manager === "cargo" || manager === "npm"
-                ? item.upgradable || !item.managed
-                : true);
+        approved === lookup ||
+        (!item.current && browse) ||
+        (manager === "cargo" && item.upgradable);
     const skillId = skills ? identity(manager, item) : "";
     return (
         <>
@@ -159,6 +160,12 @@ export const GlobalMetadata = React.memo(function Metadata({
                 </dl>
             )}
             {item.detail && (item.current || !registry) && <p>{item.detail}</p>}
+            {registry && !publicItem && (
+                <Button variant="outline" size="sm" onClick={approve}>
+                    {t("lookupPublic")} ·{" "}
+                    {registry === "uv" ? "PyPI" : registry === "cargo" ? "crates.io" : "npm"}
+                </Button>
+            )}
             {registry && publicItem && (
                 <RegistryInfo
                     key={JSON.stringify([registry, item.name, item.current])}
