@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Clock3, ListOrdered, LoaderCircle, X } from "lucide-react";
+import { Check, CircleAlert, Clock3, History, ListOrdered, LoaderCircle, X } from "lucide-react";
 import { Dialog, Popover } from "radix-ui";
 import * as React from "react";
 
@@ -169,6 +169,38 @@ export function useOperationQueue(
     return { state, current, submit, accept, cancel, remove, recovery, discard };
 }
 type Queue = ReturnType<typeof useOperationQueue>;
+export function LastOperation({ result, lang }: { result: Result; lang: number }) {
+    const label = labels.lastOperation[lang];
+    return (
+        <div className="command-strip muted">
+            <span>{labels.idle[lang]}</span>
+            <Popover.Root>
+                <Popover.Trigger asChild>
+                    <Button variant="ghost" size="sm" className="ml-auto">
+                        <History />
+                        {label}
+                    </Button>
+                </Popover.Trigger>
+                <Popover.Portal>
+                    <Popover.Content
+                        className="popup command-output last-operation"
+                        aria-label={label}
+                        side="top"
+                        align="end"
+                        sideOffset={8}
+                        collisionPadding={12}
+                    >
+                        <strong>
+                            {managers[result.manager][0]} ·{" "}
+                            {labels[result.error ? "failed" : "done"][lang]}
+                        </strong>
+                        <pre>{result.title}</pre>
+                    </Popover.Content>
+                </Popover.Portal>
+            </Popover.Root>
+        </div>
+    );
+}
 export function QueueBar({ queue, lang, hidden }: { queue: Queue; lang: number; hidden: boolean }) {
     const { jobs, prompt, recent } = queue.state;
     const name = labels.operationQueue[lang];

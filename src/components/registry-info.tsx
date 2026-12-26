@@ -66,6 +66,9 @@ export function RegistryInfo({ manager, name, version, lang, following, toggle }
         const timer = window.setTimeout(() => {
             void metadata("registry_info", { manager, name, version })
                 .then((data) => {
+                    if (active && !data) {
+                        failed();
+                    }
                     if (!active || !data) {
                         return undefined;
                     }
@@ -100,7 +103,7 @@ export function RegistryInfo({ manager, name, version, lang, following, toggle }
         }
     }, []);
     if (!info) {
-        return error ? null : <p className="pending">{t("loading")}</p>;
+        return error ? null : <output className="registry-loading" aria-label={t("loading")} />;
     }
     const link = (url: string | undefined, label: string) =>
         url && (

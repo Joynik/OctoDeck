@@ -5,6 +5,7 @@ import * as React from "react";
 import type { Package } from "@/brew-package";
 import { labels } from "@/i18n";
 import { useIssue } from "@/issues";
+import { rankedPackages } from "@/package-search";
 
 import Choice from "./choice";
 import { InventoryBody, InventoryScroll } from "./inventory-list";
@@ -99,14 +100,16 @@ export default function MacApps({
     );
     const rows = React.useMemo(() => {
         const term = query.toLowerCase().trim();
-        return apps.filter(
-            (a) =>
-                (!filter ||
+        return rankedPackages(
+            apps.filter(
+                (a) =>
+                    !filter ||
                     (filter === 2
                         ? duplicates.has(a.bundle)
                         : a.architecture ===
-                          ["", "intel", "", "universal", "arm64", "unknown"][filter])) &&
-                (!term || [a.name, a.path, a.bundle].some((v) => v.toLowerCase().includes(term))),
+                          ["", "intel", "", "universal", "arm64", "unknown"][filter]),
+            ),
+            term,
         );
     }, [apps, filter, duplicates, query]);
     const app = rows.find((a) => a.path === selected) ?? rows[0];
@@ -132,7 +135,11 @@ export default function MacApps({
     return (
         <>
             <section className="global-packages">
-                <PageHeader title={t("macApps")} count={rows.length}>
+                <PageHeader
+                    activity={loading ? t("loading") : ""}
+                    title={t("macApps")}
+                    count={rows.length}
+                >
                     <Button
                         variant="ghost"
                         size="icon"
@@ -161,7 +168,7 @@ export default function MacApps({
                         change={choose}
                     />
                 </div>
-                {!rows.length && <p>{t(loading ? "loading" : "empty")}</p>}
+                {!rows.length && !loading && <p>{t("empty")}</p>}
                 <InventoryScroll ready={!!rows.length} route="macApps" filter={filter + query}>
                     <Table className="inventory">
                         <TableHeader>
@@ -196,6 +203,7 @@ export default function MacApps({
                                     <TableCell>{a.version || "—"}</TableCell>
                                     <TableCell>
                                         <span
+                                            title={t("architecture") + " · " + architecture(a)}
                                             className={
                                                 a.architecture === "intel"
                                                     ? "tag pinned"

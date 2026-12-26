@@ -9,8 +9,8 @@ import { useSettingsIssue } from "@/issues";
 import type { Group } from "./managers";
 import { Button } from "./ui/button";
 
-type Access = { name: string; path: string; state: "accessible" | "absent" | "denied" };
-const icons = { accessible: CircleCheck, absent: Folder, denied: Lock };
+type Access = { name: string; path: string; state: "accessible" | "absent" | "noTools" | "denied" };
+const icons = { accessible: CircleCheck, absent: Folder, noTools: Folder, denied: Lock };
 export function DiskAccess({ lang, enabled }: { lang: number; enabled: Group[] }) {
     const [paths, set] = useState<Access[]>([]);
     const [error, fail] = useState("");

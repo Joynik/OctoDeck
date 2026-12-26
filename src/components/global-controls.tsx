@@ -18,6 +18,7 @@ import { labels } from "@/i18n";
 import { type Locale, type Manager, managers } from "./managers";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuLabel } from "./ui/dropdown-menu";
+import { PackageTools } from "./ui/package-tools";
 import {
     Select,
     SelectContent,
@@ -40,7 +41,9 @@ export function PackageControls({
     disabled,
     lang,
     run,
-    checkStore,
+    checkUpdates,
+    children,
+    checked,
     checking,
     menu = false,
 }: Locale & {
@@ -50,7 +53,9 @@ export function PackageControls({
     installed: boolean;
     disabled: boolean;
     run: RunAction;
-    checkStore?: () => void;
+    checkUpdates?: () => void;
+    children?: React.ReactNode;
+    checked?: boolean;
     checking?: boolean;
     menu?: boolean;
 }) {
@@ -82,7 +87,7 @@ export function PackageControls({
     if (store) {
         if (!installed) {
             actions.push({ op: "install", label: t("install"), icon: PackagePlus });
-        } else if (entry.latest) {
+        } else if (entry.latest && !pinned) {
             actions.push({ op: "upgrade", label: t("upgrade"), icon: CircleArrowUp });
         }
         actions.push({ op: "open", label: "App Store", icon: ExternalLink });
@@ -93,10 +98,18 @@ export function PackageControls({
             icon: PackagePlus,
         });
     } else if (managed) {
-        if (upgradable) {
+        if (upgradable && !pinned && (manager !== "android" || entry.latest)) {
             actions.push({
                 op: "upgrade",
-                label: t(ollama ? "pullModel" : manager === "mise" ? "miseUpgrade" : "upgrade"),
+                label: t(
+                    ollama
+                        ? "pullModel"
+                        : manager === "mise"
+                          ? "miseUpgrade"
+                          : npx || uvx
+                            ? "refreshCache"
+                            : "upgrade",
+                ),
                 icon: CircleArrowUp,
             });
         }
@@ -143,38 +156,63 @@ export function PackageControls({
             </DropdownMenu>
         );
     }
-    if (!actions.length) {
-        return null;
-    }
-    const holdOnly = actions.length === 1 && (actions[0].op === "pin" || actions[0].op === "unpin");
+    const primary = actions.find((action) => action.op === "install" || action.op === "upgrade");
+    const canCheck =
+        installed && !pinned && (store || (managed && manager === "android")) && checkUpdates;
+    const secondary = actions
+        .filter((action) => action !== primary)
+        .toSorted((a, b) => Number(a.op === "remove") - Number(b.op === "remove"));
+    const actionButton = ({ op, label, icon: Icon }: (typeof actions)[number]) => (
+        <Button
+            key={op}
+            data-op={op}
+            value={op}
+            size={op === primary?.op ? "default" : "icon"}
+            variant={op === primary?.op ? "default" : "ghost"}
+            title={label}
+            aria-label={label}
+            onClick={act}
+            disabled={disabled}
+        >
+            <Icon className={op === "remove" ? "danger" : undefined} />
+            {op === primary?.op && label}
+        </Button>
+    );
+    const mainAction = primary ? (
+        actionButton(primary)
+    ) : canCheck ? (
+        <Button variant="outline" disabled={disabled || checking} onClick={canCheck}>
+            <RefreshCw />
+            {t(checking ? "checking" : checked ? "checkAgain" : "checkGlobal")}
+        </Button>
+    ) : (
+        <span
+            className="action-status"
+            title={
+                pinned
+                    ? t(entry.held || uvx ? "heldHint" : npx && managed ? "canUnpin" : "nativePin")
+                    : undefined
+            }
+        >
+            {pinned
+                ? t("protectedVersion") +
+                  " " +
+                  (entry.held || uvx ? "OctoDeck" : managers[manager][0])
+                : t(
+                      actions.some((action) => action.op === "remove")
+                          ? "toolUnavailable"
+                          : "readOnly",
+                  )}
+        </span>
+    );
     return (
-        <div className={holdOnly ? "hold-action" : "primary-actions"}>
-            {store && installed && !entry.latest && !pinned && checkStore && (
-                <Button variant="outline" disabled={disabled || checking} onClick={checkStore}>
-                    <RefreshCw className={checking ? "animate-spin" : ""} />
-                    {t(checking ? "checking" : "checkGlobal")}
-                </Button>
-            )}
-            {actions.map(({ op, label, icon: Icon }) => {
-                const primary = op === "upgrade" || op === "install";
-                return (
-                    <Button
-                        key={op}
-                        data-op={op}
-                        value={op}
-                        size={primary ? "default" : "icon"}
-                        variant={primary ? "default" : "outline"}
-                        title={label}
-                        aria-label={label}
-                        onClick={act}
-                        disabled={disabled}
-                    >
-                        <Icon className={op === "remove" ? "danger" : undefined} />
-                        {primary && (ollama && op === "upgrade" ? t("upgrade") : label)}
-                    </Button>
-                );
-            })}
-        </div>
+        <PackageTools>
+            {mainAction}
+            <>
+                {children}
+                {secondary.map(actionButton)}
+            </>
+        </PackageTools>
     );
 }
 export function CachedVersions({

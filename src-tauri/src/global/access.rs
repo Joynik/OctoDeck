@@ -89,6 +89,23 @@ fn remember(file: &std::path::Path, row: &Access) -> std::io::Result<()> {
         }
     }
 }
+fn folder_state(manager: Manager, path: &std::path::Path) -> Result<&'static str, String> {
+    let state = match fs::read_dir(path) {
+        Ok(_) => "accessible",
+        Err(e)
+            if e.kind() == std::io::ErrorKind::NotFound
+                && manager == Manager::Go
+                && path.ends_with("bin")
+                && path.parent().is_some_and(std::path::Path::is_dir) =>
+        {
+            "noTools"
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => "absent",
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => "denied",
+        Err(e) => return Err(e.to_string()),
+    };
+    Ok(state)
+}
 fn probe(m: Manager, recheck: bool) -> Result<Access, String> {
     let file = marker(m)?;
     if !recheck && let Some(row) = denied(m, &file)? {
@@ -107,12 +124,7 @@ fn probe(m: Manager, recheck: bool) -> Result<Access, String> {
         }
         other => other?,
     };
-    let state = match fs::read_dir(&path) {
-        Ok(_) => "accessible",
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => "absent",
-        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => "denied",
-        Err(e) => return Err(e.to_string()),
-    };
+    let state = folder_state(m, &path)?;
     let row = Access {
         manager: m,
         name,
@@ -152,6 +164,7 @@ pub(crate) async fn disk_access(
                 }
             })
         };
+        let home = storage::home().map_err(|e| e.to_string())?;
         let mut result = Vec::new();
         for m in [
             Manager::Uv,
@@ -180,7 +193,11 @@ pub(crate) async fn disk_access(
                         .cloned()
                 })
             };
-            if let Some(row) = row {
+            if let Some(mut row) = row {
+                // Compact only the UI copy. Inventory and access markers need absolute paths.
+                if let Ok(relative) = std::path::Path::new(&row.path).strip_prefix(&home) {
+                    row.path = PathBuf::from("~").join(relative).display().to_string();
+                }
                 result.push(row);
             }
         }
@@ -209,6 +226,18 @@ pub(crate) async fn disk_settings() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn missing_go_bin_is_distinct_from_missing_workspace() {
+        let root = std::env::temp_dir().join(format!("octodeck-go-{}", std::process::id()));
+        let bin = root.join("bin");
+        assert_eq!(folder_state(Manager::Go, &bin).unwrap(), "absent");
+        fs::create_dir(&root).unwrap();
+        let go = folder_state(Manager::Go, &bin).unwrap();
+        let other = folder_state(Manager::Cargo, &bin).unwrap();
+        fs::remove_dir(&root).unwrap();
+        assert_eq!(go, "noTools");
+        assert_eq!(other, "absent");
+    }
     #[test]
     fn refusal_survives_restart_until_retry() {
         let file = std::env::temp_dir().join(format!("atlas-access-{}.json", std::process::id()));

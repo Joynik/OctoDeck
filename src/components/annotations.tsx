@@ -7,15 +7,15 @@ import { labels } from "@/i18n";
 
 import { current, update, useAnnotations } from "./tag-filter";
 import { Button } from "./ui/button";
+import { ReviewDialog } from "./ui/dialog";
 import { Input } from "./ui/input";
 
 type Props = { lang: number; id?: string };
 function TagForm({ lang, id, name = "", close }: Props & { name?: string; close?: () => void }) {
     const [draft, set] = React.useState(name);
-    const [confirm, ask] = React.useState(false);
+
     const edit = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         set(e.currentTarget.value);
-        ask(false);
     }, []);
     const submit = React.useCallback(
         (e: React.FormEvent) => {
@@ -37,13 +37,6 @@ function TagForm({ lang, id, name = "", close }: Props & { name?: string; close?
         },
         [draft, id, name, close],
     );
-    const remove = React.useCallback(() => {
-        if (confirm) {
-            update(editTag(current(), name, ""));
-        } else {
-            ask(true);
-        }
-    }, [confirm, name]);
     return (
         <form className={id ? "flex items-center gap-2" : "setting"} onSubmit={submit}>
             <Input
@@ -62,17 +55,6 @@ function TagForm({ lang, id, name = "", close }: Props & { name?: string; close?
             >
                 {name ? <Check /> : <Plus />}
             </Button>
-            {name && (
-                <Button
-                    type="button"
-                    size={confirm ? "sm" : "icon"}
-                    variant="ghost"
-                    title={labels.deleteTag[lang]}
-                    onClick={remove}
-                >
-                    {confirm ? labels.deleteTag[lang] : <Trash2 />}
-                </Button>
-            )}
             {close && (
                 <Button
                     type="button"
@@ -104,6 +86,34 @@ export function TagSettings({ lang }: { lang: number }) {
         }
         return map;
     }, [entries]);
+    const [pending, ask] = React.useState<HTMLButtonElement>();
+    const cancel = React.useCallback(() => ask(undefined), []);
+    const remove = React.useCallback(
+        (name: string) => {
+            update(editTag(current(), name, ""));
+            if (name === editing) {
+                close();
+            }
+            cancel();
+        },
+        [editing, close, cancel],
+    );
+    const request = React.useCallback(
+        (event: React.MouseEvent<HTMLButtonElement>) => {
+            const target = event.currentTarget;
+            if (counts.get(target.value)) {
+                ask(target);
+            } else {
+                remove(target.value);
+            }
+        },
+        [counts, remove],
+    );
+    const confirm = React.useCallback(() => {
+        if (pending) {
+            remove(pending.value);
+        }
+    }, [pending, remove]);
     const active = tags.includes(editing) ? editing : "";
     return (
         <>
@@ -111,20 +121,45 @@ export function TagSettings({ lang }: { lang: number }) {
             <TagForm key={active} lang={lang} name={active} close={active ? close : undefined} />
             <div className="tag-cloud">
                 {tags.map((name) => (
-                    <Button
-                        key={name}
-                        variant="outline"
-                        value={name}
-                        onClick={choose}
-                        aria-pressed={active === name}
-                        title={labels.editTag[lang] + " · " + name}
-                    >
-                        <Tag />
-                        <span>{name}</span>
-                        <small>{counts.get(name) ?? 0}</small>
-                    </Button>
+                    <div className="tag-pair" key={name}>
+                        <Button
+                            variant="outline"
+                            value={name}
+                            onClick={choose}
+                            aria-pressed={active === name}
+                            title={labels.editTag[lang] + " · " + name}
+                        >
+                            <Tag />
+                            <span>{name}</span>
+                            <small>{counts.get(name) ?? 0}</small>
+                        </Button>
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            value={name}
+                            onClick={request}
+                            title={labels.deleteTag[lang] + " · " + name}
+                        >
+                            <Trash2 />
+                        </Button>
+                    </div>
                 ))}
             </div>
+            {pending && (
+                <ReviewDialog
+                    lang={lang}
+                    trigger={pending}
+                    cancel={cancel}
+                    confirm={confirm}
+                    title={labels.deleteTag[lang] + " · " + pending.value}
+                    action={labels.deleteTag[lang]}
+                    description={labels.keepPackages[lang]}
+                >
+                    <p>
+                        {labels.tagUsage[lang]} · {counts.get(pending.value)}
+                    </p>
+                </ReviewDialog>
+            )}
         </>
     );
 }

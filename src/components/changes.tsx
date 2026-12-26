@@ -26,14 +26,17 @@ export function ChangeLog({
     lang,
     kind,
     children,
+    back,
     badge,
 }: {
     lang: number;
     kind: number;
     children: React.ReactNode;
+    back?: () => void;
     badge: (p: { cask: boolean }) => React.ReactNode;
 }) {
     const t = (key: keyof typeof labels) => labels[key][lang];
+    const [loading, setLoading] = useState(true);
     const [report, setReport] = useState<Report>();
 
     const [range, setRange] = useState(0);
@@ -41,10 +44,10 @@ export function ChangeLog({
     const [from, start] = useState(() => day(new Date()));
     const [to, end] = useState(() => day(new Date()));
     const refresh = useCallback(() => {
-        setReport(undefined);
+        setLoading(true);
     }, []);
     useEffect(() => {
-        if (report) {
+        if (!loading) {
             return undefined;
         }
         let active = true;
@@ -57,13 +60,18 @@ export function ChangeLog({
             })
             .catch(() => {
                 if (active) {
-                    setReport({ rows: [], incomplete: true });
+                    setReport((old) => ({ rows: old?.rows ?? [], incomplete: true }));
+                }
+            })
+            .finally(() => {
+                if (active) {
+                    setLoading(false);
                 }
             });
         return () => {
             active = false;
         };
-    }, [report]);
+    }, [loading]);
     const now = new Date();
     const last = period ? day(now) : to;
     now.setDate(now.getDate() - period + 1);
@@ -93,16 +101,22 @@ export function ChangeLog({
     });
     return (
         <section className="changes">
-            <PageHeader title={t("changes")} count={count}>
+            <PageHeader
+                back={back}
+                backLabel={t("back")}
+                activity={loading ? t("loading") : ""}
+                title={t("changes")}
+                count={count}
+            >
                 <Button
                     variant="ghost"
                     size="icon"
                     title={t("refresh")}
                     aria-label={t("refresh")}
-                    disabled={!report}
+                    disabled={loading}
                     onClick={refresh}
                 >
-                    <RefreshCw className={!report ? "animate-spin" : ""} />
+                    <RefreshCw />
                 </Button>
             </PageHeader>
             <div className="bar flex-wrap">
@@ -134,9 +148,7 @@ export function ChangeLog({
             <p className="text-muted-foreground mb-3">{t("changesHint")}</p>
             {children}
 
-            {!report ? (
-                <output>{t("loading")}</output>
-            ) : invalid ? null : !rows.length ? (
+            {!report || invalid ? null : !rows.length ? (
                 <EmptyState>{t("empty")}</EmptyState>
             ) : (
                 <div className="scroll">

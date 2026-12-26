@@ -13,6 +13,7 @@ import { Library, Watch } from "./library";
 import { type Manager, managers } from "./managers";
 import { RowIcon } from "./media";
 import { Side, type SideProps } from "./side";
+import { BrewKind } from "./ui/package-tools";
 
 type Release = { date: string; tag: string; body: string };
 type Props = { lang: number; following: string[]; toggle: (repo: string) => void };
@@ -169,17 +170,17 @@ export function News({
                                     · {display}
                                 </small>
                             </span>
-                            {item && (
-                                <span className={item.cask ? "tag cask" : "tag"}>
-                                    {item.cask ? "Cask" : "Formula"}
-                                </span>
-                            )}
+                            {item && <BrewKind cask={item.cask} lang={lang} />}
                         </Button>
                     );
                 })}
             </section>
             {side && (
-                <Side drag={drag} label={labels.release[lang]}>
+                <Side
+                    drag={drag}
+                    label={labels.release[lang]}
+                    activity={current && data === undefined ? labels.loading[lang] : undefined}
+                >
                     <div className="news-reader" key={current}>
                         {current ? (
                             <>

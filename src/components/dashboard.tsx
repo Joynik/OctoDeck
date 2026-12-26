@@ -207,6 +207,7 @@ export default function Dashboard(props: Props) {
         <section className="dashboard">
             <div className="dashboard-inner">
                 <PageHeader
+                    activity={busy ? t("checking") : ""}
                     title={page === 5 ? t("resumeQueue") : (tabs[page] ?? t("dashboard"))}
                 />
                 <div className="maintenance-nav">
@@ -287,7 +288,7 @@ export default function Dashboard(props: Props) {
                                 );
                             })}
                         </div>
-                        <p className="muted">{busy ? t("checking") : t("partialTotals")}</p>
+                        <p className="muted">{t("partialTotals")}</p>
                         <DiskSummary ids={ids} paused={busy} lang={lang} />
                         <div className="bar">
                             <h2>{t("history")}</h2>

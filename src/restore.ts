@@ -27,9 +27,9 @@ async function serial<T>(items: T[], run: (item: T) => Promise<void>) {
     }
     await step();
 }
-export function saveSet(value: PackageSet) {
+export function saveSet(value: PackageSet, previousName = value.name) {
     const data = parseSet(value);
-    const sets = [data, ...saved("packageSets").filter((s) => s.name !== data.name)];
+    const sets = [data, ...saved("packageSets").filter((s) => s.name !== previousName)];
     save("packageSets", sets);
     return sets;
 }

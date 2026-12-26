@@ -455,12 +455,14 @@ appTest(
         expect(facts).toContain("Homebrew1");
         expect(facts).toContain("2401");
         const action = document.querySelector("aside .primary-actions button");
-        expect(action.textContent).toBe("Update");
+        expect(action.textContent).toBe("Reinstall");
         expect(document.querySelector("aside .primary-actions [title=Open]").textContent).toBe("");
         action.click();
         await waitFor(() => document.querySelector('[role="dialog"]'));
         expect(calls.some(([cmd]) => cmd === "manage")).toBe(false);
-        await click("Reinstall");
+        [...document.querySelectorAll('[role="dialog"] button')]
+            .find((b) => b.textContent === "Reinstall")
+            .click();
         await waitFor(() => calls.some(([cmd]) => cmd === "manage"));
         expect(calls.find(([cmd]) => cmd === "manage")[1]).toMatchObject({
             id: "beta",
@@ -2190,4 +2192,266 @@ test("history distinguishes empty search from empty journal", async () => {
     );
     expect(markup).toContain("No matches");
     expect(markup).not.toContain("No operations yet");
+});
+
+appTest("walkthrough shared stars show their state and remove immediately", async () => {
+    document.querySelector("tbody .star").click();
+    await click("Shared favorites");
+    await waitFor(() => document.querySelector(".library-row"));
+    const star = document.querySelector(".library-row .star[aria-pressed=true]");
+    expect(star?.title).toBe("Remove from favorites · Alpha");
+    star.click();
+    await waitFor(() => !document.querySelector(".library-row"));
+});
+
+appTest("walkthrough category navigation supports back and sidebar reentry", async () => {
+    await click("Categories");
+    const enter = async () => {
+        await waitFor(() => document.querySelector(".categories button"));
+        document.querySelector(".categories button").click();
+        await waitFor(() => !document.querySelector(".categories"));
+    };
+    await enter();
+    const back = document.querySelector('.page-header [aria-label="Back"]');
+    expect(back).toBeTruthy();
+    back.click();
+    await enter();
+    await click("Categories");
+    await waitFor(() => document.querySelector(".categories button"));
+});
+
+test("walkthrough Android rechecks without upgrading an unchanged package", async () => {
+    const { createRoot } = await import("react-dom/client");
+    const { createElement } = await import("react");
+    const { PackageControls } = await import("../src/components/global-controls");
+    const box = document.createElement("div");
+    const root = createRoot(box);
+    const checks = [];
+    const actions = [];
+    const render = (latest) =>
+        root.render(
+            createElement(PackageControls, {
+                manager: "android",
+                lang: 0,
+                installed: true,
+                disabled: false,
+                focus: "tools",
+                entry: { id: "tools", current: "1", latest, managed: true, upgradable: !!latest },
+                run: (op) => actions.push(op),
+                checkUpdates: () => checks.push(true),
+            }),
+        );
+    try {
+        render("");
+        await waitFor(() => box.querySelector("button"));
+        expect(box.querySelector("button").textContent).toBe("Check for updates");
+        box.querySelector("button").click();
+        expect(checks).toEqual([true]);
+        expect(actions).toEqual([]);
+        render("2");
+        await waitFor(() => box.querySelector("[data-op=upgrade]"));
+        box.querySelector("[data-op=upgrade]").click();
+        expect(actions).toEqual(["upgrade"]);
+    } finally {
+        root.unmount();
+    }
+});
+
+appTest(
+    "walkthrough delete empty and assigned tags without affecting packages",
+    async () => {
+        await click("Settings");
+        await click("Tags");
+        const field = document.querySelector(".settings form input");
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+            field,
+            "Unused",
+        );
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        await waitFor(() => !document.querySelector(".settings form button").disabled);
+        document.querySelector(".settings form button").click();
+        await waitFor(() => document.querySelector(".tag-cloud").textContent.includes("Unused"));
+        const cloud = document.querySelector(".tag-cloud");
+        const drop = (tag) =>
+            cloud.querySelector('[aria-label="Delete tag everywhere · ' + tag + '"]');
+        expect(drop("Unused")).toBeTruthy();
+        drop("Unused").click();
+        await waitFor(() => !drop("Unused"));
+        expect(document.querySelector("[role=dialog]")).toBeNull();
+        drop("Work").click();
+        await waitFor(() => document.querySelector("[role=dialog]"));
+        expect(document.querySelector("[role=dialog]").textContent).toContain("1");
+        await click("Cancel");
+        drop("Work").click();
+        await waitFor(() => document.querySelector("[role=dialog]"));
+        document.querySelector(".review-footer button:last-child").click();
+        await waitFor(() => !drop("Work"));
+        const { saved } = await import("../src/preferences");
+        expect(saved("annotations").tags).toEqual([]);
+        expect(saved("annotations").entries["brew:false:alpha"]?.tags ?? []).toEqual([]);
+        expect(calls.some(([cmd]) => cmd === "manage")).toBe(false);
+    },
+    { tagged: true },
+);
+
+appTest(
+    "walkthrough collections can be renamed and deleted separately from snapshots",
+    async () => {
+        await click("Settings");
+        await waitFor(() => document.querySelector(".settings-nav"));
+        expect(document.querySelector('.settings-nav [value="collections"]')).toBeTruthy();
+        await click("Collections");
+        await waitFor(() => document.querySelector('.settings button[value="collection"]'));
+        const name = async (value) => {
+            const field = document.querySelector('input[placeholder="Name"]');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+                field,
+                value,
+            );
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+            await waitFor(
+                () => !document.querySelector('.settings button[value="collection"]').disabled,
+            );
+        };
+        await name("Personal");
+        await click("Create collection");
+        await click("Rename");
+        await name("Personal tools");
+        await click("Save");
+        await waitFor(
+            () => document.querySelector(".library-grid h2")?.textContent === "Personal tools",
+        );
+        await click("Snapshots");
+        await waitFor(() => document.querySelector('.settings button[value="snapshot"]'));
+        expect(document.querySelector(".settings section").textContent).not.toContain(
+            "Personal tools",
+        );
+        await click("Collections");
+        await click("Personal tools");
+        await click("Delete from library");
+        await waitFor(() => document.querySelector(".review-footer"));
+        document.querySelector(".review-footer button:last-child").click();
+        await waitFor(
+            () =>
+                !document.querySelector(".settings section").textContent.includes("Personal tools"),
+        );
+        const { saved } = await import("../src/preferences");
+        expect(saved("packageSets").some((s) => s.name.startsWith("Personal"))).toBe(false);
+    },
+);
+
+test("walkthrough short searches rank names before descriptions and keep installed Casks", async () => {
+    const { createElement } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { useBrewFilter } = await import("../src/brew-filter");
+    const { useGlobalRows } = await import("../src/components/use-global-rows");
+    const box = document.createElement("div");
+    const root = createRoot(box);
+    const packages = [
+        { ...pkg, name: "A desk", id: "desk", description: "Ola collaborative work", current: "" },
+        { ...extra, name: "Ollama", id: "ollama" },
+        { ...pkg, name: "Ollama", id: "ollama", current: "" },
+        { ...extra, name: "Ollama", id: "homebrew/cask/ollama", current: "1" },
+        { ...pkg, name: "Solar", id: "solar" },
+        { ...pkg, name: "Ola tools", id: "ola-tools" },
+        { ...pkg, name: "Ola", id: "ola" },
+    ];
+    const items = packages
+        .filter((p) => !p.cask)
+        .map((p) => Object.assign({}, p, { detail: p.description }));
+    function Results() {
+        const { filtered } = useBrewFilter({
+            packages,
+            installed: [],
+            updates: [],
+            favorites: [],
+            browsing: true,
+            tab: 2,
+            query: "  oLa ",
+            sort: 1,
+            exclusions: new Set(),
+        });
+        const { rows: globalRows } = useGlobalRows(
+            "cargo",
+            "installed",
+            { items, notice: "" },
+            undefined,
+            "Ola",
+        );
+        return createElement(
+            "div",
+            null,
+            JSON.stringify([filtered.map((p) => p.id), globalRows.map((p) => p.id)]),
+        );
+    }
+    try {
+        root.render(createElement(Results));
+        await waitFor(() => box.textContent);
+        const [brew, cargo] = JSON.parse(box.textContent);
+        expect(brew).toEqual([
+            "ola",
+            "ola-tools",
+            "homebrew/cask/ollama",
+            "ollama",
+            "solar",
+            "desk",
+        ]);
+        expect(cargo).toEqual(["ola", "ola-tools", "ollama", "solar", "desk"]);
+    } finally {
+        root.unmount();
+    }
+});
+
+appTest(
+    "walkthrough completed jobs stay in the bottom bar and never spill into the inspector",
+    async () => {
+        await click("Mac App Store");
+        await waitFor(() => document.querySelector("aside [data-op=upgrade]")?.disabled === false);
+        document.querySelector("aside [data-op=upgrade]").click();
+        await click("Confirm");
+        await waitFor(() => document.querySelector("aside .package-heading"));
+        expect(document.querySelector("aside .result")).toBeNull();
+        await click("Last operation");
+        await waitFor(() => document.querySelector(".command-output"));
+        expect(document.querySelector(".command-output").textContent).toContain("Mac App Store");
+    },
+);
+
+appTest(
+    "walkthrough dependency back restores the original package and tag",
+    async () => {
+        const selector = '[role="combobox"][aria-label="Tags"]';
+        await waitFor(() => document.querySelector(selector));
+        document
+            .querySelector(selector)
+            .dispatchEvent(new win.KeyboardEvent("keydown", { key: "#", bubbles: true }));
+        await waitFor(() => document.querySelector(selector)?.textContent.includes("#Work"));
+        const link = 'aside .relation [data-id="false:libdemo"]';
+        await waitFor(() => document.querySelector(link));
+        document.querySelector(link).click();
+        await waitFor(() =>
+            document.querySelector('tr[data-id="false:libdemo"][data-state="selected"]'),
+        );
+        document.querySelector('.page-header [aria-label="Back"]').click();
+        await waitFor(() => document.querySelector(selector)?.textContent.includes("#Work"));
+        expect(document.querySelector('tr[data-state="selected"]').dataset.id).toBe("false:alpha");
+    },
+    { tagged: true },
+);
+
+test("walkthrough pin badges explain who controls an installation and distinguish rustup roles", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { PinBadge } = await import("../src/components/ui/package-tools");
+    const render = (manager, item) =>
+        renderToStaticMarkup(createElement(PinBadge, { manager, item, lang: 0 }));
+    expect(render("uv", { pinned: true, origin: "==2.3" })).toContain("uv tool ·");
+    expect(render("uv", { pinned: true, origin: "==2.3" })).toContain("==2.3");
+    expect(render("uv", { pinned: true, held: true })).toContain("OctoDeck ·");
+    expect(render("rustup", { protected: true, detail: "stable (active, default)" })).toContain(
+        "Active",
+    );
+    expect(render("rustup", { protected: true, detail: "stable (active, default)" })).toContain(
+        "Default",
+    );
 });

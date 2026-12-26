@@ -41,18 +41,19 @@ export function GlobalBatch({
     const [busy, wait] = React.useState(false);
     const t = (key: keyof typeof labels) => labels[key][lang];
     useIssue(t("upgradeSelected") + " · " + manager, error);
-    const eligible = React.useMemo(
+    const candidates = React.useMemo(
         () =>
             rows
                 .map(resolve)
                 .filter(
                     (p) =>
-                        p.latest &&
-                        !p.pinned &&
-                        !reserved.has(jobKey(p.id)) &&
-                        (manager === "mas" || (p.managed && p.upgradable)),
+                        p.latest && !p.pinned && (manager === "mas" || (p.managed && p.upgradable)),
                 ),
-        [rows, resolve, manager, reserved, jobKey],
+        [rows, resolve, manager],
+    );
+    const eligible = React.useMemo(
+        () => candidates.filter((p) => !reserved.has(jobKey(p.id))),
+        [candidates, reserved, jobKey],
     );
     const toggle = React.useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         const id = e.currentTarget.value;
@@ -78,8 +79,8 @@ export function GlobalBatch({
         [],
     );
     const size = 50;
-    const page = Math.min(cursor, Math.max(0, Math.ceil(eligible.length / size) - 1));
-    const visible = eligible.slice(page * size, (page + 1) * size);
+    const page = Math.min(cursor, Math.max(0, Math.ceil(candidates.length / size) - 1));
+    const visible = candidates.slice(page * size, (page + 1) * size);
     const cancel = React.useCallback(() => set([]), []);
     const clear = React.useCallback(() => {
         pick([]);
@@ -107,7 +108,7 @@ export function GlobalBatch({
         }
     }, [ready, disabled, clear, manager, python, plans, submit, invalidate]);
     const all = React.useCallback(() => pick(eligible.map((p) => p.id)), [eligible]);
-    if (!eligible.length) {
+    if (!candidates.length) {
         return null;
     }
     return (
@@ -120,7 +121,7 @@ export function GlobalBatch({
                     <PackageTable
                         lang={lang}
                         selectLabel={t("pickAll")}
-                        disabled={busy}
+                        disabled={busy || !eligible.length}
                         checked={
                             !selected.length
                                 ? false
@@ -134,9 +135,9 @@ export function GlobalBatch({
                             <PackageLine
                                 key={p.id}
                                 id={p.id}
-                                disabled={busy}
+                                disabled={busy || reserved.has(jobKey(p.id))}
                                 onToggle={toggle}
-                                checked={keys.has(p.id)}
+                                checked={!reserved.has(jobKey(p.id)) && keys.has(p.id)}
                                 name={p.name}
                                 source={managers[manager][0]}
                                 manager={manager}
@@ -147,7 +148,7 @@ export function GlobalBatch({
                         ))}
                     </PackageTable>
                     <PageControls
-                        total={eligible.length}
+                        total={candidates.length}
                         page={page}
                         change={move}
                         lang={lang}
@@ -155,7 +156,11 @@ export function GlobalBatch({
                     />
                     <SelectionBar
                         count={selected.length}
-                        outside={selected.length - visible.filter((p) => keys.has(p.id)).length}
+                        outside={
+                            selected.length -
+                            visible.filter((p) => keys.has(p.id) && !reserved.has(jobKey(p.id)))
+                                .length
+                        }
                         lang={lang}
                         disabled={busy || disabled}
                         clear={clear}

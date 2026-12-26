@@ -7,6 +7,7 @@ import {
     GitFork,
     History,
     Pin,
+    PinOff,
     RefreshCw,
     SkipForward,
     Trash2,
@@ -19,6 +20,7 @@ import { installedVersion, key as packageKey, type Package } from "@/brew-packag
 import { Button } from "@/components/ui/button";
 import { labels } from "@/i18n";
 import { dependencyIndex } from "@/package-status";
+import { saved } from "@/preferences";
 
 import type { Submit } from "./operation-queue";
 import { DialogSurface } from "./ui/dialog";
@@ -27,7 +29,7 @@ import { UpdateEye } from "./update-eye";
 
 type Item = Package;
 type Props = {
-    manual?: boolean;
+    placement?: "menu" | "primary" | "shortcuts";
     item: Item;
     installed: Item[];
     excluded: boolean;
@@ -45,7 +47,7 @@ type Props = {
 type Action = "pin" | "unpin" | "reinstall" | "uninstall" | "purge";
 
 export function PackageActions({
-    manual,
+    placement,
     item,
     excluded,
     toggleExclude,
@@ -177,10 +179,34 @@ export function PackageActions({
     );
     return (
         <>
-            {manual ? (
-                <Button disabled={!canSubmit} onClick={askReinstall}>
+            {placement === "shortcuts" && current && (
+                <>
+                    <Button
+                        size="icon"
+                        variant="ghost"
+                        disabled={!canSubmit}
+                        onClick={togglePin}
+                        title={t(pinned ? "unpin" : "pin")}
+                    >
+                        {pinned ? <PinOff /> : <Pin />}
+                    </Button>
+                    {!pinned && (
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            disabled={busy || !!dependents.length || preparing}
+                            onClick={previewRemoval}
+                            title={t("remove")}
+                        >
+                            <Trash2 className="danger" />
+                        </Button>
+                    )}
+                </>
+            )}
+            {placement === "primary" ? (
+                <Button disabled={!canSubmit || busy} onClick={askReinstall}>
                     <RefreshCw />
-                    {t("upgrade")}
+                    {t("reinstall")}
                 </Button>
             ) : (
                 <DropdownMenu label={t("actions") + " · " + item.name} icon={Ellipsis}>
@@ -190,7 +216,13 @@ export function PackageActions({
                     {(!item.current || (item.outdated && !pinned && !excluded)) && (
                         <Entry disabled={!canSubmit} onSelect={change}>
                             <Download />
-                            {t(item.current ? "upgrade" : "install")}
+                            {t(
+                                !item.current
+                                    ? "install"
+                                    : cask && saved("caskReinstall") === 1
+                                      ? "reinstall"
+                                      : "upgrade",
+                            )}
                         </Entry>
                     )}
                     <Entry disabled={busy || pinned} onSelect={versions}>
@@ -224,14 +256,14 @@ export function PackageActions({
                                 </>
                             )}
                             <Entry onSelect={togglePin} disabled={!canSubmit}>
-                                <Pin />
+                                {pinned ? <PinOff /> : <Pin />}
                                 {t(pinned ? "unpin" : "pin")}
                             </Entry>
                             {!pinned && (
                                 <>
                                     <Entry onSelect={askReinstall} disabled={!canSubmit}>
                                         <RefreshCw />
-                                        {t(item.possible_update ? "upgrade" : "reinstall")}
+                                        {t("reinstall")}
                                     </Entry>
                                     <Entry
                                         className="danger"

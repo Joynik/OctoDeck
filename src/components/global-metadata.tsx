@@ -108,7 +108,6 @@ export const GlobalMetadata = React.memo(function Metadata({
         <>
             {skills && item.summary && <p>{item.summary}</p>}
             {skills && item.path && !item.managed && <p className="muted">{t("localSkill")}</p>}
-            {!skills && !store && (!item.managed || bunx) && <small>{t("readOnly")}</small>}
             {!store &&
                 !(skills && !item.managed) &&
                 item.current &&
@@ -116,7 +115,7 @@ export const GlobalMetadata = React.memo(function Metadata({
                     item.protected ||
                     item.pinned ||
                     !item.managed ||
-                    !item.upgradable) && (
+                    (!item.upgradable && manager !== "android")) && (
                     <p className="muted">
                         {t(
                             item.held
@@ -124,7 +123,9 @@ export const GlobalMetadata = React.memo(function Metadata({
                                 : item.protected
                                   ? "protectedHint"
                                   : item.pinned
-                                    ? "nativePin"
+                                    ? (npx && item.managed) || uvx
+                                        ? "canUnpin"
+                                        : "nativePin"
                                     : manager === "pip"
                                       ? "pipReadOnly"
                                       : "restrictedSource",
@@ -159,7 +160,10 @@ export const GlobalMetadata = React.memo(function Metadata({
                     )}
                 </dl>
             )}
-            {item.detail && (item.current || !registry) && <p>{item.detail}</p>}
+            {item.detail &&
+                item.detail !== item.name &&
+                !item.protected &&
+                (item.current || !registry) && <p>{item.detail}</p>}
             {registry && !publicItem && (
                 <Button variant="outline" size="sm" onClick={approve}>
                     {t("lookupPublic")} ·{" "}

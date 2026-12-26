@@ -3,6 +3,7 @@ import * as React from "react";
 
 import { labels, message } from "@/i18n";
 import { useSettingsIssue } from "@/issues";
+import { rankedPackages } from "@/package-search";
 import { save, saved } from "@/preferences";
 
 import Choice from "./choice";
@@ -156,11 +157,11 @@ export default function Remote({ lang, submit }: { lang: number; submit: Submit 
         },
         [],
     );
-    const rows = items?.filter((p) => p.id.toLowerCase().includes(query.trim().toLowerCase()));
+    const rows = items && rankedPackages(items, query.trim().toLowerCase());
     return (
         <div className="settings-tool">
             <div className="dashboard-inner">
-                <PageHeader title={t("remote")}></PageHeader>
+                <PageHeader title={t("remote")} activity={busy ? t("checking") : ""} />
                 <p>{t("sshHint")}</p>
                 <div className="bar">
                     <Input
@@ -179,7 +180,7 @@ export default function Remote({ lang, submit }: { lang: number; submit: Submit 
                         {h}
                     </Button>
                 ))}
-                {busy && <output>{t("checking")}</output>}
+
                 {items && (
                     <>
                         <h2>Homebrew · {host}</h2>

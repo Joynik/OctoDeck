@@ -8,6 +8,7 @@ import { tapPackages } from "@/tap-packages";
 
 import { RowIcon } from "./media";
 import { Button } from "./ui/button";
+import { BrewKind } from "./ui/package-tools";
 import { EmptyState } from "./ui/selection";
 export function TapContents({
     tap,
@@ -69,9 +70,7 @@ export function TapContents({
                         <span className="row-copy">
                             <span>
                                 <b>{item?.name.split("/").at(-1) ?? name}</b>{" "}
-                                <span className={cask ? "tag cask" : "tag"}>
-                                    {cask ? "Cask" : "Formula"}
-                                </span>
+                                <BrewKind cask={cask} lang={lang} />
                             </span>
                             <small>
                                 {item?.description || item?.id || tap.name + "/" + name}

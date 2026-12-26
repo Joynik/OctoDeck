@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { CircleArrowUp, Download, Pin, RefreshCw, Search, Star } from "lucide-react";
+import { CircleArrowUp, Download, RefreshCw, Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 import * as React from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -35,6 +35,7 @@ import { TagFilter } from "./tag-filter";
 import { Button } from "./ui/button";
 import { DialogSurface } from "./ui/dialog";
 import { Input } from "./ui/input";
+import { FavoriteButton, InstalledShortcut, PinBadge } from "./ui/package-tools";
 import {
     Select,
     SelectContent,
@@ -100,7 +101,7 @@ function SiblingMatches({ siblings, visit, interpreter, query }: Scope & { query
         [query, visit, siblings, interpreter],
     );
     return (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex min-h-7 shrink-0 gap-1 overflow-x-auto">
             {siblings.map((m) =>
                 counts[m] ? (
                     <Button variant="ghost" size="sm" key={m} value={m} onClick={open}>
@@ -112,6 +113,8 @@ function SiblingMatches({ siblings, visit, interpreter, query }: Scope & { query
     );
 }
 export function GlobalPackages({
+    activeKeys,
+    back,
     siblings,
     visit,
     interpreter,
@@ -135,6 +138,8 @@ export function GlobalPackages({
 }: Scope &
     Locale &
     SideProps & {
+        activeKeys?: string[];
+        back?: () => void;
         submit: Submit;
         reserved: Set<string>;
         invalidateManager: (manager: Manager) => void;
@@ -162,7 +167,6 @@ export function GlobalPackages({
     }, [pageKey, catalog, query, focus]);
     const [plan, preview] = useState<Plan>();
 
-    const [message, report] = useState("");
     const [error, fail] = useState("");
     const [pending, wait] = useState(true);
     const [checking, markChecking] = useState(false);
@@ -266,21 +270,19 @@ export function GlobalPackages({
         (repo: string) => toggle(following.includes(repo) ? repo : prefix + repo),
         [following, prefix, toggle],
     );
-    const [manualRefresh, refreshing] = useState(false);
+    const [preparing, prepare] = useState(false);
     const refresh = useCallback(() => {
         wait(true);
         preview(undefined);
-        report("");
-        refreshing(true);
-        void load(shouldCheck).finally(() => refreshing(false));
-    }, [load, shouldCheck]);
+
+        void load(shouldCheck || (browse && (store || manager === "android")));
+    }, [load, shouldCheck, browse, store, manager]);
     const edit = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         selection.current++;
         search(e.target.value);
         preview(undefined);
         results(undefined);
         select("");
-        report("");
     }, []);
     const lookup = useCallback(
         async (e: React.FormEvent) => {
@@ -344,7 +346,7 @@ export function GlobalPackages({
             selection.current++;
             select(e.currentTarget.dataset.id ?? "");
             preview(undefined);
-            report("");
+
             reveal();
         },
         [reveal],
@@ -362,7 +364,7 @@ export function GlobalPackages({
             const selected = ++selection.current;
             select(rowId);
             preview(undefined);
-            report("");
+
             reveal();
             if (op === "details") {
                 return;
@@ -386,6 +388,7 @@ export function GlobalPackages({
             fail("");
             wait(true);
             try {
+                prepare(true);
                 const command = await invoke<string>("global_action", {
                     python: data?.python?.selected,
                     manager,
@@ -410,6 +413,7 @@ export function GlobalPackages({
                     fail(String(err));
                 }
             } finally {
+                prepare(false);
                 wait(false);
             }
         },
@@ -478,13 +482,13 @@ export function GlobalPackages({
                         invalidateManager(manager);
                     }
                 });
-                report(output || labels.done[lang]);
+
                 if (plan.op === "check") {
                     recordSkillCheck(data?.items, output);
                 }
             },
         });
-    }, [plan, submit, manager, python, lang, data, invalidateManager, jobKey, reserved]);
+    }, [plan, submit, manager, python, data, invalidateManager, jobKey, reserved]);
     const missed = error.startsWith("unchecked: ")
         ? error.slice("unchecked: ".length).split(", ")
         : (bunx || npx) && error.startsWith("npm view: ")
@@ -512,6 +516,8 @@ export function GlobalPackages({
                             ? t("stale")
                             : error,
     );
+    const showInstalled = useCallback(() => visit(manager, "installed"), [visit, manager]);
+    const noUpdates = updates && checked && !error && !query && !tagFilter.index && !rows.length;
     const disabled = pending;
     const actionsDisabled = disabled || !verified;
     const hint = ollama
@@ -526,7 +532,13 @@ export function GlobalPackages({
     return (
         <>
             <section className="global-packages">
-                <PageHeader title={t(viewLabel(manager, view))} count={rows.length}>
+                <PageHeader
+                    activity={(pending || checking) && !preparing ? t("checking") : ""}
+                    back={back}
+                    backLabel={t("back")}
+                    title={t(viewLabel(manager, view))}
+                    count={rows.length}
+                >
                     {ollama && error === "ollamaOffline" && (
                         <StartOllama lang={lang} ready={refresh} />
                     )}
@@ -539,7 +551,7 @@ export function GlobalPackages({
                             onClick={refresh}
                             disabled={disabled || checking}
                         >
-                            <RefreshCw className={manualRefresh ? "animate-spin" : ""} />
+                            <RefreshCw />
                         </Button>
                     )}
                 </PageHeader>
@@ -693,13 +705,13 @@ export function GlobalPackages({
                 )}
                 {skills && updates && !checked && <p>{t("skillCheck")}</p>}
                 {store && <p>{t("storeHint")}</p>}
-                {(pending || checking) && <output>{t("checking")}</output>}
+
                 {!rows.length &&
                     !pending &&
                     !error &&
                     (!browse || catalog) &&
                     !(skills && updates && !checked) && (
-                        <EmptyState>{t(updates && checked ? "nothing" : "empty")}</EmptyState>
+                        <EmptyState>{t(noUpdates ? "fresh" : "empty")}</EmptyState>
                     )}
                 <InventoryScroll ready={rows.length > 0} route={pageKey} filter={query}>
                     {!!rows.length && (
@@ -743,22 +755,22 @@ export function GlobalPackages({
                                                         <div>
                                                             <b title={p.name}>{p.name}</b>
                                                             {ollama && p.origin && (
-                                                                <span className="tag">
+                                                                <span
+                                                                    className="tag"
+                                                                    title={
+                                                                        t("downloadSource") +
+                                                                        " · " +
+                                                                        p.origin
+                                                                    }
+                                                                >
                                                                     {p.origin}
                                                                 </span>
                                                             )}
-                                                            {(p.pinned || p.protected) && (
-                                                                <span className="tag pinned">
-                                                                    <Pin />
-                                                                    {t(
-                                                                        p.held
-                                                                            ? "localHold"
-                                                                            : p.protected
-                                                                              ? "protectedTool"
-                                                                              : "pinned",
-                                                                    )}
-                                                                </span>
-                                                            )}
+                                                            <PinBadge
+                                                                manager={manager}
+                                                                item={p}
+                                                                lang={lang}
+                                                            />
                                                         </div>
                                                         <small>
                                                             {p.detail ||
@@ -781,17 +793,13 @@ export function GlobalPackages({
                                             </TableCell>
                                             <TableCell>
                                                 <div className="row-actions">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="star"
-                                                        aria-label={t("favorites") + " · " + p.name}
-                                                        aria-pressed={favorite}
+                                                    <FavoriteButton
+                                                        lang={lang}
+                                                        active={favorite}
                                                         value={keyFor(manager, p)}
+                                                        name={p.name}
                                                         onClick={star}
-                                                    >
-                                                        <Star />
-                                                    </Button>
+                                                    />
                                                     <PackageControls
                                                         menu
                                                         entry={entry}
@@ -819,7 +827,15 @@ export function GlobalPackages({
                 </InventoryScroll>
             </section>
             {side && (
-                <Side label={t("details")} drag={drag}>
+                <Side
+                    label={t("details")}
+                    drag={drag}
+                    activity={
+                        preparing || (item && activeKeys?.includes(jobKey(item.id)))
+                            ? t("updating")
+                            : undefined
+                    }
+                >
                     <div className="tool-info">
                         {plan ? (
                             <div className="plan">
@@ -851,34 +867,35 @@ export function GlobalPackages({
                             </div>
                         ) : (
                             <>
-                                {message && <pre className="result">{message}</pre>}
+                                {!item &&
+                                    !pending &&
+                                    (noUpdates ? (
+                                        <InstalledShortcut
+                                            lang={lang}
+                                            manager={manager}
+                                            open={showInstalled}
+                                        />
+                                    ) : (
+                                        <EmptyState>{t("choosePackage")}</EmptyState>
+                                    ))}
                                 {item && (
                                     <>
                                         <div className="package-heading">
                                             <ManagerIcon manager={manager} original={original} />
                                             <h2>{item.name}</h2>
-                                            <Button
-                                                size="icon"
-                                                variant="ghost"
-                                                title={t("favorites")}
-                                                aria-label={t("favorites")}
-                                                value={keyFor(manager, item)}
-                                                aria-pressed={starred.has(keyFor(manager, item))}
-                                                onClick={star}
-                                            >
-                                                <Star />
-                                            </Button>
-                                            <Watch
-                                                id={keyFor(manager, item)}
-                                                lang={lang}
-                                                following={following}
-                                                toggle={toggle}
-                                            />
+                                            {item.protected && (
+                                                <div className="package-badges">
+                                                    <PinBadge
+                                                        manager={manager}
+                                                        item={item}
+                                                        lang={lang}
+                                                    />
+                                                </div>
+                                            )}
                                             <PackageControls
                                                 entry={item}
-                                                checkStore={
-                                                    store && shouldCheck ? refresh : undefined
-                                                }
+                                                checkUpdates={refresh}
+                                                checked={checked}
                                                 checking={checking || pending}
                                                 focus={raw?.id ?? item.id}
                                                 manager={manager}
@@ -891,7 +908,20 @@ export function GlobalPackages({
                                                 }
                                                 lang={lang}
                                                 run={run}
-                                            />
+                                            >
+                                                <FavoriteButton
+                                                    lang={lang}
+                                                    active={starred.has(keyFor(manager, item))}
+                                                    value={keyFor(manager, item)}
+                                                    onClick={star}
+                                                />
+                                                <Watch
+                                                    id={keyFor(manager, item)}
+                                                    lang={lang}
+                                                    following={following}
+                                                    toggle={toggle}
+                                                />
+                                            </PackageControls>
                                         </div>
                                         {uvx && item.managed && item.cached && (
                                             <CachedVersions

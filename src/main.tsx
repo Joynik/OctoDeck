@@ -14,12 +14,10 @@ import {
     List,
     PanelLeft,
     PanelRight,
-    Pin,
     RefreshCw,
     Search,
     Settings,
     SlidersHorizontal,
-    Star,
 } from "lucide-react";
 import * as React from "react";
 import { useCallback, useMemo, useState } from "react";
@@ -43,10 +41,17 @@ import {
     sidebarKey,
     type View,
 } from "@/components/managers";
-import { QueueBar, useOperationQueue } from "@/components/operation-queue";
+import { LastOperation, QueueBar, useOperationQueue } from "@/components/operation-queue";
 import { Side } from "@/components/side";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+    BrewKind,
+    FavoriteButton,
+    InstalledShortcut,
+    PackageTools,
+    PinBadge,
+} from "@/components/ui/package-tools";
 import { PageHeader } from "@/components/ui/page-header";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { UpdateEye } from "@/components/update-eye";
@@ -63,7 +68,7 @@ import { useDiscovery } from "./brew-discovery";
 import { useBrewFilter } from "./brew-filter";
 import { useBrewInventory } from "./brew-inventory";
 import { useBrewNavigation } from "./brew-navigation";
-import { installedVersion, key, type Package } from "./brew-package";
+import { feedKey, feedToken, installedVersion, key, type Package } from "./brew-package";
 import { useBrewSources } from "./brew-sources";
 import FilterPanel from "./components/brew-filters";
 import type { FilterChange } from "./components/brew-filters";
@@ -84,10 +89,6 @@ import { useChecks } from "./use-checks";
 import { useUpdatePolicy } from "./use-update-policy";
 
 type Key = keyof typeof labels;
-const badge = (p: { cask: boolean }) => (
-    <span className={p.cask ? "tag cask" : "tag"}>{p.cask ? "Cask" : "Formula"}</span>
-);
-
 const Console = React.lazy(async () => ({
     default: (await import("./components/console")).Console,
 }));
@@ -163,6 +164,9 @@ function App({
         setHideInstalled,
         tab,
         restore,
+        descend,
+        ascend,
+        nested,
     } = useBrewNavigation();
     const appearance = useAppearance();
     const [override, changeMode] = useState<{ base: number; mode: number }>();
@@ -321,6 +325,10 @@ function App({
     const queuedBrew = queue.current?.manager === "brew";
     const brewOccupied = !!baseBusy || queuedBrew;
     const t = (k: Key) => labels[k][lang];
+    const badge = useCallback(
+        (p: { cask: boolean }) => <BrewKind lang={lang} cask={p.cask} />,
+        [lang],
+    );
     const [picked, pick] = useState<string[]>([]);
     const [previousReservations, rememberReservations] = useState(reserved);
     if (previousReservations !== reserved) {
@@ -467,7 +475,7 @@ function App({
         windowDays,
         growth,
     );
-    const { tagFilter, filtered, grouped, overview, totals } = useBrewFilter({
+    const { tagFilter, filtered, grouped, overview, totals, catalogCount } = useBrewFilter({
         globalPage,
         changes,
         news,
@@ -665,8 +673,10 @@ function App({
         },
         [openWorkspace, showSettings, restore],
     );
+    const [managerTrail, setManagerTrail] = useState<{ manager: Manager; view: View }[]>([]);
     const switchManager = useCallback(
-        (destination: Manager, next: View) => {
+        (destination: Manager, next: View, trail: typeof managerTrail = []) => {
+            setManagerTrail(trail);
             openWorkspace();
             showSettings(false);
             chooseManager(destination);
@@ -677,6 +687,18 @@ function App({
         },
         [openWorkspace, chooseManager, showSettings, navigate],
     );
+    const followManager = useCallback(
+        (destination: Manager, next: View) => {
+            switchManager(destination, next, [...managerTrail.slice(-31), { manager, view }]);
+        },
+        [manager, view, managerTrail, switchManager],
+    );
+    const previousManager = useCallback(() => {
+        const previous = managerTrail.at(-1);
+        if (previous) {
+            switchManager(previous.manager, previous.view, managerTrail.slice(0, -1));
+        }
+    }, [managerTrail, switchManager]);
     const changeManagers = useCallback(
         (next: Group[]) => {
             if (!next.length || writing || (busy && next.includes("brew") !== brewEnabled)) {
@@ -685,6 +707,7 @@ function App({
             setEnabled(next);
             save("enabledManagers", next);
             if (!next.includes(groupFor(manager))) {
+                setManagerTrail([]);
                 chooseManager(membersFor(next[0], availability)[0]);
                 setView("installed");
                 if (next[0] === "brew") {
@@ -734,20 +757,42 @@ function App({
     const adoptApps = useCallback(
         (path: string) => {
             chooseManager("brew");
-            navigate(pages.indexOf("adopt"));
+            descend(pages.indexOf("adopt"));
             setAdoptionPath(path);
         },
-        [chooseManager, navigate],
+        [chooseManager, descend],
     );
     const libraryIds = useMemo(
         () => enabled.flatMap((g) => membersFor(g, availability)),
         [enabled, availability],
     );
+    const back = useCallback(() => {
+        if (grouped && !overview) {
+            changeGroup(0);
+            setQuery("");
+            select("");
+            return;
+        }
+        const previous = ascend();
+        if (previous?.tab === 0) {
+            clearTags(previous.tag, "0");
+            changeMode({ base: defaultMode, mode: previous.mode });
+        }
+    }, [grouped, overview, changeGroup, setQuery, select, ascend, clearTags, defaultMode]);
+    const openShelf = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => descend(Number(e.currentTarget.value)),
+        [descend],
+    );
     const switchTab = useCallback(
         function (e: React.MouseEvent<HTMLButtonElement>) {
-            navigate(Number(e.currentTarget.value));
+            const next = Number(e.currentTarget.value);
+            if (next === tab && grouped && !overview) {
+                back();
+            } else {
+                navigate(next);
+            }
         },
-        [navigate],
+        [navigate, tab, grouped, overview, back],
     );
     const [manualRefresh, refreshing] = useState(false);
     const refresh = useCallback(
@@ -860,7 +905,7 @@ function App({
         () => [
             installed.length,
             updates.length,
-            catalog ? packages.length : null,
+            catalog ? catalogCount : null,
             null,
             null,
             null,
@@ -878,7 +923,7 @@ function App({
             installed.length,
             updates.length,
             catalog,
-            packages.length,
+            catalogCount,
             favorites.length,
             following.length,
         ],
@@ -891,7 +936,7 @@ function App({
                 return;
             }
             clearTags(0, "0");
-            navigate(0, true);
+            descend(0, tagFilter.index, installMode);
             changeMode({ base: defaultMode, mode: 0 });
             setPage(Math.floor(position / pageSize));
             select(id);
@@ -911,8 +956,9 @@ function App({
                 document.querySelector("aside")?.scrollTo?.(0, 0);
             });
         },
-        [select, setPage, installed, navigate, defaultMode, clearTags],
+        [select, setPage, installed, descend, tagFilter.index, installMode, defaultMode, clearTags],
     );
+    const showInstalled = useCallback(() => navigate(0), [navigate]);
     const goUpdates = useCallback(() => navigate(1), [navigate]);
     const title = pages[tab];
     const { hidden, toggleSection } = appearance;
@@ -969,29 +1015,19 @@ function App({
             .join("\n"),
     );
 
-    const star = (p: Package) => {
-        const active = favorites.includes(key(p)),
-            label = t(active ? "unfavorite" : "addFavorite");
-        return (
-            <Button
-                aria-pressed={active}
-                size="icon"
-                variant="ghost"
-                title={label}
-                aria-label={label}
-                className="star"
-                value={key(p)}
-                onClick={flipFavorite}
-            >
-                <Star />
-            </Button>
-        );
-    };
-    const menu = (p: Package, manual = false) => (
+    const star = (p: Package) => (
+        <FavoriteButton
+            active={favorites.includes(key(p))}
+            value={key(p)}
+            onClick={flipFavorite}
+            lang={lang}
+        />
+    );
+    const menu = (p: Package, placement: "primary" | "shortcuts" | "menu" = "menu") => (
         <React.Suspense fallback={null}>
             <PackageActions
-                key={"actions:" + key(p) + ":" + p.current + ":" + p.latest}
-                manual={manual}
+                key={placement + ":" + key(p) + ":" + p.current + ":" + p.latest}
+                placement={placement}
                 item={p}
                 installed={installed}
                 lang={lang}
@@ -1042,12 +1078,7 @@ function App({
                         </span>
                     )}
                     {p.dependency && <small title={t("dependency")}>↳</small>}
-                    {p.pinned && (
-                        <span className="tag pinned">
-                            <Pin />
-                            {t("pinned")}
-                        </span>
-                    )}
+                    <PinBadge manager="brew" item={p} lang={lang} />
                 </div>
                 {p.possible_update ? (
                     <small className="caution" title={t("possibleHint")}>
@@ -1066,14 +1097,15 @@ function App({
         >
             {tab === 12 ? (
                 growth ? (
-                    Number(feed[key(p)]).toLocaleString(undefined, { signDisplay: "exceptZero" }) +
-                    "%"
+                    Number(feed[feedKey(p)]).toLocaleString(undefined, {
+                        signDisplay: "exceptZero",
+                    }) + "%"
                 ) : (
-                    Number(feed[key(p)]).toLocaleString()
+                    Number(feed[feedKey(p)]).toLocaleString()
                 )
             ) : tab === 13 ? (
                 <div className="recent-count">
-                    <span>{feed[key(p)]?.slice(0, 10)}</span>
+                    <span>{feed[feedKey(p)]?.slice(0, 10)}</span>
                     <small
                         title={
                             t(growth ? "velocity" : "installs") +
@@ -1084,8 +1116,8 @@ function App({
                         }
                     >
                         <Download />
-                        {installs?.[p.id] !== undefined
-                            ? Number(installs[p.id]).toLocaleString()
+                        {installs?.[feedToken(p)] !== undefined
+                            ? Number(installs[feedToken(p)]).toLocaleString()
                             : "—"}
                     </small>
                 </div>
@@ -1379,7 +1411,8 @@ function App({
                             ) : !shared && globalPage ? (
                                 <GlobalPackages
                                     siblings={siblings}
-                                    visit={switchManager}
+                                    visit={followManager}
+                                    back={managerTrail.length ? previousManager : undefined}
                                     interpreter={python}
                                     key={
                                         manager +
@@ -1401,11 +1434,17 @@ function App({
                                     drag={drag}
                                     submit={submit}
                                     reserved={reserved}
+                                    activeKeys={queue.current?.keys}
                                     invalidateManager={invalidateManager}
                                     revision={revisions[manager] ?? 0}
                                 />
                             ) : !shared && !globalPage && changes ? (
-                                <ChangeLog kind={kind} lang={lang} badge={badge}>
+                                <ChangeLog
+                                    back={nested ? back : undefined}
+                                    kind={kind}
+                                    lang={lang}
+                                    badge={badge}
+                                >
                                     {kindTabs}
                                 </ChangeLog>
                             ) : news ? (
@@ -1421,6 +1460,7 @@ function App({
                                 />
                             ) : operational ? (
                                 <Operations
+                                    back={!shared && nested ? back : undefined}
                                     adoptionPath={adoptionPath}
                                     before={before}
                                     key={shared || title}
@@ -1448,6 +1488,16 @@ function App({
                                 <>
                                     <section>
                                         <PageHeader
+                                            back={
+                                                (grouped && !overview) || nested ? back : undefined
+                                            }
+                                            backLabel={t("back")}
+                                            activity={
+                                                (baseBusy === "loading" && !owner) ||
+                                                feedState === "loading"
+                                                    ? t("loading")
+                                                    : ""
+                                            }
                                             title={
                                                 t(title) +
                                                 (grouped && group
@@ -1542,7 +1592,6 @@ function App({
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-
                                                     onClick={toggleLayout}
                                                     title={t(layout ? "showList" : "showCards")}
                                                     aria-label={t(
@@ -1610,10 +1659,7 @@ function App({
                                             </Button>
                                         )}
                                         {tab !== 13 && kindTabs}
-                                        {((baseBusy === "loading" && !owner) ||
-                                            feedState === "loading") && (
-                                            <output className="pending">{t("loading")}</output>
-                                        )}
+
                                         {error === "missing" && (
                                             <div>
                                                 <h2>{t("missing")}</h2>
@@ -1670,7 +1716,7 @@ function App({
                                             {overview ? (
                                                 <React.Suspense fallback={t("loading")}>
                                                     <CategoryGrid
-                                                        visit={switchTab}
+                                                        visit={openShelf}
                                                         hidden={hidden}
                                                         lang={lang}
                                                         totals={totals}
@@ -1799,7 +1845,17 @@ function App({
                             )}
                         </React.Suspense>
                         {!shared && !globalPage && side && (!operational || (taps && item)) && (
-                            <Side drag={drag} label={t("details")}>
+                            <Side
+                                drag={drag}
+                                label={t("details")}
+                                activity={
+                                    item && queue.current?.keys.includes(key(item))
+                                        ? t("updating")
+                                        : infoLoading
+                                          ? t("loading")
+                                          : undefined
+                                }
+                            >
                                 {item ? (
                                     <div className="inspector" key={key(item)}>
                                         <React.Suspense fallback={null}>
@@ -1813,6 +1869,11 @@ function App({
                                                     <h2 title={item.name}>{item.name}</h2>
                                                     <span className="package-badges">
                                                         {badge(item)}{" "}
+                                                        <PinBadge
+                                                            manager="brew"
+                                                            item={item}
+                                                            lang={lang}
+                                                        />
                                                         <Source item={item} lang={lang} />
                                                         {item.current && (
                                                             <UpdateEye
@@ -1822,14 +1883,6 @@ function App({
                                                         )}
                                                     </span>
                                                 </div>
-                                                {star(item)}
-                                                <Watch
-                                                    id={item.repository || "brew:" + key(item)}
-                                                    lang={lang}
-                                                    following={following}
-                                                    toggle={toggleFollow}
-                                                />
-                                                {menu(item)}
                                             </div>
                                         </React.Suspense>
                                         <p>
@@ -1884,124 +1937,135 @@ function App({
                                                         )}
                                                     </div>
                                                 )}
-                                            <div className="primary-actions">
-                                                {item.possible_update &&
-                                                    !item.pinned &&
-                                                    menu(item, true)}
-                                                {!op && !item.path && !item.possible_update && (
-                                                    <Button
-                                                        variant="outline"
-                                                        disabled={
-                                                            blocked ||
-                                                            item.pinned ||
-                                                            infoLoading ||
-                                                            infoFailed
-                                                        }
-                                                        onClick={openVersion}
-                                                    >
-                                                        <History />
-                                                        {t(
-                                                            preferenceFor(item)
-                                                                ? "switchSource"
-                                                                : "selectVersion",
-                                                        )}
-                                                    </Button>
-                                                )}
-                                                {op && (
-                                                    <Button
-                                                        disabled={
-                                                            stale ||
-                                                            reserved.has(key(item)) ||
-                                                            (blocked && !!preferenceFor(item)) ||
-                                                            (!queue.current &&
-                                                                (infoLoading || infoFailed))
-                                                        }
-                                                        onClick={primary}
-                                                    >
-                                                        <Download />
-                                                        {t(
-                                                            preferenceFor(item)
-                                                                ? "switchSource"
-                                                                : op === "upgrade" &&
-                                                                    item.cask &&
-                                                                    saved("caskReinstall") === 1
-                                                                  ? "reinstall"
-                                                                  : op,
-                                                        )}
-                                                    </Button>
-                                                )}
-                                                {item.current && item.path && (
-                                                    <>
+                                            <PackageTools>
+                                                <>
+                                                    {!op &&
+                                                        !item.pinned &&
+                                                        !preferenceFor(item) &&
+                                                        menu(item, "primary")}
+                                                    {!op && item.pinned && (
+                                                        <span className="action-status">
+                                                            {t("pinned")}
+                                                        </span>
+                                                    )}
+                                                    {!op && !item.pinned && preferenceFor(item) && (
                                                         <Button
-                                                            size="icon"
                                                             variant="outline"
-                                                            title={t("launchApp")}
-                                                            disabled={blockRead}
-                                                            onClick={showApplication}
+                                                            onClick={openVersion}
+                                                            disabled={
+                                                                blocked || infoLoading || infoFailed
+                                                            }
                                                         >
-                                                            <ExternalLink />
+                                                            {t("switchSource")}
                                                         </Button>
+                                                    )}
+                                                    {op && (
                                                         <Button
-                                                            disabled={blockRead}
-                                                            size="icon"
-                                                            variant="outline"
-                                                            value="finder"
-                                                            title={t("finder")}
-                                                            aria-label={t("finder")}
-                                                            onClick={showApplication}
+                                                            disabled={
+                                                                stale ||
+                                                                reserved.has(key(item)) ||
+                                                                (blocked &&
+                                                                    !!preferenceFor(item)) ||
+                                                                (!queue.current &&
+                                                                    (infoLoading || infoFailed))
+                                                            }
+                                                            onClick={primary}
                                                         >
-                                                            <FolderOpen />
+                                                            <Download />
+                                                            {t(
+                                                                preferenceFor(item)
+                                                                    ? "switchSource"
+                                                                    : op === "upgrade" &&
+                                                                        item.cask &&
+                                                                        saved("caskReinstall") === 1
+                                                                      ? "reinstall"
+                                                                      : op,
+                                                            )}
                                                         </Button>
-                                                    </>
-                                                )}
-                                                {((!op && item.path) || (!item.latest && op)) && (
-                                                    <Button
-                                                        variant="outline"
-                                                        size="icon"
-                                                        title={t(
-                                                            preferenceFor(item)
-                                                                ? "switchSource"
-                                                                : "selectVersion",
-                                                        )}
-                                                        aria-label={t(
-                                                            preferenceFor(item)
-                                                                ? "switchSource"
-                                                                : "selectVersion",
-                                                        )}
-                                                        disabled={
-                                                            blocked ||
-                                                            item.pinned ||
-                                                            infoLoading ||
-                                                            infoFailed
-                                                        }
-                                                        onClick={openVersion}
-                                                    >
-                                                        <History />
-                                                    </Button>
-                                                )}
-                                                {item.current && (
-                                                    <Button
-                                                        variant="outline"
-                                                        size="icon"
-                                                        aria-label={t(
-                                                            exclusions.has(key(item))
-                                                                ? "include"
-                                                                : "exclude",
-                                                        )}
-                                                        title={t(
-                                                            exclusions.has(key(item))
-                                                                ? "include"
-                                                                : "exclude",
-                                                        )}
-                                                        disabled={!!busy}
-                                                        onClick={excludeSelected}
-                                                    >
-                                                        <UpdateEye
-                                                            excluded={exclusions.has(key(item))}
-                                                        />
-                                                    </Button>
-                                                )}
-                                            </div>
+                                                    )}
+                                                    {item.current && item.path && (
+                                                        <>
+                                                            <Button
+                                                                size="icon"
+                                                                variant="outline"
+                                                                title={t("launchApp")}
+                                                                disabled={blockRead}
+                                                                onClick={showApplication}
+                                                            >
+                                                                <ExternalLink />
+                                                            </Button>
+                                                            <Button
+                                                                disabled={blockRead}
+                                                                size="icon"
+                                                                variant="outline"
+                                                                value="finder"
+                                                                title={t("finder")}
+                                                                aria-label={t("finder")}
+                                                                onClick={showApplication}
+                                                            >
+                                                                <FolderOpen />
+                                                            </Button>
+                                                        </>
+                                                    )}
+                                                </>
+                                                <>
+                                                    {star(item)}
+                                                    <Watch
+                                                        id={item.repository || "brew:" + key(item)}
+                                                        lang={lang}
+                                                        following={following}
+                                                        toggle={toggleFollow}
+                                                    />
+                                                    {(!op || !item.latest) && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            title={t(
+                                                                preferenceFor(item)
+                                                                    ? "switchSource"
+                                                                    : "selectVersion",
+                                                            )}
+                                                            aria-label={t(
+                                                                preferenceFor(item)
+                                                                    ? "switchSource"
+                                                                    : "selectVersion",
+                                                            )}
+                                                            disabled={
+                                                                blocked ||
+                                                                item.pinned ||
+                                                                infoLoading ||
+                                                                infoFailed
+                                                            }
+                                                            onClick={openVersion}
+                                                        >
+                                                            <History />
+                                                        </Button>
+                                                    )}
+                                                    {item.current && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            aria-label={t(
+                                                                exclusions.has(key(item))
+                                                                    ? "include"
+                                                                    : "exclude",
+                                                            )}
+                                                            title={t(
+                                                                exclusions.has(key(item))
+                                                                    ? "include"
+                                                                    : "exclude",
+                                                            )}
+                                                            disabled={!!busy}
+                                                            onClick={excludeSelected}
+                                                        >
+                                                            <UpdateEye
+                                                                excluded={exclusions.has(key(item))}
+                                                            />
+                                                        </Button>
+                                                    )}
+                                                    {menu(item, "shortcuts")}
+                                                </>
+                                            </PackageTools>
                                         </div>
                                         {preferenceFor(item) && (
                                             <small className="source-choice">
@@ -2022,8 +2086,14 @@ function App({
                                             />
                                         </React.Suspense>
                                     </div>
+                                ) : tab === 1 && !updates.length && !error && !stale && !busy ? (
+                                    <InstalledShortcut
+                                        manager="brew"
+                                        lang={lang}
+                                        open={showInstalled}
+                                    />
                                 ) : (
-                                    <p>{t("choosePackage")}</p>
+                                    <EmptyState>{t("choosePackage")}</EmptyState>
                                 )}
                             </Side>
                         )}
@@ -2039,6 +2109,8 @@ function App({
                                 job={queue.current}
                             />
                         </React.Suspense>
+                    ) : queue.state.recent[0] ? (
+                        <LastOperation result={queue.state.recent[0]} lang={lang} />
                     ) : (
                         <output className="command-strip muted">{t("idle")}</output>
                     )}

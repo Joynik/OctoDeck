@@ -1,4 +1,4 @@
-import { BellMinus, BellPlus, Star } from "lucide-react";
+import { BellMinus, BellPlus } from "lucide-react";
 import * as React from "react";
 
 import { key, type Package } from "@/brew-package";
@@ -9,6 +9,7 @@ import { saved } from "@/preferences";
 import Choice from "./choice";
 import { type Manager, managers } from "./managers";
 import { Button } from "./ui/button";
+import { FavoriteButton } from "./ui/package-tools";
 import { PageHeader } from "./ui/page-header";
 import { EmptyState, ItemName } from "./ui/selection";
 
@@ -106,7 +107,7 @@ export function Library({
         }
         const entry = index.rows.get(id);
         const name = entry?.name ?? id.slice(m.length + 1).replace(/^(true|false):/u, "");
-        const label = labels[watch ? "unsubscribe" : "favorites"][lang] + " · " + name;
+        const label = labels[watch ? "unsubscribe" : "unfavorite"][lang] + " · " + name;
         return (
             <div className="library-row" key={id}>
                 <ItemName
@@ -117,17 +118,22 @@ export function Library({
                 />
                 <span>{entry?.current}</span>
                 {entry?.latest && entry.latest !== entry.current && <strong>{entry.latest}</strong>}
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    value={id}
-                    aria-label={label}
-                    title={label}
-                    aria-pressed
-                    onClick={drop}
-                >
-                    {watch ? <BellMinus /> : <Star />}
-                </Button>
+                {watch ? (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+
+                        value={id}
+                        aria-label={label}
+                        title={label}
+                        aria-pressed
+                        onClick={drop}
+                    >
+                        <BellMinus />
+                    </Button>
+                ) : (
+                    <FavoriteButton lang={lang} active value={id} name={name} onClick={drop} />
+                )}
             </div>
         );
     });

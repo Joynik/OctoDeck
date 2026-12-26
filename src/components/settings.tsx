@@ -1,5 +1,6 @@
 import {
     Boxes,
+    Camera,
     ChevronDown,
     ChevronUp,
     FolderOpen,
@@ -81,7 +82,8 @@ const sections = [
     ["github", GitBranch, ["githubCli", "ghLogin"]],
     ["updates", RefreshCw, ["appCheck", "catalogCheck", "packageCheck", "caskReinstall"]],
     ["remote", HardDrive, ["sshHint"]],
-    ["snapshots", Boxes, ["autoSnapshot"]],
+    ["snapshots", Camera, ["autoSnapshot", "newSnapshot"]],
+    ["collections", Boxes, ["newCollection", "addItem"]],
     ["history", History, ["historyLimit", "historyDays", "autoSnapshot"]],
     ["localPaths", FolderOpen, ["appFolder"]],
     ["diskAccess", HardDrive, ["diskAuto", "requestDisk", "diskPrivacy", "filesFolders"]],
@@ -207,8 +209,9 @@ export default function Settings({
             <section key={page} data-page={page}>
                 <React.Suspense fallback={t("loading")}>
                     {page === "remote" && <Remote lang={lang} submit={submit} />}
-                    {page === "snapshots" && (
+                    {(page === "snapshots" || page === "collections") && (
                         <PackageLibrary
+                            kind={page === "snapshots" ? "snapshot" : "collection"}
                             lang={lang}
                             chooseVersion={chooseVersion}
                             ids={libraryIds}

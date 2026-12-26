@@ -50,6 +50,7 @@ function isLabel(value: string): value is Key {
 const noMembers: Package[] = [];
 type Plan = { command: string; input: string; preview: string };
 type Props = SideProps & {
+    back?: () => void;
     adoptionPath: string;
     before: (guard: import("@/queue").Guard) => Promise<void>;
     inspect: (id: string) => void;
@@ -96,6 +97,7 @@ function candidates(packages: Package[], apps: string[]) {
         );
 }
 export function Operations({
+    back,
     adoptionPath,
     before,
     page,
@@ -139,6 +141,10 @@ export function Operations({
         },
         [expanded, grouped, inspect],
     );
+    const exitTap = useCallback(() => {
+        inspect("");
+        missingSet("");
+    }, [inspect]);
     const pick = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
             focusOn(e.currentTarget.value);
@@ -235,7 +241,7 @@ export function Operations({
                 }
                 const id = hasConsole(page) ? crypto.randomUUID() : null;
                 setTrace(id ?? "");
-                setRunning(!!id);
+                setRunning(true);
                 const result = await request(command, arg, confirmed, id);
                 if (trust && confirmed !== null) {
                     setOutput(applyTrust(result));
@@ -381,12 +387,15 @@ export function Operations({
             : undefined);
     const feedback = (
         <>
-            {" "}
-            {trace && !running && (!plan || page !== "clean") && (
-                <ToolConsole key={trace} trace={trace} label={t("console")} />
+            {(trace || output) && !running && (!plan || page !== "clean") && (
+                <details key={trace || output}>
+                    <summary>{t("lastOperation")}</summary>
+                    {output && (!trace || output !== t("done")) && (
+                        <pre className="result">{output}</pre>
+                    )}
+                    {trace && <ToolConsole trace={trace} label={t("console")} />}
+                </details>
             )}
-            {checking && <output>{t("checking")}</output>}
-            {output && <pre className="result">{output}</pre>}
             {plan && (
                 <div className="plan">
                     <h2>{t("preview")}</h2>
@@ -436,7 +445,12 @@ export function Operations({
     return (
         <>
             <section className="operations">
-                <PageHeader title={t(page)}>
+                <PageHeader
+                    back={page === "taps" && (selected || missing) ? exitTap : back}
+                    backLabel={t("back")}
+                    title={t(page)}
+                    activity={loading || (!side && (running || checking)) ? t("loading") : ""}
+                >
                     {page === "history" && support}
                     {page === "services" && (
                         <label className="flex items-center gap-2">
@@ -507,7 +521,7 @@ export function Operations({
                         </Button>
                     )}
                 </PageHeader>
-                {(busy || loading) && <output>{t(loading ? "loading" : "updating")}</output>}
+
                 {!side && feedback}
                 {page === "taps" && (
                     <>
@@ -681,7 +695,11 @@ export function Operations({
                 )}
             </section>
             {side && (
-                <Side label={t("details")} drag={drag}>
+                <Side
+                    label={t("details")}
+                    drag={drag}
+                    activity={running || checking ? t("updating") : undefined}
+                >
                     <div className="tool-info" key={focus}>
                         {page === "taps" && (
                             <>

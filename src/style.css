@@ -314,6 +314,9 @@ main[hidden],
     max-width: none;
     padding: 14px;
 }
+.popup.last-operation {
+    width: min(480px, calc(100vw - 32px));
+}
 .popup.command-output pre {
     max-height: min(42vh, 360px);
     overflow: auto;
@@ -616,7 +619,8 @@ section {
 .bar:first-child {
     min-height: 30px;
 }
-.bar:first-child [data-slot="select-trigger"] {
+.bar:first-child
+    [data-slot="select-trigger"]:not([data-slot="select-trigger"] ~ [data-slot="select-trigger"]) {
     margin-left: auto;
 }
 h1 {
@@ -2661,10 +2665,122 @@ main nav [data-slot="button"] {
     flex-wrap: wrap;
     gap: 5px 9px;
 }
-.package-heading .primary-actions {
+.package-tools {
+    flex: 0 0 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 8px 0 12px;
+}
+.package-tools .primary-actions {
+    margin: 0;
+}
+.package-tools .primary-actions button:first-child:not([data-size="icon"]) {
+    height: auto;
+    min-height: 32px;
+    white-space: normal;
+    padding-block: 4px;
+}
+.package-shortcuts {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 5px;
+}
+.package-shortcuts [data-slot="button"] {
+    width: 100%;
+    background: var(--sub);
+    border: 1px solid var(--line);
+}
+.package-shortcuts [data-slot="button"]:hover {
+    background: var(--soft);
+}
+.action-status {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: 32px;
+    background: var(--sub);
+    border-radius: 8px;
+    color: var(--quiet);
+}
+.package-heading h2 {
+    overflow-wrap: anywhere;
+}
+.package-heading > .package-badges {
     flex-basis: 100%;
-    margin: 6px 0 0;
-    justify-content: flex-end;
+    padding-left: 30px;
+}
+.installed-shortcut {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+}
+.installed-shortcut > :is(img, svg) {
+    width: 24px;
+    height: 24px;
+}
+.installed-shortcut > :is(p, button) {
+    grid-column: 1/-1;
+    white-space: normal;
+    height: auto;
+    padding-block: 6px;
+}
+.installed-shortcut p {
+    color: var(--quiet);
+    margin: 0;
+}
+.registry-loading {
+    display: block;
+    height: 2px;
+    background: var(--line);
+}
+[data-motion="3"] .side-progress::before {
+    animation: none;
+    background-position: center;
+}
+.header-activity {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: var(--ink);
+}
+.header-activity svg {
+    width: 100%;
+    height: 100%;
+}
+.side-progress {
+    position: sticky;
+    top: 0;
+    transform: translateY(-21px);
+    height: 0;
+    pointer-events: none;
+    z-index: 1;
+}
+.side-progress::before {
+    content: "";
+    display: block;
+    height: 3px;
+    margin-inline: -18px;
+    background: linear-gradient(90deg, transparent 25%, var(--primary), transparent 75%) no-repeat;
+    background-size: 65% 100%;
+    animation: side-sweep 1.45s ease-in-out infinite alternate;
+}
+@keyframes side-sweep {
+    from {
+        background-position: -65% 0;
+    }
+    to {
+        background-position: 165% 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .side-progress::before,
+    .header-activity svg {
+        animation: none;
+        background-position: center;
+    }
 }
 .tool-info dl {
     grid-template-columns: fit-content(48%) minmax(0, 1fr);
@@ -3170,4 +3286,40 @@ div.maintenance-row {
 }
 .settings-tool .page-header {
     gap: 12px;
+}
+
+.tag-pair,
+.set-toolbar {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    gap: 6px;
+}
+.set-toolbar {
+    flex-wrap: wrap;
+}
+.tag-pair > button:first-child {
+    min-width: 0;
+    flex-shrink: 1;
+}
+.tag-pair > button:last-child {
+    padding: 6px;
+    color: var(--quiet);
+}
+.tag-pair > button:last-child:hover {
+    color: var(--red);
+}
+.set-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.set-sidebar > button {
+    justify-content: flex-start;
+}
+.set-sidebar small {
+    margin-left: auto;
+}
+.set-sidebar > button:nth-of-type(2) {
+    margin-bottom: 8px;
 }
