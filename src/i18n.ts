@@ -643,6 +643,22 @@ export const labels = {
         "Укажіть версію, наприклад node@22. Встановлення не змінює налаштувань mise.",
     ],
     miseUpgrade: ["Install newer version", "Установить новую версию", "Установити нову версію"],
+    miseBranch: ["Branch", "Ветка", "Гілка"],
+    miseBranchHint: [
+        "mise allows updates only within this branch.",
+        "mise разрешает обновления только в пределах этой ветки.",
+        "mise дозволяє оновлення лише в межах цієї гілки.",
+    ],
+    miseLatestHint: [
+        "mise can select the latest release, including a new major version.",
+        "mise может выбрать последнюю версию, в том числе из новой основной ветки.",
+        "mise може вибрати останню версію, зокрема з нової основної гілки.",
+    ],
+    miseExactHint: [
+        "mise requires this exact version. Change the request in mise to move to a different version.",
+        "В mise задана точная версия. Для перехода на другую версию измените настройку mise.",
+        "У mise задано точну версію. Щоб перейти на іншу версію, змініть налаштування mise.",
+    ],
     sdkHint: [
         "Search by SDK component or ID, e.g. platform-tools.",
         "Введите название или ID компонента SDK, например platform-tools.",

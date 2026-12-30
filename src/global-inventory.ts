@@ -19,6 +19,7 @@ export type Entry = {
     held?: boolean;
     protected?: boolean;
     pinned?: boolean;
+    mise_request?: string;
     origin?: string;
     cached?: string[];
     cached_paths?: string[];
@@ -228,7 +229,7 @@ export function applyPins(manager: Manager, items: Entry[], pins: string[], hold
         }
         const keys = new Set(holds);
         return items.map((p) => {
-            const held = keys.has(holdKey(manager, p));
+            const held = !(manager === "mise" && p.pinned) && keys.has(holdKey(manager, p));
             const protectedTool = manager === "rustup" && !!p.pinned;
             if (!held && !protectedTool) {
                 return p;

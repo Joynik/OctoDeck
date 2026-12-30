@@ -15,6 +15,8 @@ pub(crate) struct Item {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) cached_paths: Vec<String>,
     pub(super) pinned: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(super) mise_request: String,
     pub(super) origin: String,
     pub(super) latest: String,
     pub(super) detail: String,

@@ -32,6 +32,25 @@ pub(super) fn dart_path(mise: &Path, path: &OsStr) -> Option<PathBuf> {
 pub(super) fn list() -> Result<Vec<Item>, String> {
     parse(&read("mise", &["ls", "--installed", "--json"])?)
 }
+
+// A concrete installed version alone is not evidence of a pin.
+fn request(record: &Value) -> &str {
+    if record["active"] == false {
+        return "";
+    }
+    let raw = record["requested_version"].as_str().unwrap_or_default();
+    let value = raw.strip_prefix("prefix:").unwrap_or(raw);
+    let value = value.strip_prefix('v').unwrap_or(value);
+    if raw == "latest"
+        || super::npx::version(value)
+        || (value.split('.').count() <= 2
+            && value.split('.').all(|part| part.parse::<u64>().is_ok()))
+    {
+        return value;
+    }
+    ""
+}
+
 fn parse(text: &str) -> Result<Vec<Item>, String> {
     let data: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let mut rows = vec![];
@@ -44,10 +63,13 @@ fn parse(text: &str) -> Result<Vec<Item>, String> {
                 continue;
             }
             let path = record["install_path"].as_str().unwrap_or_default();
+            let requested = request(record);
             rows.push(Item {
                 id: format!("{tool}@{version}"),
                 name: tool.clone(),
                 current: version.into(),
+                mise_request: requested.into(),
+                pinned: super::npx::version(requested),
                 path: path.into(),
                 detail: path.into(),
                 managed: part(tool)
@@ -67,9 +89,14 @@ fn apply(items: &mut [Item], data: &Value) -> Result<(), String> {
             continue;
         };
         if !items.iter().any(|p| p.name == *name && p.current == latest)
-            && let Some(p) = items
-                .iter_mut()
-                .find(|p| p.managed && p.name == *name && status["current"] == p.current)
+            && let Some(p) = items.iter_mut().find(|p| {
+                p.managed && !p.pinned && p.name == *name && status["current"] == p.current
+            })
+            && (matches!(p.mise_request.as_str(), "" | "latest")
+                || latest
+                    .trim_start_matches('v')
+                    .strip_prefix(&p.mise_request)
+                    .is_some_and(|suffix| suffix.starts_with('.')))
         {
             p.latest = latest.into();
             p.upgradable = true;
@@ -79,6 +106,9 @@ fn apply(items: &mut [Item], data: &Value) -> Result<(), String> {
 }
 
 pub(super) fn check(items: &mut [Item]) -> Result<(), String> {
+    if !items.iter().any(|item| item.managed && !item.pinned) {
+        return Ok(());
+    }
     let text = read("mise", &["outdated", "--global", "--inactive", "--json"])?;
     apply(
         items,
@@ -147,6 +177,58 @@ pub(super) fn plan(op: &str, id: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mise_version_requests_constrain_updates() {
+        let mut rows = parse(
+            r#"{
+          "node":[{"version":"22.1.0","requested_version":"22","active":true}],
+          "flutter":[{"version":"3.50.4","requested_version":"latest","active":true}],
+          "python":[{"version":"3.13.2","requested_version":"3.13.2","active":true}],
+          "ruby":[{"version":"3.4.2","requested_version":"3.4","active":true}]
+        }"#,
+        )
+        .unwrap();
+        apply(
+            &mut rows,
+            &serde_json::json!({
+                "node":{"current":"22.1.0","latest":"23.0.0"},
+                "flutter":{"current":"3.50.4","latest":"4.0.0"},
+                "python":{"current":"3.13.2","latest":"3.13.3"},
+                "ruby":{"current":"3.4.2","latest":"3.40.0"}
+            }),
+        )
+        .unwrap();
+        let get = |name: &str| rows.iter().find(|p| p.name == name).unwrap();
+        assert!(get("python").pinned);
+        assert!(get("python").latest.is_empty());
+        assert!(!get("node").upgradable);
+        assert!(!get("ruby").upgradable);
+        assert_eq!(get("flutter").latest, "4.0.0");
+        assert_eq!(
+            serde_json::to_value(get("flutter")).unwrap()["mise_request"],
+            "latest"
+        );
+        assert_eq!(
+            serde_json::to_value(get("node")).unwrap()["mise_request"],
+            "22"
+        );
+        apply(
+            &mut rows,
+            &serde_json::json!({
+                "node":{"current":"22.1.0","latest":"22.2.0"},
+                "ruby":{"current":"3.4.2","latest":"3.4.3"}
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            rows.iter().find(|p| p.name == "node").unwrap().latest,
+            "22.2.0"
+        );
+        assert_eq!(
+            rows.iter().find(|p| p.name == "ruby").unwrap().latest,
+            "3.4.3"
+        );
+    }
     #[test]
     fn matches_installed_versions_separately() {
         let mut rows=parse(r#"{"node":[{"version":"20.1.0"},{"version":"22.1.0"},{"version":"24","installed":false}]}"#).unwrap();

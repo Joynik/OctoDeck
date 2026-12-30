@@ -158,7 +158,10 @@ export function PackageControls({
     }
     const primary = actions.find((action) => action.op === "install" || action.op === "upgrade");
     const canCheck =
-        installed && !pinned && (store || (managed && manager === "android")) && checkUpdates;
+        installed &&
+        !pinned &&
+        (store || (managed && (manager === "android" || manager === "mise"))) &&
+        checkUpdates;
     const secondary = actions
         .filter((action) => action !== primary)
         .toSorted((a, b) => Number(a.op === "remove") - Number(b.op === "remove"));
@@ -190,7 +193,15 @@ export function PackageControls({
             className="action-status"
             title={
                 pinned
-                    ? t(entry.held || uvx ? "heldHint" : npx && managed ? "canUnpin" : "nativePin")
+                    ? t(
+                          entry.held || uvx
+                              ? "heldHint"
+                              : manager === "mise"
+                                ? "miseExactHint"
+                                : npx && managed
+                                  ? "canUnpin"
+                                  : "nativePin",
+                      )
                     : undefined
             }
         >

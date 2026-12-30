@@ -115,7 +115,7 @@ export const GlobalMetadata = React.memo(function Metadata({
                     item.protected ||
                     item.pinned ||
                     !item.managed ||
-                    (!item.upgradable && manager !== "android")) && (
+                    (!item.upgradable && manager !== "android" && manager !== "mise")) && (
                     <p className="muted">
                         {t(
                             item.held
@@ -123,9 +123,11 @@ export const GlobalMetadata = React.memo(function Metadata({
                                 : item.protected
                                   ? "protectedHint"
                                   : item.pinned
-                                    ? (npx && item.managed) || uvx
-                                        ? "canUnpin"
-                                        : "nativePin"
+                                    ? manager === "mise"
+                                        ? "miseExactHint"
+                                        : (npx && item.managed) || uvx
+                                          ? "canUnpin"
+                                          : "nativePin"
                                     : manager === "pip"
                                       ? "pipReadOnly"
                                       : "restrictedSource",

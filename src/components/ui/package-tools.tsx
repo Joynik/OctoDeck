@@ -62,15 +62,27 @@ export function PinBadge({
     lang,
 }: Locale & {
     manager: Manager;
-    item: Partial<Pick<Entry, "protected" | "held" | "pinned" | "detail" | "origin" | "managed">>;
+    item: Partial<
+        Pick<
+            Entry,
+            "protected" | "held" | "pinned" | "detail" | "origin" | "managed" | "mise_request"
+        >
+    >;
 }) {
     const t = (key: keyof typeof labels) => labels[key][lang];
     const protectedTool = item.protected;
     const local = item.held || manager === "uvx";
     const external = manager !== "brew" && !local && !(manager === "npx" && item.managed);
     const source = local ? "OctoDeck" : managers[manager][0];
-    const hint = local ? t("heldHint") : external ? t("nativePin") : t("canUnpin");
-    const detail = item.origin ? " · " + item.origin : "";
+    const request = manager === "mise" ? item.mise_request : undefined;
+    const hint = local
+        ? t("heldHint")
+        : request
+          ? t("miseExactHint")
+          : external
+            ? t("nativePin")
+            : t("canUnpin");
+    const detail = request && !local ? request : item.origin;
     return (
         <>
             {protectedTool &&
@@ -87,8 +99,19 @@ export function PinBadge({
                             </span>
                         ),
                 )}
+            {request && (!item.pinned || item.held) && (
+                <span
+                    className="tag"
+                    title={t(request === "latest" ? "miseLatestHint" : "miseBranchHint")}
+                >
+                    {request === "latest" ? request : t("miseBranch") + " " + request + ".x"}
+                </span>
+            )}
             {item.pinned && (
-                <span className="tag pinned" title={source + " · " + hint + detail}>
+                <span
+                    className="tag pinned"
+                    title={source + " · " + hint + (detail ? " · " + detail : "")}
+                >
                     {external ? <LockKeyhole /> : <Pin />}
                     {t("pinned")}
                 </span>

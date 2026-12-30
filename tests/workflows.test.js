@@ -2455,3 +2455,44 @@ test("walkthrough pin badges explain who controls an installation and distinguis
         "Default",
     );
 });
+
+test("mise badges and update actions distinguish latest, version branches and exact pins", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { PinBadge } = await import("../src/components/ui/package-tools");
+    const { PackageControls } = await import("../src/components/global-controls");
+    const badge = (item) =>
+        renderToStaticMarkup(createElement(PinBadge, { manager: "mise", item, lang: 1 }));
+    const controls = (entry) =>
+        renderToStaticMarkup(
+            createElement(PackageControls, {
+                manager: "mise",
+                entry,
+                lang: 1,
+                installed: true,
+                checked: true,
+                checkUpdates: () => {},
+            }),
+        );
+    const node = {
+        current: "22.1.0",
+        managed: true,
+        mise_request: "22",
+        latest: "",
+        upgradable: false,
+    };
+    expect(badge(node)).toContain("Ветка 22.x");
+    expect(badge({ ...node, mise_request: "22.1" })).toContain("Ветка 22.1.x");
+    expect(badge({ ...node, mise_request: "latest" })).toContain("latest");
+    expect(badge({ current: "22.1.0" })).toBe("");
+    expect(controls(node)).toContain("Проверить снова");
+    expect(controls({ ...node, latest: "22.2.0", upgradable: true })).toContain(
+        "Установить новую версию",
+    );
+    const exact = { ...node, pinned: true, mise_request: "22.1.0" };
+    expect(badge(exact)).toContain("Закреплено");
+    expect(badge(exact)).toContain("22.1.0");
+    expect(controls(exact)).not.toContain('data-op="upgrade"');
+    expect(controls(exact)).not.toContain("Проверить снова");
+    expect(controls(exact)).not.toContain('data-op="unpin"');
+});

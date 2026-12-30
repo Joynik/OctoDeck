@@ -275,7 +275,9 @@ export function GlobalPackages({
         wait(true);
         preview(undefined);
 
-        void load(shouldCheck || (browse && (store || manager === "android")));
+        void load(
+            shouldCheck || (browse && (store || manager === "android" || manager === "mise")),
+        );
     }, [load, shouldCheck, browse, store, manager]);
     const edit = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         selection.current++;
@@ -883,7 +885,7 @@ export function GlobalPackages({
                                         <div className="package-heading">
                                             <ManagerIcon manager={manager} original={original} />
                                             <h2>{item.name}</h2>
-                                            {item.protected && (
+                                            {(item.protected || item.mise_request) && (
                                                 <div className="package-badges">
                                                     <PinBadge
                                                         manager={manager}
