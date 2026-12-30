@@ -57,3 +57,40 @@ test("skip only one release and resume after a deferral, without overriding pins
     expect(canUpgrade({ ...next, pinned: true }, new Set())).toBe(false);
     expect(canUpgrade(next, updateExclusions([next], ["false:alpha"], ["bad"], 25))).toBe(false);
 });
+
+test("a Cask comparison rule suppresses only the selected build difference", async () => {
+    const { applyCaskRules, canUpgrade } = await import("../src/update-policy");
+    const { decodeSettings, portable } = await import("../src/preferences");
+    const app = {
+        ...item("editor"),
+        cask: true,
+        tap: "homebrew/cask",
+        current: "2.43.1,123",
+        latest: "2.43.1,123",
+        app_version: { version: "2.43.1", build: "2.43.1" },
+        possible_update: true,
+        outdated: false,
+    };
+    const rows = [app, { ...app, id: "vendor/tools/editor", tap: "vendor/tools" }];
+    expect(decodeSettings({}).caskReleaseOnly).toEqual([]);
+    const rules = decodeSettings(portable({ caskReleaseOnly: ["true:editor"] })).caskReleaseOnly;
+    const [matched, other] = applyCaskRules(rows, new Set(rules));
+    expect(matched.possible_update).toBe(false);
+    expect(matched.latest).toBe("2.43.1,123");
+    expect(other.possible_update).toBe(true);
+    expect(applyCaskRules(rows, new Set())[0].possible_update).toBe(true);
+    const confirmed = { ...app, outdated: true, possible_update: false };
+    const [upgrade, ...unchanged] = applyCaskRules(
+        [
+            confirmed,
+            { ...app, latest: "2.43.2,123" },
+            { ...app, latest: "2.43.10,123" },
+            { ...app, latest: "2.43.1" },
+            { ...app, app_version: undefined },
+            { ...app, cask: false },
+        ],
+        new Set(rules),
+    );
+    expect(canUpgrade(upgrade, new Set())).toBe(true);
+    expect(unchanged.every((row) => row.possible_update)).toBe(true);
+});

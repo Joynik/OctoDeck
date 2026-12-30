@@ -875,6 +875,7 @@ export const labels = {
     diskUsage: ["Size on disk", "Размер на диске", "Розмір на диску"],
     appBuild: ["Build", "Сборка", "Збірка"],
     bundleVersion: ["App version", "Версия приложения", "Версія програми"],
+    caskApp: ["App", "Приложение", "Програма"],
 
     offlineFeed: [
         "Could not load the collection",
@@ -1341,6 +1342,22 @@ export const labels = {
         "Оновіть список і спробуйте ще раз",
     ],
     possibleUpdate: ["Possible update", "Возможно обновление", "Можливе оновлення"],
+    matchingVersions: ["Versions match", "Версии совпадают", "Версії збігаються"],
+    caskReleaseOnly: [
+        "Compare only up to the first comma",
+        "Сравнивать только до первой запятой",
+        "Порівнювати лише до першої коми",
+    ],
+    caskReleaseOnlyHint: [
+        "Only for this Cask. Updates confirmed by Homebrew will still appear.",
+        "Только для этого Cask. Обновления, которые подтвердил Homebrew, останутся видимыми.",
+        "Лише для цього Cask. Оновлення, які підтвердив Homebrew, залишаться видимими.",
+    ],
+    caskBuildHint: [
+        "The versions match before the comma. The number after it may identify a build.",
+        "Версии совпадают до запятой. Число после неё может обозначать сборку.",
+        "Версії збігаються до коми. Число після неї може позначати збірку.",
+    ],
     possibleHint: [
         "Homebrew did not confirm an update. Check the version in the app before updating manually.",
         "Homebrew не подтвердил обновление. Перед ручным обновлением проверьте версию в самом приложении.",

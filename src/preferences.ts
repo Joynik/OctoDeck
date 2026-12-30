@@ -13,6 +13,7 @@ const defaults = {
     catalogCheck: 0,
     packageCheck: 0,
     caskReinstall: 0,
+    caskReleaseOnly: [] as string[],
     annotations: emptyAnnotations,
     githubCli: 0,
     historyLimit: 100,
@@ -56,6 +57,7 @@ export type OptionName = Exclude<
     | "widths"
     | "favorites"
     | "deferredUpdates"
+    | "caskReleaseOnly"
     | "excluded"
     | "following"
     | "preferredSources"

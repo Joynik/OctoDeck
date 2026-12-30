@@ -2496,3 +2496,26 @@ test("mise badges and update actions distinguish latest, version branches and ex
     expect(controls(exact)).not.toContain("Проверить снова");
     expect(controls(exact)).not.toContain('data-op="unpin"');
 });
+
+appTest(
+    "Cask comparison is reversible and cannot hide a different application release",
+    async () => {
+        const label = "Compare only up to the first comma";
+        expect(button(label)).toBeUndefined();
+        await click("Updates");
+        const selector = 'tr[data-id="true:beta"]';
+        await waitFor(() => document.querySelector(selector));
+        document.querySelector(selector).click();
+        await waitFor(() => document.querySelector(".inspector .manual-update"));
+        expect(button(label)?.getAttribute("aria-checked")).toBe("false");
+        await click(label);
+        const rules = () =>
+            calls.findLast(([cmd]) => cmd === "persist")?.[1].settings.caskReleaseOnly;
+        expect(rules()).toEqual(["true:beta"]);
+        expect(document.querySelector(selector).textContent).toContain("Possible update");
+        await click(label);
+        expect(rules()).toEqual([]);
+        expect(calls.some(([cmd]) => cmd === "manage")).toBe(false);
+    },
+    { possible: true },
+);

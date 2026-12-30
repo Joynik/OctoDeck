@@ -21,6 +21,7 @@ export type Package = {
     pinned: boolean;
     app_version?: { version: string; build: string };
     possible_update?: boolean;
+    ignoredBuildUpdate?: boolean;
     auto_updates?: boolean;
     linked?: boolean;
     outdated: boolean;

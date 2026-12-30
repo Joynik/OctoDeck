@@ -1,4 +1,28 @@
 import { key, type Package } from "./brew-package";
+
+export function sameCaskRelease(p: Package) {
+    const version = p.app_version?.version;
+    const comma = p.latest.indexOf(",");
+    return !!version && comma > 0 && version === p.latest.slice(0, comma);
+}
+
+// Project the raw inventory so disabling a rule also restores cached suggestions.
+export function applyCaskRules(rows: Package[], releaseOnly: ReadonlySet<string>): Package[] {
+    if (!releaseOnly.size) {
+        return rows;
+    }
+    return rows.map((p) =>
+        p.cask &&
+        p.current &&
+        p.possible_update &&
+        !p.outdated &&
+        releaseOnly.has(key(p)) &&
+        sameCaskRelease(p)
+            ? { ...p, possible_update: false, ignoredBuildUpdate: true }
+            : p,
+    );
+}
+
 type Rule = [string, string, number];
 export function parseRule(value: string): Rule | undefined {
     try {

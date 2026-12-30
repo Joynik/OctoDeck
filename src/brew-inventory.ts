@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { parseTrust } from "./brew-data";
 import { key, type Package, type Tap } from "./brew-package";
@@ -7,6 +7,8 @@ import { diagnostic } from "./diagnostics";
 import { monitor } from "./health";
 import { InventoryCache } from "./inventory-cache";
 import { trustTarget } from "./notifications";
+import { save, saved } from "./preferences";
+import { applyCaskRules } from "./update-policy";
 const brewReads = new InventoryCache<[Package[], string, Tap[] | null]>();
 
 type Busy = "loading" | "updating" | null;
@@ -29,7 +31,24 @@ export function useBrewInventory({
 }) {
     const [lastCheck, checkTime] = useState(snapshot.time);
     const [stale, markStale] = useState(true);
-    const [packages, setPackages] = useState<Package[]>(snapshot.rows);
+    const [rawPackages, setPackages] = useState<Package[]>(snapshot.rows);
+    const [releaseOnly, setReleaseOnly] = useState(() => new Set(saved("caskReleaseOnly")));
+    const packages = useMemo(
+        () => applyCaskRules(rawPackages, releaseOnly),
+        [rawPackages, releaseOnly],
+    );
+    const toggleReleaseOnly = useCallback(
+        (p: Package) => {
+            const next = new Set(releaseOnly);
+            const id = key(p);
+            if (!next.delete(id)) {
+                next.add(id);
+            }
+            setReleaseOnly(next);
+            save("caskReleaseOnly", [...next]);
+        },
+        [releaseOnly],
+    );
     const [tapRows, setTapRows] = useState<Tap[] | null>(null);
     const [catalog, setCatalog] = useState(false);
     const [error, setError] = useState("");
@@ -196,6 +215,8 @@ export function useBrewInventory({
         lastCheck,
         stale,
         packages,
+        releaseOnly,
+        toggleReleaseOnly,
         applyTrust,
         tapRows,
         setTapRows,

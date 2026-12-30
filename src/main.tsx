@@ -73,6 +73,7 @@ import { useBrewSources } from "./brew-sources";
 import FilterPanel from "./components/brew-filters";
 import type { FilterChange } from "./components/brew-filters";
 import { BrewSidebar, pages } from "./components/brew-sidebar";
+import { CaskComparison } from "./components/cask-comparison";
 import Choice, { ToggleGroup } from "./components/choice";
 import Dashboard, { useDashboardState } from "./components/dashboard";
 import { Artwork, RowIcon, Source } from "./components/media";
@@ -348,6 +349,8 @@ function App({
         lastCheck,
         stale,
         packages,
+        releaseOnly,
+        toggleReleaseOnly,
         applyTrust,
         changeRoot,
         tapRows,
@@ -1892,19 +1895,19 @@ function App({
                                                   ? t("retry")
                                                   : item.description}
                                         </p>
-                                        {item.possible_update && !infoLoading && !infoFailed && (
-                                            <div className="manual-update">
-                                                <strong className="caution">
-                                                    {t("possibleUpdate")}
-                                                </strong>
-                                                <p>{t("possibleHint")}</p>
-                                            </div>
+                                        {item.cask && item.current && (
+                                            <CaskComparison
+                                                item={item}
+                                                lang={lang}
+                                                releaseOnly={releaseOnly.has(key(item))}
+                                                toggle={toggleReleaseOnly}
+                                            />
                                         )}
                                         <div className={op ? "install-block" : undefined}>
                                             {item.latest &&
-                                                (!item.current ||
-                                                    item.latest !== item.current ||
-                                                    item.possible_update) && (
+                                                !item.possible_update &&
+                                                !item.ignoredBuildUpdate &&
+                                                (!item.current || item.latest !== item.current) && (
                                                     <div className="target-version">
                                                         <small>
                                                             {t(

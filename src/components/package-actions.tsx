@@ -163,10 +163,9 @@ export function PackageActions({
     const previewPurge = useCallback(() => act("purge", null), [act]);
     const remove = useCallback(() => plan && act(plan.action, plan.text), [act, plan]);
     const askReinstall = useCallback(() => setConfirmReinstall(true), []);
-    const reinstall = useCallback(
-        () => act("reinstall", item.possible_update ? item.latest : null),
-        [act, item.possible_update, item.latest],
-    );
+    // The native reinstall guard checks the original, unfiltered catalog target.
+    const reinstallTarget = item.possible_update || item.ignoredBuildUpdate ? item.latest : null;
+    const reinstall = useCallback(() => act("reinstall", reinstallTarget), [act, reinstallTarget]);
     const change = useCallback(() => execute(item), [execute, item]);
     const exclude = useCallback(() => toggleExclude(item), [toggleExclude, item]);
     const close = useCallback(

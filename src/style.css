@@ -778,11 +778,29 @@ h2 {
 }
 .manual-update {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     padding: 12px;
     border: 1px solid var(--line);
     border-radius: 10px;
     margin-block: 12px;
+}
+.manual-update dl {
+    gap: 6px;
+    padding: 0 0 10px;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+.manual-update label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.manual-update :is(p, strong) + label {
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
 }
 .manual-update p {
     margin: 0;
