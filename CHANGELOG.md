@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-30
+
+### Added
+
+- Compare app versions up to the first comma for individual Homebrew Casks without hiding updates
+  confirmed by Homebrew.
+- Show mise version requests next to tools. Check for updates within the requested branch and skip
+  exact pins in individual and batch updates.
+
+### Fixed
+
+- Detect Dart provided by mise, including Flutter installations, when the macOS app starts without
+  the terminal's search path.
+
 ## 0.4.0 — 2026-12-26
 
 ### Added
