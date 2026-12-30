@@ -1,5 +1,33 @@
 use super::{Item, part, read};
 use serde_json::Value;
+use std::{
+    ffi::OsStr,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+// GUI launches may lack shell activation. Flutter can supply dart without a dart plugin.
+pub(super) fn dart_path(mise: &Path, path: &OsStr) -> Option<PathBuf> {
+    let output = super::journal::query(
+        Command::new(mise)
+            .current_dir("/")
+            .env("PATH", path)
+            .env("MISE_OFFLINE", "1")
+            .env("NO_COLOR", "1")
+            .args(["which", "dart"]),
+        2,
+    )
+    .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let path = PathBuf::from(
+        std::str::from_utf8(&output.stdout)
+            .ok()?
+            .trim_end_matches(['\r', '\n']),
+    );
+    crate::local_paths::valid("dart", &path).then_some(path)
+}
 
 pub(super) fn list() -> Result<Vec<Item>, String> {
     parse(&read("mise", &["ls", "--installed", "--json"])?)

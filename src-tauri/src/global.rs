@@ -65,19 +65,32 @@ pub(crate) fn program(name: &str) -> Result<Command, String> {
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path).filter(|p| p.is_absolute()));
     }
-    let exe = crate::local_paths::resolve(name)?
-        .or_else(|| {
-            dirs.iter()
-                .map(|d| d.join(name))
-                .find(|p| availability::executable(p))
-        })
-        .ok_or_else(|| format!("CLI: {name}"))?;
+    program_in(name, &dirs)
+}
+
+fn find_program(name: &str, dirs: &[PathBuf]) -> Result<Option<PathBuf>, String> {
+    if let Some(manual) = crate::local_paths::resolve(name)? {
+        return Ok(Some(manual));
+    }
+    Ok(dirs
+        .iter()
+        .map(|dir| dir.join(name))
+        .find(|p| availability::executable(p)))
+}
+
+fn program_in(name: &str, dirs: &[PathBuf]) -> Result<Command, String> {
+    let path = std::env::join_paths(dirs).map_err(|e| e.to_string())?;
+    let exe = match find_program(name, dirs)? {
+        Some(exe) => Some(exe),
+        None if name == "dart" => {
+            find_program("mise", dirs)?.and_then(|exe| mise::dart_path(&exe, &path))
+        }
+        None => None,
+    }
+    .ok_or_else(|| format!("CLI: {name}"))?;
     let mut cmd = Command::new(exe);
     cmd.current_dir("/")
-        .env(
-            "PATH",
-            std::env::join_paths(dirs).map_err(|e| e.to_string())?,
-        )
+        .env("PATH", path)
         .env("NO_COLOR", "1")
         .env("npm_config_update_notifier", "false");
     Ok(cmd)
@@ -772,6 +785,61 @@ mod tests {
             program("octodeck-test-unavailable-cli").unwrap_err(),
             "CLI: octodeck-test-unavailable-cli"
         );
+    }
+    #[test]
+    fn dart_discovery_without_mise_finds_standalone_dart() {
+        use std::{fs, os::unix::fs::PermissionsExt};
+        let bin = std::env::temp_dir().join(format!("octodeck-standalone-{}", std::process::id()));
+        fs::create_dir(&bin).unwrap();
+        let dart = bin.join("dart");
+        fs::write(&dart, "#!/bin/sh\necho 'Dart SDK version: 3.14.4'\n").unwrap();
+        fs::set_permissions(&dart, fs::Permissions::from_mode(0o700)).unwrap();
+        let result = program_in("dart", std::slice::from_ref(&bin))
+            .and_then(|mut cmd| cmd.arg("--version").output().map_err(|e| e.to_string()));
+        fs::remove_file(dart).unwrap();
+        fs::remove_dir(bin).unwrap();
+        let output = result.unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, b"Dart SDK version: 3.14.4\n");
+    }
+    #[test]
+    fn dart_discovery_without_mise_or_dart_reports_only_missing_dart() {
+        assert_eq!(program_in("dart", &[]).unwrap_err(), "CLI: dart");
+    }
+    #[test]
+    fn dart_discovery_uses_mise_only_when_missing_from_gui_paths() {
+        use std::{fs, os::unix::fs::PermissionsExt};
+        let bin = std::env::temp_dir().join(format!("octodeck-mise-{}", std::process::id()));
+        let dart = bin.join("Flutter SDK/bin/dart");
+        let mise = bin.join("mise");
+        fs::create_dir(&bin).unwrap();
+        fs::create_dir_all(dart.parent().unwrap()).unwrap();
+        fs::write(&dart, "#!/bin/sh\nexit 1\n").unwrap();
+        fs::set_permissions(&dart, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::write(
+            &mise,
+            r#"#!/bin/sh
+[ "$PWD" = / ] && [ "$*" = "which dart" ] && [ "$MISE_OFFLINE" = 1 ] || exit 1
+echo "${0%/*}/Flutter SDK/bin/dart"
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&mise, fs::Permissions::from_mode(0o700)).unwrap();
+        let dirs = std::slice::from_ref(&bin);
+        let detected = program_in("dart", dirs);
+        let direct = bin.join("dart");
+        fs::copy(&dart, &direct).unwrap();
+        let preferred = program_in("dart", dirs);
+        fs::remove_file(&direct).unwrap();
+        fs::remove_file(&dart).unwrap();
+        let missing = program_in("dart", dirs);
+        fs::write(&mise, "#!/bin/sh\necho /bin/sh\n").unwrap();
+        let unrelated = program_in("dart", dirs);
+        fs::remove_dir_all(&bin).unwrap();
+        assert_eq!(detected.unwrap().get_program(), dart);
+        assert_eq!(preferred.unwrap().get_program(), direct);
+        assert_eq!(missing.unwrap_err(), "CLI: dart");
+        assert_eq!(unrelated.unwrap_err(), "CLI: dart");
     }
     #[test]
     fn npm_nonzero_only_accepts_update_reports() {

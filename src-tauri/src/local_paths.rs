@@ -41,7 +41,7 @@ static PATHS: LazyLock<RwLock<Paths>> = LazyLock::new(|| {
         .unwrap_or_default();
     RwLock::new(paths)
 });
-fn valid(key: &str, path: &Path) -> bool {
+pub(crate) fn valid(key: &str, path: &Path) -> bool {
     if !KEYS.contains(&key)
         || !path.is_absolute()
         || path
